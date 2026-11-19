@@ -1666,7 +1666,7 @@ Versions: 26.1.2, 26.2 · package `io.github.cmdralph.fabricated.forge.loot.mixi
 | mixins | ReloadableServerRegistriesMixin | mc/forge-shared/1.21.1+ (26.1.2,26.2) | n.m.server.ReloadableServerRegistries | @ModifyVariable → fabricated$startReload | "reload" | HEAD | — | default |
 | mixins | ReloadableServerRegistriesMixin | mc/forge-shared/1.21.1+ (26.1.2,26.2) | n.m.server.ReloadableServerRegistries | @ModifyReturnValue → fabricated$afterReload | "reload" | RETURN | — | default |
 
-## Forge 43 and 47 (`forge-legacy`): 154 mixins in 19 configs
+## Forge 43 and 47 (`forge-legacy`): 155 mixins in 19 configs
 
 | Config file | Package | Versions | Sections | defaultRequire | overwrites.requireAnnotations | plugin |
 |---|---|---|---|---|---|---|
@@ -1679,7 +1679,7 @@ Versions: 26.1.2, 26.2 · package `io.github.cmdralph.fabricated.forge.loot.mixi
 | `mc/forge-legacy/common/src/main/resources/fabricated-forge-frapi.mixins.json` | `io.github.cmdralph.fabricated.forge.rendering.mixin` | 1.19.2, 1.20.1 | client 6 | 1 | — | `FrapiMixinPlugin` |
 | `mc/forge-legacy/common/src/main/resources/fabricated-forge-interaction.mixins.json` | `io.github.cmdralph.fabricated.forge.interaction.mixin` | 1.19.2, 1.20.1 | mixins 1 | 1 | — | none |
 | `mc/forge-legacy/common/src/main/resources/fabricated-forge-item.mixins.json` | `io.github.cmdralph.fabricated.forge.item.mixin` | 1.19.2, 1.20.1 | mixins 2 | 1 | — | none |
-| `mc/forge-legacy/common/src/testmod/resources/fabricated-forge-testmod.mixins.json` | `io.github.cmdralph.fabricated.forgetest.mixin` | 1.19.2, 1.20.1 | mixins 12, client 4 | 1 | — | none |
+| `mc/forge-legacy/common/src/testmod/resources/fabricated-forge-testmod.mixins.json` | `io.github.cmdralph.fabricated.forgetest.mixin` | 1.19.2, 1.20.1 | mixins 12, client 5 | 1 | — | none |
 | `mc/forge-legacy/1.19.2/src/main/resources/fabricated-forge.mixins.json` | `io.github.cmdralph.fabricated.forge.mixin` | 1.19.2 | mixins 33, client 7 | 1 | — | `FabricatedMixinPlugin` |
 | `mc/forge-legacy/1.20.1/src/main/resources/fabricated-forge.mixins.json` | `io.github.cmdralph.fabricated.forge.mixin` | 1.20.1 | mixins 32, client 4 | 1 | — | `FabricatedMixinPlugin` |
 | `mc/forge-legacy/common/src/main/resources/fabricated-keybinding.mixins.json` | `net.fabricmc.fabric.mixin.client.keybinding` | 1.19.2, 1.20.1 | client 1 | 1 | — | none |
@@ -1836,6 +1836,7 @@ Written in Mojang's names; the test mod's jar names them in Intermediary's, its 
 | mixins | ContainerInterfaceMixin | mc/forge-legacy/common (1.19.2, 1.20.1) | n.m.world.Container (an interface mixin: INTERFACE-1's checks) | @Inject → fabricatedForgeTest$beforeGetItem | "countItem" | INVOKE `L…/Container;getItem(I)L…/ItemStack;` locals=CAPTURE_FAILHARD | — | default |
 | mixins | ContainerInterfaceMixin | mc/forge-legacy/common (1.19.2, 1.20.1) | n.m.world.Container (an interface mixin: INTERFACE-1's checks) | @WrapOperation → fabricatedForgeTest$tenfold | "countItem" | INVOKE `L…/ItemStack;getCount()I` | — | default |
 | mixins | ContainerInterfaceMixin | mc/forge-legacy/common (1.19.2, 1.20.1) | n.m.world.Container (an interface mixin: INTERFACE-1's checks) | @Redirect → fabricatedForgeTest$test | "hasAnyMatching" | INVOKE `L…/Predicate;test(L…/Object;)Z` @Local | — | default |
+| mixins | ContainerInterfaceMixin | mc/forge-legacy/common (1.19.2, 1.20.1) | n.m.world.Container (an interface mixin: INTERFACE-1's checks) | @ModifyArg → fabricatedForgeTest$anyDirt | "hasAnyOf" | INVOKE `L…/Container;hasAnyMatching(L…/Predicate;)Z` | — | default |
 | mixins | ContainerInterfaceMixin | mc/forge-legacy/common (1.19.2, 1.20.1) | n.m.world.Container (an interface mixin: INTERFACE-1's checks) | @ModifyConstant → fabricatedForgeTest$maxStackSize | "getMaxStackSize" | CONSTANT intValue=64 | — | default |
 | mixins | LanguageReaderMixin | mc/forge-shared/1.19.2-1.21.1 (1.19.2, 1.20.1) | n.m.locale.Language | @ModifyVariable → fabricatedForgeTest$watch | "loadFromJson(Ljava/io/InputStream;Ljava/util/function/BiConsumer;)V" | HEAD | — | default |
 | mixins | LivingEntityCapturedDropsMixin | mc/forge-shared/1.19.2-1.21.1 (1.19.2, 1.20.1) | n.m.world.entity.LivingEntity prio=1500 | @Inject → fabricatedForgeTest$takeCapturedDrops | "dropAllDeathLoot" | RETURN | — | default |
@@ -1854,6 +1855,7 @@ Written in Mojang's names; the test mod's jar names them in Intermediary's, its 
 | client | McRuntimeTestMixin | mc/forge-legacy/common (1.19.2, 1.20.1) | me.earth.mc_runtime_test.McRuntimeTest (`targets`) (@Pseudo) | @Inject → fabricatedForgeTest$holdForServerChecks | "tickHook" | HEAD cancellable=true | — | default |
 | client | MouseHandlerInvoker | mc/forge-shared/1.19.2-1.21.1 (1.19.2, 1.20.1) | n.m.client.MouseHandler | @Invoker → fabricatedtest$onPress | "onPress" |  | — | default |
 | client | ParticleEngineProvidersAccessor | mc/forge-shared/1.19.2-1.21.1 (1.19.2, 1.20.1) | n.m.client.particle.ParticleEngine | @Accessor → fabricatedtest$providers | "field_3835" remap=false |  | — | default |
+| client | ParticleEngineProvidersShadowMixin | mc/forge-legacy/common (1.19.2, 1.20.1) | n.m.client.particle.ParticleEngine | @Shadow field_3835 remap=false (read and put into through the in-game mod's bridge, CORPUS-123) |  |  | — | default |
 
 ### `mc/forge-legacy/1.19.2/src/main/resources/fabricated-forge.mixins.json`
 
