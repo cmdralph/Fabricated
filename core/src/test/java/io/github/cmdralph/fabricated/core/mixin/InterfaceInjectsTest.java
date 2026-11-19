@@ -53,6 +53,8 @@ class InterfaceInjectsTest {
 			Map.entry("org/spongepowered/asm/mixin/injection/Slice.java", "package org.spongepowered.asm.mixin.injection; public @interface Slice { At from(); }"),
 			Map.entry("org/spongepowered/asm/mixin/injection/Redirect.java", "package org.spongepowered.asm.mixin.injection; import java.lang.annotation.*;"
 					+ " @Retention(RetentionPolicy.RUNTIME) public @interface Redirect { String[] method(); At at(); Slice slice() default @Slice(from = @At(\"HEAD\")); }"),
+			Map.entry("org/spongepowered/asm/mixin/injection/ModifyArg.java", "package org.spongepowered.asm.mixin.injection; import java.lang.annotation.*;"
+					+ " @Retention(RetentionPolicy.RUNTIME) public @interface ModifyArg { String[] method(); At at(); int index() default -1; }"),
 			Map.entry("org/spongepowered/asm/mixin/injection/ModifyConstant.java", "package org.spongepowered.asm.mixin.injection; import java.lang.annotation.*;"
 					+ " @Retention(RetentionPolicy.RUNTIME) public @interface ModifyConstant { String[] method(); Constant[] constant(); }"),
 			Map.entry("org/spongepowered/asm/mixin/injection/ModifyVariable.java", "package org.spongepowered.asm.mixin.injection; import java.lang.annotation.*;"
@@ -142,12 +144,34 @@ class InterfaceInjectsTest {
 						static boolean isBasket(Object o) { return o instanceof Basket; }
 						static Basket asBasket(Object o) { return (Basket) o; }
 						static Class<?> kind() { return Basket.class; }
+						static String repeat(String s, int n) { return s.repeat(n); }
+						static int bigger(int a, int b) { return Math.max(a, b); }
+						default String nth(int i) { return items().get(i); }
 					}
 					""",
 			"test/Basket.java", "package test; public record Basket(java.util.List<String> items) implements Box { }",
 			"test/Seen.java", "package test; public final class Seen { public static final java.util.List<Object> LOG = new java.util.ArrayList<>();"
 					+ " public static String SUFFIX = \"?\"; }");
 	private static final Map<String, String> MOD = Map.of(
+			"test/mixin/ArgMixin.java", """
+					package test.mixin;
+					import org.spongepowered.asm.mixin.Mixin;
+					import org.spongepowered.asm.mixin.injection.*;
+					import test.Box;
+					@Mixin(Box.class)
+					public interface ArgMixin {
+						@ModifyArg(method = "repeat", at = @At(value = "INVOKE", target = "Ljava/lang/String;repeat(I)Ljava/lang/String;"))
+						private static int twice(int n) { return n * 2; }
+						@ModifyArg(method = "bigger", at = @At(value = "INVOKE", target = "Ljava/lang/Math;max(II)I"), index = 1)
+						private static int both(int a, int b) { return a + b; }
+						@ModifyArg(method = "nth", at = @At(value = "INVOKE", target = "Ljava/util/List;get(I)Ljava/lang/Object;"))
+						private int fromLast(int i) { return ((Box) (Object) this).items().size() - 1 - i; }
+						@ModifyArg(method = "bigger", at = @At(value = "INVOKE", target = "Ljava/lang/Math;max(II)I"))
+						private static int ambiguous(int x) { return x; }
+						@ModifyArg(method = "repeat", at = @At(value = "INVOKE", target = "Ljava/lang/String;repeat(I)Ljava/lang/String;"))
+						private static int withTarget(int n, String s) { return n; }
+					}
+					""",
 			"test/mixin/ChainMixin.java", """
 					package test.mixin;
 					import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -407,6 +431,33 @@ class InterfaceInjectsTest {
 		assertEquals(12.0, call(box, "scale", double.class, 3.0), "and in a static one, with the target's parameter");
 		assertEquals(-0.0, call(box, "scale", double.class, -3.0));
 		assertEquals(8L, box.getMethod("wide", long.class, int.class).invoke(null, 4L, 3), "a static call wrapped, its operation given other arguments");
+	}
+
+	/**
+	 * A {@code @ModifyArg} of a call's argument (CORPUS-126: BCLib's of the data pack registries' map), its handler
+	 * given that argument or all the call's arguments, by its {@code index} or the argument's type, as Mixin's
+	 * {@code ModifyArgInjector} gives them; one Mixin would refuse is left out with why.
+	 */
+	@Test
+	void anInterfaceMixinsModifyArgModifiesTheCallsArgumentAsMixinWould(@TempDir Path dir) throws Exception {
+		Map<String, byte[]> classes = TestSources.compileWithLocals(dir, TestSources.MIXIN_ANNOTATIONS, MIXIN, GAME, MOD);
+		ClassNode mixin = node(classes.get("test/mixin/ArgMixin"));
+		ClassNode target = node(classes.get("test/Box"));
+		assertEquals(Map.of("ambiguous", "the call of java.lang.Math.max(II)I in bigger(II)I in test.Box takes more than one int argument, and its"
+						+ " @ModifyArg names no index",
+				"withTarget", "its handler doesn't take and return what its @ModifyArg gives it in repeat(Ljava/lang/String;I)Ljava/lang/String; in test.Box: (I)I"),
+				mark(mixin, target));
+		List<String> warnings = new ArrayList<>();
+		assertEquals(3, InterfaceInjects.apply(merged(mixin, target), InterfaceInjectsTest::localsAt, warnings::add));
+		assertEquals(List.of(), warnings);
+
+		ClassLoader loader = load(classes, target);
+		Class<?> box = loader.loadClass("test.Box");
+		assertEquals("abababab", box.getMethod("repeat", String.class, int.class).invoke(null, "ab", 2), "the argument of an instance call");
+		assertEquals(8, box.getMethod("bigger", int.class, int.class).invoke(null, 3, 5), "the argument its index names, given all the call's");
+		assertEquals(10, box.getMethod("bigger", int.class, int.class).invoke(null, 10, -20));
+		Object basket = loader.loadClass("test.Basket").getConstructor(List.class).newInstance(List.of("a", "b", "c"));
+		assertEquals("c", box.getMethod("nth", int.class).invoke(basket, 0), "in a default method, by a handler that isn't static");
 	}
 
 	@Test

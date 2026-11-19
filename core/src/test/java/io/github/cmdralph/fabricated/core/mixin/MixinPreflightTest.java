@@ -12814,7 +12814,7 @@ class MixinPreflightTest {
 		PreflightFinding f = findings.getFirst();
 		assertEquals(PreflightFinding.Severity.LEFT_OUT, f.severity(), f.toString());
 		assertEquals("@Redirect handler redirected is an injector in an interface mixin, which Forge's Mixin doesn't apply (Mixin does from 0.8.6), and"
-				+ " Fabricated, which applies @Inject, @Redirect, @ModifyConstant and @WrapOperation injectors there itself, doesn't apply this one: it finds"
+				+ " Fabricated, which applies @Inject, @Redirect, @ModifyArg, @ModifyConstant and @WrapOperation injectors there itself, doesn't apply this one: it finds"
 				+ " no INVOKE L" + TARGET + ";gone()V in tick()V in net.minecraft.world.Thing, so it would drop the whole mixin", f.message());
 		assertEquals("Forge or this Minecraft version changed the method body; the mod needs an update or this mixin must be skipped.", f.suggestion());
 	}
