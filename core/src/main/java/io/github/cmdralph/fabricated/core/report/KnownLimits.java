@@ -256,6 +256,11 @@ public final class KnownLimits {
 					Pattern.compile("\\{(\\p{XDigit}+)} has been registered twice, using the names .*\\{(\\p{XDigit}+)}\\)$", Pattern.DOTALL),
 					"Forge's registries take two equal entries for one, so the mod's second one can't be registered;"
 							+ " use NeoForge or the mod's Forge build (REG-13)"),
+			// A game class by its Intermediary name, which Fabricated remaps wherever the game has the class: on a dedicated
+			// server, one of the client's (Better Combat's check for First-person Model, whose class reads the client's player).
+			new Limit(Set.of(), ClassNotFoundException.class.getName(), Pattern.compile("^net\\.minecraft\\.class_\\d+$"),
+					"the mod's code reaches a game class this side of the game doesn't have, a client class on a dedicated server, and fails"
+							+ " so on Fabric too; report it to the mod's author (CORPUS-120)"),
 			// Additional Entity Attributes' hooks of vanilla's water sinking constant in goDownInWater (Forge 47's m_21208_),
 			// which the platforms replace with the fluid type's sinkInFluid.
 			Limit.ofMod(Set.of("NeoForge", "Forge"), union(mixins("additionalentityattributes.mixins.json", "de.dafuqs.additionalentityattributes.mixin.common",
