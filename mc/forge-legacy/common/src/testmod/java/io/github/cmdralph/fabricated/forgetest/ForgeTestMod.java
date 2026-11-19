@@ -76,6 +76,7 @@ public final class ForgeTestMod implements ModInitializer {
 		if (FabricLoader.getInstance().isModLoaded("fabric-rendering-v1")) run("colour provider check", ForgeColorTest::check);
 		if (FabricLoader.getInstance().isModLoaded("fabric-rendering-v1")) run("tooltip component check", ForgeTooltipClient::check);
 		run("particle providers check", ForgeParticleClient::check);
+		run("particle providers shadow check", ForgeParticleShadowClient::check);
 		run("key binding check", ForgeKeyBindingClient::check);
 	}
 
