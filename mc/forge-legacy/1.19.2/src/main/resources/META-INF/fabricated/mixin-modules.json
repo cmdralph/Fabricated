@@ -10,6 +10,7 @@
     "fabricated-forge-item.mixins.json": ["fabric-item-api-v1"]
   },
   "mixins": {
+    "BiomeSourcePossibleBiomesBridgeMixin": [],
     "BlockFabricFlammableMixin": ["fabric-content-registries-v0"],
     "BlockItemEarlyBlockMixin": [],
     "BucketItemEarlyFluidMixin": [],

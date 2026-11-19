@@ -36,7 +36,8 @@
     "PoiTypesByStateMixin",
     "PoiTypesAllStatesMixin",
     "PackFabricConstructorMixin",
-    "BlockFabricFlammableMixin"
+    "BlockFabricFlammableMixin",
+    "BiomeSourcePossibleBiomesBridgeMixin"
   ],
   "client": [
     "ParticleEngineProvidersBridgeMixin",

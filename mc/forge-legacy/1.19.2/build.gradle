@@ -13,7 +13,9 @@ dependencies {
 }
 
 // The test mod's own part of 1.19.2's model loader checks: 1.19.2 reads only the models something asks for. Its checks of
-// 1.19.2's built-in registries, whose biome registry Forge 43 manages, and of vanilla's item property methods Forge 43
-// replaced, which Fabric API 0.77's transitive access widener opens.
-testmodDescriptor.testmod << [entrypoints: [main: ['io.github.cmdralph.fabricated.forgetest.ForgeBuiltinBiomeTest'],
+// 1.19.2's built-in registries, whose biome registry Forge 43 manages, of a biome source's possible biomes, which Forge 43
+// keeps as a supplier, and of vanilla's item property methods Forge 43 replaced, which Fabric API 0.77's transitive access
+// widener opens.
+testmodDescriptor.testmod << [entrypoints: [main: ['io.github.cmdralph.fabricated.forgetest.ForgeBuiltinBiomeTest',
+        'io.github.cmdralph.fabricated.forgetest.ForgePossibleBiomesTest'],
         client: ['io.github.cmdralph.fabricated.forgetest.ForgeModelLoaderClient', 'io.github.cmdralph.fabricated.forgetest.ForgeItemPropertiesClient']]]
