@@ -94,6 +94,14 @@ public final class RestoredFields {
 		return fields;
 	}
 
+	/**
+	 * The name of the setter a bridge getter's field has where Fabricated's in-game mod adds one beside the getter
+	 * ({@link MixinNames#BRIDGE_SETTER}), which a Fabric mod's own writes of the field call (CORPUS-125).
+	 */
+	public static String bridgeSetter(String bridgeGetter) {
+		return MixinNames.BRIDGE_SETTER + bridgeGetter.substring(MixinNames.BRIDGE_GETTER.length());
+	}
+
 	/** The game's classes with what Fabricated's mixins add to them. */
 	public ClassBytesSource over(ClassBytesSource game) {
 		if (added.isEmpty()) return game;

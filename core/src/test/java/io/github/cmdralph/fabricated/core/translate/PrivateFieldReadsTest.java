@@ -34,6 +34,8 @@ class PrivateFieldReadsTest {
 	private static final String SETTINGS = "Lnet/minecraft/world/level/levelgen/structure/Structure$StructureSettings;";
 	private static final String MIX = "net/minecraft/world/item/alchemy/PotionBrewing$Mix";
 	private static final String HOLDER = "Lnet/minecraft/core/Holder$Reference;";
+	private static final String BIOME_SOURCE = "net/minecraft/world/level/biome/BiomeSource";
+	private static final String MULTI_NOISE = "net/minecraft/world/level/biome/MultiNoiseBiomeSource";
 
 	private final Map<String, byte[]> game = new HashMap<>();
 
@@ -126,6 +128,46 @@ class PrivateFieldReadsTest {
 		assertTrue(holders == mod.get("mod/Holders.class"), "a read by the platform's type is left as it is");
 		assertEquals(List.of("1 class(es) read net.minecraft.world.item.alchemy.PotionBrewing$Mix.f_43532_, which the platform gave another"
 				+ " type; they read it as vanilla's type through Fabricated's fabricated$get$f_43532_(): mod.Plugin"), notes);
+	}
+
+	/**
+	 * Forge 43's biome source, whose possible biomes are a supplier of Forge's, with the in-game mod's bridge getter and
+	 * setter of vanilla's set, and a subclass of it (the multi-noise source).
+	 */
+	private void biomeSources() {
+		ClassNode source = new ClassNode();
+		source.visit(Opcodes.V17, Opcodes.ACC_PUBLIC | Opcodes.ACC_ABSTRACT, BIOME_SOURCE, null, "java/lang/Object", null);
+		source.fields.add(new FieldNode(Opcodes.ACC_PRIVATE | Opcodes.ACC_FINAL, "lazyPossibleBiomes", "Ljava/util/function/Supplier;", null, null));
+		MethodNode get = new MethodNode(Opcodes.ACC_PUBLIC, "fabricated$get$f_47891_", "()Ljava/util/Set;", null, null);
+		get.instructions.add(new InsnNode(Opcodes.ACONST_NULL));
+		get.instructions.add(new InsnNode(Opcodes.ARETURN));
+		source.methods.add(get);
+		MethodNode set = new MethodNode(Opcodes.ACC_PUBLIC, "fabricated$set$f_47891_", "(Ljava/util/Set;)V", null, null);
+		set.instructions.add(new InsnNode(Opcodes.RETURN));
+		source.methods.add(set);
+		game.put(BIOME_SOURCE, write(source));
+		ClassNode multiNoise = new ClassNode();
+		multiNoise.visit(Opcodes.V17, Opcodes.ACC_PUBLIC, MULTI_NOISE, null, BIOME_SOURCE, null);
+		game.put(MULTI_NOISE, write(multiNoise));
+	}
+
+	/** FrozenLib's write of a multi-noise source's possible biomes, through its access widener, as Wilder Wild runs it (CORPUS-125). */
+	@Test
+	void aModsWriteOfAFieldThePlatformRetypedCallsFabricatedsBridgeSetter() throws Exception {
+		biomeSources();
+		Map<String, byte[]> mod = new TreeMap<>();
+		mod.put("mod/BiomeData.class", write(modClass("mod/BiomeData", "java/lang/Object", MULTI_NOISE, "f_47891_", "Ljava/util/Set;")));
+		PrivateFieldReads reads = PrivateFieldReads.of(new ClassIndex(name -> game.get(name)), Map.of(),
+				Map.of(BIOME_SOURCE + " f_47891_", "fabricated$get$f_47891_"));
+
+		List<String> notes = reads.apply(mod, mod.keySet(), name -> null);
+
+		assertEquals(List.of("read: call " + BIOME_SOURCE + ".fabricated$get$f_47891_()Ljava/util/Set;",
+				"write: call " + BIOME_SOURCE + ".fabricated$set$f_47891_(Ljava/util/Set;)V"), calls(mod.get("mod/BiomeData.class")));
+		assertEquals(List.of("1 class(es) read net.minecraft.world.level.biome.BiomeSource.f_47891_, which the platform gave another type; they"
+				+ " read it as vanilla's type through Fabricated's fabricated$get$f_47891_(): mod.BiomeData", "1 class(es) write"
+				+ " net.minecraft.world.level.biome.BiomeSource.f_47891_, which the platform gave another type; they write it as vanilla's type"
+				+ " through Fabricated's fabricated$set$f_47891_(): mod.BiomeData"), notes);
 	}
 
 	@Test
