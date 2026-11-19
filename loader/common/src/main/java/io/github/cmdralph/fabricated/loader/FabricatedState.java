@@ -256,10 +256,10 @@ public final class FabricatedState {
 		String outcome = first == null ? DiagnosticsBlock.UNCHANGED : held ? DiagnosticsBlock.LEFT_OUT : DiagnosticsBlock.NOT_RECORDED;
 		KnownLimits.RegisteredAgain again = first == null ? registeredAgain(thrown, more) : null;
 		if (again != null) {
-			List<DiagnosticsBlock.Entry> named = new ArrayList<>();
-			named.add(new DiagnosticsBlock.Entry(block().modById(again.modId()), null, again.id() + " into " + again.registry() + ", from its entrypoint", null));
-			named.addAll(entries);
-			entries = named;
+			List<DiagnosticsBlock.Entry> withMod = new ArrayList<>();
+			withMod.add(new DiagnosticsBlock.Entry(block().modById(again.modId()), null, again.id() + " into " + again.registry() + ", from its entrypoint", null));
+			withMod.addAll(entries);
+			entries = withMod;
 			outcome = again.limit();
 			if (reportedAgain.add(again.registry() + " " + again.id())) {
 				result.report().line("Registries", again.limit());
