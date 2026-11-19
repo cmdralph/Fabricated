@@ -6,6 +6,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.RecordItem;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -17,9 +18,11 @@ import java.util.List;
  * The forge-legacy test mod's part for the order Fabric mods register in (CORPUS-73). Fabric lets a mod make its
  * objects first and register them after, in any order; Forge 43 and 47 looked a block's, fluid's or sound's delegate up
  * as a block item was registered or a music disc made, and threw when it wasn't registered yet (Lootr registers block
- * items before their blocks). From the main entrypoint: a block item registered before its block, which then is its
- * item, and a music disc made before its sound is registered, which then plays it. {@link ForgeFluidTest}'s fluids have
- * the same for their liquid blocks and buckets.
+ * items before their blocks), and an item's as a stack of it was made (CORPUS-118: Wilder Wild's wandering trader
+ * offers name block items it registers later). From the main entrypoint: a block item registered before its block,
+ * which then is its item, a music disc made before its sound is registered, which then plays it, and a stack of an
+ * item made before the item is registered, which holds it. {@link ForgeFluidTest}'s fluids have the same for their
+ * liquid blocks and buckets.
  */
 final class ForgeRegistrationOrderTest {
 	private ForgeRegistrationOrderTest() {
@@ -46,6 +49,15 @@ final class ForgeRegistrationOrderTest {
 			if (disc.getSound() != sound) failed.add("the disc's sound is " + disc.getSound());
 		} catch (RuntimeException | LinkageError e) {
 			failed.add("the music disc made before its sound was registered: " + e);
+		}
+		try {
+			ResourceLocation id = new ResourceLocation(ForgeTestMod.NAMESPACE, "stack_first_item");
+			Item item = new Item(new Item.Properties());
+			ItemStack stack = new ItemStack(item, 3);
+			Registry.register(BuiltInRegistries.ITEM, id, item);
+			if (stack.getItem() != item || stack.getCount() != 3) failed.add("the stack made before its item was registered holds " + stack);
+		} catch (RuntimeException | LinkageError e) {
+			failed.add("the stack made before its item was registered: " + e);
 		}
 		if (failed.isEmpty()) {
 			ForgeTestMod.LOGGER.info("FABRICATED-TEST registration order OK");

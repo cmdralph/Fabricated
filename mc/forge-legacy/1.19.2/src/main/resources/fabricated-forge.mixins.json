@@ -26,6 +26,7 @@
     "ShapedRecipeUtilCraftingSizeMixin",
     "BucketItemEarlyFluidMixin",
     "BlockItemEarlyBlockMixin",
+    "ItemStackEarlyItemMixin",
     "LiquidBlockEarlyFluidMixin",
     "RecordItemEarlySoundMixin",
     "PotionBrewingMixBridgeMixin",

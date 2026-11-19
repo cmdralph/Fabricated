@@ -29,6 +29,7 @@
     "TagFileRemoveMixin",
     "BucketItemEarlyFluidMixin",
     "BlockItemEarlyBlockMixin",
+    "ItemStackEarlyItemMixin",
     "LiquidBlockEarlyFluidMixin",
     "RecordItemEarlySoundMixin",
     "PotionBrewingMixBridgeMixin",
