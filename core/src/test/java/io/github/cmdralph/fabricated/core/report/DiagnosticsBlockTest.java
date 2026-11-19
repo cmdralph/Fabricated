@@ -41,6 +41,20 @@ class DiagnosticsBlockTest {
 	}
 
 	@Test
+	void aModThatRegisteredWhatThePlatformRegisteredAgainIsNamedWithIt() {
+		String block = DiagnosticsBlock.render(List.of(new Entry(LEDGER, null, "forge:loot_table_id into minecraft:loot_condition_type, from its entrypoint",
+				null)), LAUNCH, "Known limit on NeoForge 1.21.1: (CORPUS-121)");
+		assertEquals("""
+				---- Fabricated: a Fabric mod was involved ----
+				Fabric mod:  Ledger (ledger) 1.3.5, ledger-1.3.5+1.21.1.jar
+				Registered:  forge:loot_table_id into minecraft:loot_condition_type, from its entrypoint
+				Loader:      NeoForge 21.1.200, Minecraft 1.21.1, Fabricated 0.6.0-beta.3
+				Fabricated:  Known limit on NeoForge 1.21.1: (CORPUS-121)""", block);
+		assertEquals(LEDGER, new DiagnosticsBlock(OWNERS, false).modById("ledger"));
+		assertNull(new DiagnosticsBlock(OWNERS, false).modById("missing"));
+	}
+
+	@Test
 	void fabricatedsVersionIsItsReleaseWithoutTheMinecraftVersionItsJarCarries() {
 		assertEquals("0.6.0-beta.3", new Launch("Forge", "61.2.4", "1.21.11", "0.6.0-beta.3+mc1.21.11").fabricatedVersion());
 		assertEquals("0.6.0-beta.3+mc1.21.1", new Launch("Forge", "61.2.4", "1.21.11", "0.6.0-beta.3+mc1.21.1").fabricatedVersion(),

@@ -79,11 +79,15 @@ public final class DiagnosticsBlock {
 	public record Owner(Mod mod, String platformId, Set<String> packages, Set<String> mixinConfigs) {
 	}
 
-	/** One mod the block names: with its mixin, and the class Mixin applied it to (or empty), or with a stack frame. */
+	/**
+	 * One mod the block names: with its mixin, and the class Mixin applied it to (or empty); or with a stack frame; or,
+	 * with neither, with what it registered ({@code target}) that the platform registered again (CORPUS-121).
+	 */
 	public record Entry(Mod mod, String mixin, String target, String frame) {
 	}
 
 	private final Map<String, Mod> byPlatformId = new HashMap<>();
+	private final Map<String, Mod> byId = new HashMap<>();
 	/** A package's or config's one owner; a package or config two mods have names none. */
 	private final Map<String, Mod> byPackage = new HashMap<>();
 	private final Map<String, Mod> byConfig = new HashMap<>();
@@ -99,6 +103,7 @@ public final class DiagnosticsBlock {
 		Set<String> sharedConfigs = new HashSet<>();
 		for (Owner o : mods) {
 			byPlatformId.put(o.platformId(), o.mod());
+			byId.put(o.mod().id(), o.mod());
 			for (String p : o.packages()) owner(byPackage, p, o.mod(), sharedPackages);
 			for (String c : o.mixinConfigs()) owner(byConfig, c, o.mod(), sharedConfigs);
 		}
@@ -121,6 +126,11 @@ public final class DiagnosticsBlock {
 	public Mod modOf(String config, String platformModId) {
 		if (platformModId != null) return byPlatformId.get(platformModId);
 		return config == null ? null : byConfig.get(config);
+	}
+
+	/** The loaded Fabric mod with this Fabric id, or null. */
+	public Mod modById(String id) {
+		return byId.get(id);
 	}
 
 	/**
@@ -196,6 +206,8 @@ public final class DiagnosticsBlock {
 			line(sb, "Fabric mod:", value(mod.name()) + " (" + value(mod.id()) + ") " + value(mod.version()) + ", " + value(mod.jar()));
 			if (e.mixin() != null) {
 				line(sb, "Mixin:", value(e.mixin()) + (e.target() == null || e.target().isEmpty() ? "" : ", into " + value(e.target())));
+			} else if (e.frame() == null) {
+				line(sb, "Registered:", value(e.target()));
 			} else {
 				line(sb, "Class:", value(e.frame()));
 			}
