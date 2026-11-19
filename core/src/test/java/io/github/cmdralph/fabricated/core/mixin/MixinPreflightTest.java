@@ -14289,6 +14289,138 @@ class MixinPreflightTest {
 	}
 
 	/**
+	 * CORPUS-123: a class mixin's {@code @Shadow} of a field the platform retyped, where Fabricated's in-game mod
+	 * bridges it, reads and writes through the bridge: TerraBlender's of a biome source's possible biomes, which it reads
+	 * and replaces (a bridge with a setter, the field itself), and Friends and Foes' of the particle providers, which it
+	 * puts into at once (a bridge without one, a stand-in by raw id). A mixin handing the stand-in on, as Fabric API's
+	 * registry sync hands the providers to its tracker, or writing a field whose bridge has no setter, stays left out,
+	 * the report saying why.
+	 */
+	@Test
+	void aShadowOfAFieldThePlatformRetypedReadsAndWritesThroughFabricatedsBridgeWhereThatMeansWhatItDid(@TempDir Path dir) throws Exception {
+		Map<String, String> game = Map.of(
+				"net/minecraft/world/Source.java", """
+						package net.minecraft.world;
+						import java.util.Set;
+						import java.util.function.Supplier;
+						public class Source {
+							private Supplier<Set<String>> lazy = () -> Set.of("plains");
+							public Set<String> possible() { return lazy.get(); }
+							public Set<String> fabricated$get$biomes() { return lazy.get(); }
+							public void fabricated$set$biomes(Set<String> biomes) { lazy = () -> biomes; }
+						}
+						""",
+				"net/minecraft/world/Engine.java", """
+						package net.minecraft.world;
+						import java.util.*;
+						public class Engine {
+							private final Map<String, String> byId = new HashMap<>();
+							public Map<String, String> byId() { return byId; }
+							public Map<Integer, String> fabricated$get$providers() {
+								return new AbstractMap<Integer, String>() {
+									@Override public String put(Integer id, String provider) { return byId.put("id" + id, provider); }
+									@Override public Set<Map.Entry<Integer, String>> entrySet() { throw new UnsupportedOperationException(); }
+								};
+							}
+						}
+						""");
+		Map<String, String> mod = Map.of(
+				"org/spongepowered/asm/mixin/Mutable.java", "package org.spongepowered.asm.mixin; public @interface Mutable { }",
+				"com/example/Tracker.java", "package com.example; public class Tracker { public static void register(String name, java.util.Map<Integer, String> map) { } }",
+				"com/example/mixin/AppendMixin.java", """
+						package com.example.mixin;
+						import java.util.*;
+						import org.spongepowered.asm.mixin.*;
+						@Mixin(net.minecraft.world.Source.class)
+						public abstract class AppendMixin {
+							@Shadow @Mutable private Set<String> biomes;
+							public void append(List<String> more) { List<String> all = new ArrayList<>(biomes); all.addAll(more); biomes = new LinkedHashSet<>(all); }
+						}
+						""",
+				"com/example/mixin/RegisterMixin.java", """
+						package com.example.mixin;
+						import java.util.Map;
+						import org.spongepowered.asm.mixin.*;
+						@Mixin(net.minecraft.world.Engine.class)
+						public abstract class RegisterMixin {
+							@Shadow @Final private Map<Integer, String> providers;
+							public void register(int id, String provider) { providers.put(id, provider.trim()); }
+						}
+						""",
+				"com/example/mixin/TrackerMixin.java", """
+						package com.example.mixin;
+						import java.util.Map;
+						import org.spongepowered.asm.mixin.*;
+						@Mixin(net.minecraft.world.Engine.class)
+						public abstract class TrackerMixin {
+							@Shadow @Final private Map<Integer, String> providers;
+							public void track() { com.example.Tracker.register("ParticleManager.factories", providers); }
+						}
+						""",
+				"com/example/mixin/WriteMixin.java", """
+						package com.example.mixin;
+						import java.util.*;
+						import org.spongepowered.asm.mixin.*;
+						@Mixin(net.minecraft.world.Engine.class)
+						public abstract class WriteMixin {
+							@Shadow @Mutable private Map<Integer, String> providers;
+							public void replace() { providers = new HashMap<>(); }
+						}
+						""");
+		Map<String, byte[]> classes = TestSources.compile(dir, TestSources.MIXIN_ANNOTATIONS, game, mod);
+		Map<String, byte[]> modClasses = new HashMap<>(classes);
+		MixinConfigFile config = MixinConfigFile.parse(config(true, "AppendMixin", "RegisterMixin", "TrackerMixin", "WriteMixin"));
+		MixinPreflight preflight = preflight(new ClassIndex(classes::get), modClasses::get, ClassBytesSource.EMPTY, false);
+
+		List<PreflightFinding> repairs = new java.util.ArrayList<>();
+		Map<String, byte[]> repaired = preflight.repairs("test.mixins.json", config, Refmap.EMPTY, Set.of(), repairs);
+		assertEquals(Set.of("com/example/mixin/AppendMixin.class", "com/example/mixin/RegisterMixin.class"), repaired.keySet(), repairs.toString());
+		assertEquals(List.of("@Shadow field biomes is one NeoForge gave another type or replaced in net.minecraft.world.Source; the mixin's 1 read(s)"
+						+ " and 1 write(s) of it call fabricated$get$biomes and fabricated$set$biomes, which Fabricated adds there to get and set what"
+						+ " vanilla's field holds, as vanilla's type (CORPUS-123)",
+				"@Shadow field providers is one NeoForge gave another type or replaced in net.minecraft.world.Engine; the mixin's 1 read(s) of it call"
+						+ " fabricated$get$providers, which Fabricated adds there to get what vanilla's field holds, as vanilla's type (CORPUS-123)"),
+				repairs.stream().map(PreflightFinding::message).toList());
+		repaired.forEach((path, bytes) -> modClasses.put(path.substring(0, path.length() - ".class".length()), bytes));
+		List<PreflightFinding> findings = preflight.check("test.mixins.json", config, Refmap.EMPTY, Set.of());
+		assertEquals(List.of("com.example.mixin.TrackerMixin", "com.example.mixin.WriteMixin"), findings.stream().map(PreflightFinding::mixin).toList(),
+				findings.toString());
+		assertEquals(List.of("NeoForge or this Minecraft version changed net.minecraft.world.Engine; Fabricated's bridge of it"
+						+ " (net.minecraft.world.Engine.fabricated$get$providers) gives a stand-in for the platform's value, true to vanilla's field at each"
+						+ " use, and the mixin passes what it reads to com.example.Tracker.register in track()V, which could keep it past a change of what"
+						+ " the stand-in follows (the ids it is keyed by) (CORPUS-123).",
+				"NeoForge or this Minecraft version changed net.minecraft.world.Engine; Fabricated's bridge of it"
+						+ " (net.minecraft.world.Engine.fabricated$get$providers) gets what vanilla's field holds and sets nothing, and the mixin writes the"
+						+ " field in replace()V (CORPUS-123)."), findings.stream().map(PreflightFinding::suggestion).toList());
+
+		// As Mixin merges them: the mixins' methods, naming their targets, read and write what the platform keeps.
+		Map<String, byte[]> merged = new HashMap<>(classes);
+		merged.put("net/minecraft/world/Source", merge(classes.get("net/minecraft/world/Source"), repaired.get("com/example/mixin/AppendMixin.class"), "append"));
+		merged.put("net/minecraft/world/Engine", merge(classes.get("net/minecraft/world/Engine"), repaired.get("com/example/mixin/RegisterMixin.class"), "register"));
+		ClassLoader loader = new BytesClassLoader(merged);
+		Object source = loader.loadClass("net.minecraft.world.Source").getConstructor().newInstance();
+		source.getClass().getMethod("append", List.class).invoke(source, List.of("forest"));
+		assertEquals(List.of("plains", "forest"), List.copyOf((Set<?>) source.getClass().getMethod("possible").invoke(source)));
+		Object engine = loader.loadClass("net.minecraft.world.Engine").getConstructor().newInstance();
+		engine.getClass().getMethod("register", int.class, String.class).invoke(engine, 7, " smoke ");
+		assertEquals(Map.of("id7", "smoke"), engine.getClass().getMethod("byId").invoke(engine));
+	}
+
+	/** The target with the mixin's method merged into it, as Mixin merges it: the mixin's own class named the target's. */
+	private static byte[] merge(byte[] target, byte[] mixin, String method) {
+		org.objectweb.asm.tree.ClassNode node = new org.objectweb.asm.tree.ClassNode();
+		new org.objectweb.asm.ClassReader(target).accept(node, 0);
+		org.objectweb.asm.tree.ClassNode from = new org.objectweb.asm.tree.ClassNode();
+		String mixinName = new org.objectweb.asm.ClassReader(mixin).getClassName();
+		new org.objectweb.asm.ClassReader(mixin).accept(new org.objectweb.asm.commons.ClassRemapper(from,
+				new org.objectweb.asm.commons.SimpleRemapper(mixinName, node.name)), 0);
+		from.methods.stream().filter(m -> m.name.equals(method)).forEach(node.methods::add);
+		ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+		node.accept(cw);
+		return cw.toByteArray();
+	}
+
+	/**
 	 * CORPUS-94: Forge 47 replaces a mob bucket's entity type field with a supplier of the type, where Supplementaries'
 	 * accessor reads the type. Where Fabricated's in-game mod adds a bridge getting the type, the accessor of the field the
 	 * class no longer has invokes it; where it adds none, pre-flight reports the field missing as before.

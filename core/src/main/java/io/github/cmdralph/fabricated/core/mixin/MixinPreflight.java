@@ -1798,7 +1798,13 @@ public final class MixinPreflight extends PreflightPart {
 				} else if (addedByAMixin(fieldName)) {
 					ctx.info("@Shadow field " + fieldName + " is not in " + targetDotted + "; another mod's mixin may add it, so it was not verified");
 				} else {
-					ctx.classLevel("@Shadow field " + fieldName + " (" + desc + ") does not exist in " + targetDotted, retypedFieldHint(target, fieldName, desc, ctx));
+					// A shadow its bridge would serve is repaired already (RetypedShadows); this one is refused, and the report says why.
+					ClassNode code = modClasses.readNode(mixin.name, ClassReader.SKIP_FRAMES);
+					FieldNode same = code == null ? null : code.fields.stream().filter(f -> f.name.equals(field.name) && f.desc.equals(field.desc)).findFirst().orElse(null);
+					String refused = same == null ? null : RetypedShadows.refusal(code, same, fieldName, desc, List.of(target));
+					String hint = retypedFieldHint(target, fieldName, desc, ctx);
+					if (refused != null) hint = hint.replace("; the mod needs an update.", "; " + refused + " (CORPUS-123).");
+					ctx.classLevel("@Shadow field " + fieldName + " (" + desc + ") does not exist in " + targetDotted, hint);
 				}
 			}
 		}
