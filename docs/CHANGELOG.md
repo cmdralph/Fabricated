@@ -3,6 +3,43 @@
 What changed, and how it was verified, newest first. What is open and what comes next is in
 [`roadmap.md`](roadmap.md); this file is the history.
 
+## 2026-11-19: Forge 43's first corpus runs: item stacks of items registered later, 1.19.2's built-in biome registry, a biome source's possible biomes and vanilla's item property methods (CORPUS-117 to CORPUS-120, CORPUS-125)
+
+- **CORPUS-118** (P0 on Forge 43 with Wilder Wild), fixed: on Forge 43 and 47 an item stack made of an item not
+  registered yet holds that item, as vanilla's does, where Forge's patch of the stack looked the item up and threw.
+  Wilder Wild's wandering trader offers name block items it registers later, so its main entrypoint failed on Forge 43,
+  and what it had registered stopped the advanced corpus server and client.
+- **CORPUS-119** (P1), fixed: on Forge 43 a Fabric mod's main entrypoint can register into 1.19.2's built-in biome
+  registry, which Forge manages and kept locked while the entrypoints ran: BetterNether's and BetterEnd's biomes,
+  registered through BCLib's biome API, failed both mods.
+- **CORPUS-125** (P0 on Forge 43 with Wilder Wild), fixed: a Fabric mod's own read or write of a biome source's
+  possible biomes, vanilla's set, which Forge 43 keeps as a supplier of its own, goes through a bridge of the set in
+  Fabricated's in-game mod. FrozenLib, in Wilder Wild, replaces that set as the server is made, which stopped it with
+  `NoSuchFieldError`. On every platform, a Fabric mod's write of a field the platform retyped now calls the in-game
+  mod's bridge setter where it has one, as its reads already called the getter.
+- **CORPUS-117** (P1), fixed: on Forge 43 vanilla's `ItemProperties` methods taking a clamped property function, which
+  Fabricated puts back where Forge replaced them, are public, as Fabric API 0.77's transitive access widener makes
+  vanilla's for every mod. Create's, Tech Reborn's, Modern Industrialization's, Moonlight's, Traveler's Backpack's,
+  Enhanced Block Entities' and Better Combat's entrypoints failed calling them.
+- **CORPUS-120**, the report: an entrypoint failing on a game class the game hasn't got, named by Intermediary (a
+  client class on a dedicated server), is said to be the mod's own, as it fails so on Fabric too. Better Combat's main
+  entrypoint fails so on a server beside First-person Model.
+- **Open on Forge 43** (`COMPATIBILITY.md`, *Open on Forge 43*): Create's Fabric build for 1.19.2 stops the game, its
+  Porting Lib registering Forge's own `forge:loot_table_id` (CORPUS-121; use Create's Forge build); a world can't be
+  made with BCLib 2.1, its registry of surface rules added by a `@ModifyArg` in an interface mixin, which Fabricated
+  doesn't apply on Forge 43 (CORPUS-126); Friends and Foes' Fabric build stops the client loading its particles and
+  TerraBlender 2.0's stays disabled, their mixins shadowing fields Forge keeps otherwise (CORPUS-123; use their Forge
+  builds); some Fabric mods' mixin plugins load before Fabricated creates the language adapters, as Forge 43 hands Mixin
+  the mods' files unsorted (CORPUS-122). Forge's event bus logging misses for javassist's classes is noise (CORPUS-124).
+- **Verified:** core's tests, CI's script tests and the mixin inventory on `main` and `forge-legacy`; Forge 43's server,
+  client and mods parts, with new checks of an item stack made before its item is registered (Forge 47's server part
+  too), a biome registered into the built-in biome registry, a biome source's possible biomes read and replaced by
+  vanilla's names, and vanilla's item property methods called from a mod's class, each failing without its fix; Forge
+  43's four corpus runs before and after the fixes (local): the advanced server's failed checks went from 60 to 54 and
+  the advanced client's from 41 to 36, Wilder Wild's, BetterNether's and BetterEnd's main entrypoints and seven mods'
+  client entrypoints no longer failing, while the main corpus server and client still stop on CORPUS-121; without Create
+  the main corpus server reaches its world with only the language adapter check failing (CORPUS-122).
+
 ## 2026-11-19: The v0.6.0-beta.4 release notes and version
 
 - **Fabricated 0.6.0-beta.4** adds Minecraft 1.19.2 on Forge 43, in beta, with Fabric's renderer API and the Fabric

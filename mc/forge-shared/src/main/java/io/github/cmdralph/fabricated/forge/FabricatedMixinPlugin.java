@@ -14,11 +14,12 @@ import io.github.cmdralph.fabricated.loader.FabricatedState;
 
 /**
  * The plugin of Fabricated's first mixin config on Forge, whose {@link #onLoad} runs as Mixin selects the configs,
- * before it applies any mixin and before any Fabric mod's mixin plugin loads: every translated mod loads after
- * Fabricated, Forge hands Mixin the mod files in that order, and Mixin registers each file's configs (its manifest's)
- * and loads their plugins in that order. It starts seeing the failures the game stops on: the Fabric mods' mixins that
- * fail as Mixin applies them, for the next launch to leave out (APPLY-1), and the diagnostics block naming the Fabric
- * mods a failure involves ({@link CrashDiagnostics}). It registers Fabricated's Mixin extensions
+ * before it applies any mixin. Mixin registers each mod file's configs (its manifest's) and loads their plugins in the
+ * order Forge hands it the files: from Forge 47 the sorted mods' order, where every translated mod loads after
+ * Fabricated, so this runs before any Fabric mod's mixin plugin loads; Forge 43 hands them in its discovery's order,
+ * where some Fabric mods' plugins load first (CORPUS-122). It starts seeing the failures the game stops on: the Fabric
+ * mods' mixins that fail as Mixin applies them, for the next launch to leave out (APPLY-1), and the diagnostics block
+ * naming the Fabric mods a failure involves ({@link CrashDiagnostics}). It registers Fabricated's Mixin extensions
  * ({@link MixinExtensions}, CORPUS-63) and creates the Fabric mods' language adapters, as Fabric Loader does before
  * Mixin starts (some mods declare an adapter only to run code that early). It changes nothing about which mixins apply.
  * Shared by Forge 43, 47, 52 and 61 to 66.
