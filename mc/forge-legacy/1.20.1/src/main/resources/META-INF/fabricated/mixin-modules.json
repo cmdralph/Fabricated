@@ -32,6 +32,7 @@
     "LivingEntityDropCaptureMixin": [],
     "LivingEntityFluidTravelMixin": [],
     "MappedRegistryEarlyWriteMixin": [],
+    "MappedRegistryPlatformIdsMixin": [],
     "MappedRegistryPendingHoldersMixin": [],
     "NamespacedWrapperAliasMixin": ["fabric-registry-sync-v0"],
     "NamespacedWrapperEntryAddedMixin": ["fabric-registry-sync-v0"],
