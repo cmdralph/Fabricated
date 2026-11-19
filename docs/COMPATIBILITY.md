@@ -63,7 +63,7 @@ missing) · — doesn't exist there
 | Flashback | ✅ | ✅ | ✅ | ✅ | ✅ | — | — | ✅ | ✅ | ✅ | ✅ | ✅ |
 | OneConfig and PolyPlus | ✅ | ✅ | ✅ | ✅ | ✅ | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 |
 | Continuity (connected textures through the renderer API) | ✅ | ✅ | ✅ | ✅ | ✅ | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 |
-| Popular Fabric mods (the corpora) | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 | ❔ 24 | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 |
+| Popular Fabric mods (the corpora) | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 24 | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 |
 | **Tests** | | | | | | | | | | | | |
 | One test-mod suite for every loader with this Minecraft version | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ 16 | ✅ 16 | ✅ 16 | ✅ 16 | ✅ 16 | ✅ 16 | ✅ 16 |
 
@@ -134,8 +134,15 @@ Notes:
     (`fabric-model-loading-api-v1`): its `fabric-models-v0` (model resource and variant providers, extra models) loads
     with its hooks, and no CI check covers it. The renderer API test mod puts its models in place as the model bakery
     finishes, as a Fabric mod for 1.19.2 does, so its model plugin checks don't run there (`ci/checks.tsv`).
-24. The corpus runs (informational, in extended runs) take each mod's newest Fabric build for 1.19.2 and haven't run on
-    Forge 43 yet.
+24. The corpus runs (informational, in extended runs) take each mod's newest Fabric build for 1.19.2. On Forge 43 the
+    main corpus server and client stop before the world on Create's Fabric build (CORPUS-121); without Create the server
+    reaches its world, and the client stops loading its resources on Friends and Foes' particles (CORPUS-123). The
+    advanced corpus server and client stop making their world on BCLib (CORPUS-126); TerraBlender is disabled
+    (CORPUS-123), and so is Better Mineshafts, which needs a newer YUNG's API than the corpus fetches; Better Combat's
+    main entrypoint fails on the server beside First-person Model, as on Fabric (CORPUS-120). The test mod's check that
+    the language adapters exist before the mods' mixin plugins load fails on every corpus server (CORPUS-122). What
+    failed Wilder Wild, BetterNether, BetterEnd and seven mods' client entrypoints there is fixed (CORPUS-117 to
+    CORPUS-119, CORPUS-125). The open ones are under *Open on Forge 43* (*Unsupported on Forge*).
 
 ## How CI tests it
 
@@ -2034,12 +2041,28 @@ by the server runs (the colours, screens, key mappings and config screens by the
   and what it built but never registered is dropped at the registries' freeze with an error, where it stopped the
   freeze (all five, server run; HOLD-2). Fabricated's API runs what waits for the initializers once they ran
   (`Fabricated.get().afterEntrypoints`).
-- **Registration order:** a Fabric mod may make its objects first and register them after, in any order, as Fabric
-  lets it: a bucket made before its fluid is registered holds that fluid (all five), and on Forge 47 so do a liquid
-  block made before its fluid and a music disc made before its sound, and a block item registered before its block is
-  that block's item (server run; CORPUS-73). Forge's patches of those constructors, and Forge 47's of a block item's
-  block, looked the object up in its registry and threw: TechReborn's fluids didn't load (seen on Forge 47, 64 and 65)
-  nor Lootr's block items on Forge 47, and what they left registered stopped Forge's snapshot of the registries.
+- **Registration order:** a Fabric mod may make its objects first and register them after, in any order, as Fabric lets
+  it: a bucket made before its fluid is registered holds that fluid (all five), and on Forge 43 and 47 so do a liquid
+  block made before its fluid and a music disc made before its sound, a block item registered before its block is that
+  block's item (server run; CORPUS-73), and an item stack made before its item is registered holds that item (server
+  run; CORPUS-118). Forge's patches of those constructors, and Forge 43's and 47's of a block item's block, looked the
+  object up in its registry and threw: TechReborn's fluids didn't load (seen on Forge 47, 64 and 65) nor Lootr's block
+  items on Forge 47, Wilder Wild's wandering trader offers failed its main entrypoint on Forge 43, and what they left
+  registered stopped Forge's snapshot of the registries or, on Forge 43, the advanced corpus server and client.
+- **The registries open for the main entrypoints (Forge 43):** every registry Forge manages is open while the Fabric
+  mods' main entrypoints run, those under 1.19.2's built-in registries' root too: a biome a Fabric mod registers into
+  the built-in biome registry, as BCLib's biome API registers BetterNether's and BetterEnd's, is registered (server run;
+  CORPUS-119). Forge 43 manages that registry, and both mods' main entrypoints failed on its lock.
+- **Vanilla's item property methods (Forge 43):** vanilla's `ItemProperties.registerGeneric` and `register` taking a
+  clamped property function, which Forge 43 replaced with its own, are put back for Fabric API 0.77's object builder,
+  and are public, as Fabric API's transitive access widener makes vanilla's: a Fabric mod's own call registers its item
+  property (client run; CORPUS-117). Create's, Tech Reborn's, Modern Industrialization's, Moonlight's, Traveler's
+  Backpack's, Enhanced Block Entities' and Better Combat's client entrypoints failed on them.
+- **A biome source's possible biomes (Forge 43):** a Fabric mod reading or replacing vanilla's set of a biome source's
+  possible biomes, which Forge 43 keeps as a supplier of its own, goes through the in-game mod's bridge of the set, and
+  the source then gives what it wrote (server run; CORPUS-125): FrozenLib's, in Wilder Wild, stopped the server with
+  `NoSuchFieldError` as it was made. A mixin's `@Shadow` of the set isn't bridged: TerraBlender 2.0 stays disabled
+  (*Open on Forge 43*, below).
 - **Registry aliases:** an old name a Fabric mod keeps for a renamed entry with Fabric API's `FabricRegistry.addAlias`
   names that entry in the registries Forge manages, in their lookups by name and by key (which a data pack's references
   go through) and in Forge's own registry, its snapshots and its sync to clients (all five, with Fabric API; server
@@ -2571,6 +2594,30 @@ instead.
   objects under two names fails at the second: Wover Story's main entrypoint on Forge 66 (two equal point-of-interest
   types), and the mod is marked as failed. On Fabric and NeoForge they are two entries. Use NeoForge, or the mod's
   Forge build (REG-13).
+
+**Open on Forge 43** (found by its corpus runs; each is in [roadmap.md](roadmap.md#open-findings)'s open findings):
+
+- **An id a Fabric mod and Forge both register.** Fabricated runs the Fabric mods' main entrypoints in the registry
+  event after the attributes', before Forge registers its own entries in later registries' events. Porting Lib's loot
+  module for 1.19.2, in Create 0.5's Fabric build, registers Forge's own `forge:loot_table_id` loot condition, and with
+  Fabric API's registry sync the game stops as Forge registers it again ("Attempted to register ID ...
+  forge:loot_table_id at different raw IDs"), before the world: the error names the id, not the Fabric mod. Use Create's
+  Forge build on Forge 43; Porting Lib for 1.20.1 registers no such id (CORPUS-121).
+- **BCLib 2.1.** BCLib adds its data pack registry of surface rules through a `@ModifyArg` in an interface mixin, which
+  Forge 43's Mixin doesn't apply and Fabricated doesn't apply itself (*Forge 47's interface mixins*, above): the mixin
+  is left out, as the report says, and a world can't be made with BCLib, BetterNether or BetterEnd, the crash naming
+  BCLib (CORPUS-126).
+- **Mixin plugins and the language adapters.** Forge 43 hands Mixin the mods' files in its discovery's order, where
+  Forge 47 to 66 hand them sorted, so some Fabric mods' mixin config plugins load before Fabricated's, which creates the
+  Fabric mods' language adapters: an adapter a mod declares to run code before Mixin starts runs after those plugins. No
+  mod in the corpora is known to need that order (CORPUS-122).
+- **A mixin's shadow of a field Forge retyped.** Forge 43 keeps a biome source's possible biomes as a supplier of its
+  own, and Forge 43 and 47 keep the particle engine's providers by their type's id. A Fabric mod's own code and its
+  accessors of such a field go through Fabricated's bridge of vanilla's value, but a mixin's `@Shadow` of it fails
+  pre-flight, the report saying so: TerraBlender 2.0 is disabled, and Friends and Foes 3.0's mixin registering its
+  particles is left out, so a Forge 43 client with Friends and Foes stops loading its resources ("Redundant texture
+  list for particle friendsandfoes:totem_of_freezing"). Use TerraBlender's and Friends and Foes' Forge builds on Forge
+  43 (CORPUS-123).
 
 ## Troubleshooting: the diagnostics block
 
