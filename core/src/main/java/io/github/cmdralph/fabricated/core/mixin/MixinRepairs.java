@@ -231,7 +231,7 @@ final class MixinRepairs extends PreflightPart {
 		}
 		// The unique fields renamed, keyed name:desc as the mixin had them, for its nested classes' uses (CORPUS-95).
 		Map<String, String> uniqueRenames = new TreeMap<>();
-		for (FieldNode field : node.fields) {
+		for (FieldNode field : List.copyOf(node.fields)) {
 			String captured = capturedShadowRepair(node, field, targets, ctx);
 			if (captured != null) {
 				changed = true;
@@ -246,6 +246,17 @@ final class MixinRepairs extends PreflightPart {
 						+ MixinPreflight.addedBy(shared) + " adds to " + targets.get(0).name.replace('/', '.') + ", and " + loader + "'s Mixin finds "
 						+ "a @Shadow field only among the target's own; the mixin declares the field as that mixin does, which Mixin merges with "
 						+ "it into one field, as Fabric's Mixin binds the shadow to it (CORPUS-74)", ""));
+				continue;
+			}
+			MemberRef shadowed = MemberRef.parse(ctx.resolve(field.name));
+			RetypedShadows.Bridged bridged = RetypedShadows.repair(node, field, shadowed.nameOr(field.name), shadowed.fieldDescOr(field.desc), targets);
+			if (bridged != null) {
+				changed = true;
+				boolean writes = bridged.setter() != null;
+				out.add(new PreflightFinding(Severity.INFO, configName, ctx.mixinDotted(), "@Shadow field " + shadowed.nameOr(field.name) + " is one " + loader
+						+ " gave another type or replaced in " + targets.get(0).name.replace('/', '.') + "; the mixin's " + bridged.reads() + " read(s)"
+						+ (writes ? " and " + bridged.writes() + " write(s)" : "") + " of it call " + bridged.getter() + (writes ? " and " + bridged.setter() : "")
+						+ ", which Fabricated adds there to get" + (writes ? " and set" : "") + " what vanilla's field holds, as vanilla's type (CORPUS-123)", ""));
 				continue;
 			}
 			String unique = field.name;

@@ -3,6 +3,7 @@ package io.github.cmdralph.fabricated.core.report;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BiFunction;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -376,6 +377,39 @@ public final class KnownLimits {
 			if (root.getClass().getName().equals(limit.exception()) && message != null && matches(limit, message)) return "Known limit: " + limit.reason();
 		}
 		return null;
+	}
+
+	/**
+	 * Fabric API's registry sync refusing an entry registered a second time, under another raw id: as it names it, the
+	 * registry's key and the entry's id.
+	 */
+	private static final Pattern REGISTERED_AGAIN = Pattern.compile(
+			"Attempted to register ID ResourceKey\\[([a-z0-9_.-]+:[a-z0-9_./-]+) / ([a-z0-9_.-]+:[a-z0-9_./-]+)] at different raw IDs \\(\\d+, \\d+\\)");
+
+	/** The known limit a failure is where it names a platform's entry a Fabric mod registered first: the mod, the entry, the text. */
+	public record RegisteredAgain(String modId, String registry, String id, String limit) {
+	}
+
+	/**
+	 * The known limit a failure's message is where it is Fabric API's registry sync refusing the platform's registration
+	 * of its own entry, which a Fabric mod's entrypoint registered first (CORPUS-121): the game stops before its world,
+	 * the message naming only the entry. Null where the message is another, or no Fabric mod registered that entry
+	 * ({@code registrant}, from {@code PlatformIdRegistrations}): the failure then says no more than it does.
+	 *
+	 * @param loader     the platform, as the report names it
+	 * @param minecraft  Minecraft's version
+	 * @param registrant the Fabric mod that registered an entry of the platform's (registry, id), or null
+	 */
+	public static RegisteredAgain ofRegisteredAgain(String loader, String minecraft, String message, BiFunction<String, String, String> registrant) {
+		if (message == null) return null;
+		Matcher m = REGISTERED_AGAIN.matcher(message);
+		if (!m.find()) return null;
+		String mod = registrant.apply(m.group(1), m.group(2));
+		if (mod == null) return null;
+		return new RegisteredAgain(mod, m.group(1), m.group(2), "Known limit on " + loader + " " + minecraft + ": the Fabric mod " + mod + " registers "
+				+ m.group(2) + " into " + m.group(1) + " from its entrypoint, an entry of " + loader + "'s own, which " + loader + " registers again"
+				+ " after the Fabric mods' main entrypoints have run, and Fabric API's registry sync refuses it there, stopping the game (\"different"
+				+ " raw IDs\"); use the mod's " + loader + " build (CORPUS-121)");
 	}
 
 	private static boolean matches(Limit limit, String message) {

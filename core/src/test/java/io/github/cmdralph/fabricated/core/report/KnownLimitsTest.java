@@ -221,6 +221,26 @@ class KnownLimitsTest {
 		assertNull(KnownLimits.ofFailure(new ClassNotFoundException("net.minecraft.client.player.LocalPlayer")), "a name of the game's own");
 	}
 
+	/**
+	 * CORPUS-121: Fabric API's registry sync refusing Forge's registration of its own entry, which a Fabric mod's entrypoint
+	 * registered first, names that mod; where no Fabric mod registered the entry, the failure says no more than it does.
+	 */
+	@Test
+	void anEntryOfThePlatformsAFabricModRegisteredFirstNamesThatMod() {
+		String refused = "Attempted to register ID ResourceKey[minecraft:loot_condition_type / forge:loot_table_id] at different raw IDs (19, 23)!"
+				+ " If you're trying to override an item, use .set(), not .register()!";
+		KnownLimits.RegisteredAgain again = KnownLimits.ofRegisteredAgain("Forge", "1.19.2", refused,
+				(registry, id) -> registry.equals("minecraft:loot_condition_type") && id.equals("forge:loot_table_id") ? "create" : null);
+		assertEquals(new KnownLimits.RegisteredAgain("create", "minecraft:loot_condition_type", "forge:loot_table_id", "Known limit on Forge 1.19.2:"
+				+ " the Fabric mod create registers forge:loot_table_id into minecraft:loot_condition_type from its entrypoint, an entry of Forge's"
+				+ " own, which Forge registers again after the Fabric mods' main entrypoints have run, and Fabric API's registry sync refuses it"
+				+ " there, stopping the game (\"different raw IDs\"); use the mod's Forge build (CORPUS-121)"), again);
+		assertNull(KnownLimits.ofRegisteredAgain("Forge", "1.19.2", refused, (registry, id) -> null), "no Fabric mod registered it");
+		assertNull(KnownLimits.ofRegisteredAgain("Forge", "1.19.2", refused.replace("forge:loot_table_id", "forge:other"),
+				(registry, id) -> id.equals("forge:loot_table_id") ? "create" : null), "another entry");
+		assertNull(KnownLimits.ofRegisteredAgain("Forge", "1.19.2", "Can not register to a locked registry", (registry, id) -> "create"), "another failure");
+	}
+
 	/** One object registered under two names has the same identity hash twice: the mod's own mistake, which the hint would hide. */
 	@Test
 	void oneObjectRegisteredTwiceIsNotReg13() {

@@ -58,6 +58,7 @@ public final class EntrypointRunner {
 			if (failedMods.contains(modId)) continue;
 			long start = System.nanoTime();
 			hook.enter(modId);
+			PlatformIdRegistrations.running(modId);
 			try {
 				T instance = runtime.instantiate(d, type);
 				invoker.accept(instance);
@@ -67,6 +68,7 @@ public final class EntrypointRunner {
 				phase.add(new Failure(modId, key, d.spec().value(), t));
 				failedMods.add(modId);
 			} finally {
+				PlatformIdRegistrations.running(null);
 				hook.exit();
 				timings.merge(modId + " (" + key + ")", (System.nanoTime() - start) / 1_000_000, Long::sum);
 			}

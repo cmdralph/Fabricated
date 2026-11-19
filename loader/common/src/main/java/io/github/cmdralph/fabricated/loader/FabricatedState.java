@@ -23,10 +23,12 @@ import io.github.cmdralph.fabricated.core.config.FabricatedConfig;
 import io.github.cmdralph.fabricated.core.mixin.InvokerBridge;
 import io.github.cmdralph.fabricated.core.mixin.MixinFailures;
 import io.github.cmdralph.fabricated.core.report.DiagnosticsBlock;
+import io.github.cmdralph.fabricated.core.report.KnownLimits;
 import io.github.cmdralph.fabricated.core.report.Report;
 import io.github.cmdralph.fabricated.core.resolve.Candidate;
 import io.github.cmdralph.fabricated.core.runtime.FabricLoaderRuntime;
 import io.github.cmdralph.fabricated.core.runtime.ModContainerImpl;
+import io.github.cmdralph.fabricated.core.runtime.PlatformIdRegistrations;
 import io.github.cmdralph.fabricated.core.translate.DefaultBridge;
 import io.github.cmdralph.fabricated.core.translate.Interop;
 
@@ -52,6 +54,8 @@ public final class FabricatedState {
 	private final Map<String, Pipeline.LoadedMod> modsByFabricId;
 	/** The mods as the diagnostics block tells them apart, made when first needed (a failure). */
 	private volatile DiagnosticsBlock block;
+	/** The platform's entries registered again a report line named (CORPUS-121), once each. */
+	private final Set<String> reportedAgain = ConcurrentHashMap.newKeySet();
 	/** The mixins whose failure this launch recorded, at most {@link #MAX_FAILED}. */
 	private final Map<String, Failed> failed = new ConcurrentHashMap<>();
 	private static final int MAX_FAILED = 64;
@@ -250,7 +254,38 @@ public final class FabricatedState {
 		}
 		List<DiagnosticsBlock.Entry> entries = block().entries(thrown, more, first);
 		String outcome = first == null ? DiagnosticsBlock.UNCHANGED : held ? DiagnosticsBlock.LEFT_OUT : DiagnosticsBlock.NOT_RECORDED;
+		KnownLimits.RegisteredAgain again = first == null ? registeredAgain(thrown, more) : null;
+		if (again != null) {
+			List<DiagnosticsBlock.Entry> named = new ArrayList<>();
+			named.add(new DiagnosticsBlock.Entry(block().modById(again.modId()), null, again.id() + " into " + again.registry() + ", from its entrypoint", null));
+			named.addAll(entries);
+			entries = named;
+			outcome = again.limit();
+			if (reportedAgain.add(again.registry() + " " + again.id())) {
+				result.report().line("Registries", again.limit());
+				writeReport();
+			}
+		}
 		return DiagnosticsBlock.render(entries, diagnostics.launch(), outcome);
+	}
+
+	/**
+	 * The platform's registration of its own entry that Fabric API's registry sync refused, a loaded Fabric mod's
+	 * entrypoint having registered it first (CORPUS-121), among the throwables and their causes; or null.
+	 */
+	private KnownLimits.RegisteredAgain registeredAgain(Throwable thrown, List<Throwable> more) {
+		List<Throwable> all = new ArrayList<>(more);
+		if (thrown != null) all.add(0, thrown);
+		DiagnosticsBlock.Launch launch = diagnostics.launch();
+		for (Throwable t : all) {
+			Set<Throwable> seen = new HashSet<>();
+			for (Throwable c = t; c != null && seen.add(c); c = c.getCause()) {
+				KnownLimits.RegisteredAgain again = KnownLimits.ofRegisteredAgain(launch.loader(), launch.minecraftVersion(), c.getMessage(),
+						PlatformIdRegistrations::registrant);
+				if (again != null && block().modById(again.modId()) != null) return again;
+			}
+		}
+		return null;
 	}
 
 	/** The loaded Fabric mods as the diagnostics block tells them apart: their own packages and their mixin configs. */
