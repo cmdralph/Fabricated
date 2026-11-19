@@ -25,6 +25,7 @@
     "GameDataFreezeMixin": [],
     "GuiHudSeamsMixin": [],
     "IngredientForgeNetworkMixin": ["fabric-recipe-api-v1"],
+    "ItemStackEarlyItemMixin": [],
     "ItemPropertiesClampedOverloadsMixin": ["fabric-object-builder-api-v1"],
     "LanguageHookVanillaReaderMixin": [],
     "LiquidBlockEarlyFluidMixin": [],
