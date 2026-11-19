@@ -1666,7 +1666,7 @@ Versions: 26.1.2, 26.2 · package `io.github.cmdralph.fabricated.forge.loot.mixi
 | mixins | ReloadableServerRegistriesMixin | mc/forge-shared/1.21.1+ (26.1.2,26.2) | n.m.server.ReloadableServerRegistries | @ModifyVariable → fabricated$startReload | "reload" | HEAD | — | default |
 | mixins | ReloadableServerRegistriesMixin | mc/forge-shared/1.21.1+ (26.1.2,26.2) | n.m.server.ReloadableServerRegistries | @ModifyReturnValue → fabricated$afterReload | "reload" | RETURN | — | default |
 
-## Forge 43 and 47 (`forge-legacy`): 152 mixins in 19 configs
+## Forge 43 and 47 (`forge-legacy`): 154 mixins in 19 configs
 
 | Config file | Package | Versions | Sections | defaultRequire | overwrites.requireAnnotations | plugin |
 |---|---|---|---|---|---|---|
@@ -1680,8 +1680,8 @@ Versions: 26.1.2, 26.2 · package `io.github.cmdralph.fabricated.forge.loot.mixi
 | `mc/forge-legacy/common/src/main/resources/fabricated-forge-interaction.mixins.json` | `io.github.cmdralph.fabricated.forge.interaction.mixin` | 1.19.2, 1.20.1 | mixins 1 | 1 | — | none |
 | `mc/forge-legacy/common/src/main/resources/fabricated-forge-item.mixins.json` | `io.github.cmdralph.fabricated.forge.item.mixin` | 1.19.2, 1.20.1 | mixins 2 | 1 | — | none |
 | `mc/forge-legacy/common/src/testmod/resources/fabricated-forge-testmod.mixins.json` | `io.github.cmdralph.fabricated.forgetest.mixin` | 1.19.2, 1.20.1 | mixins 12, client 4 | 1 | — | none |
-| `mc/forge-legacy/1.19.2/src/main/resources/fabricated-forge.mixins.json` | `io.github.cmdralph.fabricated.forge.mixin` | 1.19.2 | mixins 32, client 7 | 1 | — | `FabricatedMixinPlugin` |
-| `mc/forge-legacy/1.20.1/src/main/resources/fabricated-forge.mixins.json` | `io.github.cmdralph.fabricated.forge.mixin` | 1.20.1 | mixins 31, client 4 | 1 | — | `FabricatedMixinPlugin` |
+| `mc/forge-legacy/1.19.2/src/main/resources/fabricated-forge.mixins.json` | `io.github.cmdralph.fabricated.forge.mixin` | 1.19.2 | mixins 33, client 7 | 1 | — | `FabricatedMixinPlugin` |
+| `mc/forge-legacy/1.20.1/src/main/resources/fabricated-forge.mixins.json` | `io.github.cmdralph.fabricated.forge.mixin` | 1.20.1 | mixins 32, client 4 | 1 | — | `FabricatedMixinPlugin` |
 | `mc/forge-legacy/common/src/main/resources/fabricated-keybinding.mixins.json` | `net.fabricmc.fabric.mixin.client.keybinding` | 1.19.2, 1.20.1 | client 1 | 1 | — | none |
 | `mc/forge-legacy/1.19.2/src/main/resources/fabricated-loot.mixins.json` | `net.fabricmc.fabric.mixin.loot` | 1.19.2 | mixins 7 | 1 | — | none |
 | `mc/forge-legacy/1.20.1/src/main/resources/fabricated-loot.mixins.json` | `net.fabricmc.fabric.mixin.loot` | 1.20.1 | mixins 7 | 1 | — | none |
@@ -1869,6 +1869,7 @@ Versions: 1.19.2 · package `io.github.cmdralph.fabricated.forge.mixin` · requi
 | mixins | MappedRegistryPendingHoldersMixin | 1.19.2 (1.19.2) | n.m.core.MappedRegistry | @Inject → fabricated$beforeFreeze; @Shadow intrusiveHolderCache; @Unique fields fabricated$pendingHolders | "freeze" | HEAD | — | default |
 | mixins | MappedRegistryPendingHoldersMixin | 1.19.2 (1.19.2) | n.m.core.MappedRegistry | @Inject → fabricated$afterFreeze | "freeze" | RETURN | — | default |
 | mixins | MappedRegistryEarlyWriteMixin | mc/forge-legacy/common (1.19.2) | n.m.core.MappedRegistry | @Inject → fabricated$openForEarlyWrite (a frozen built-in registry written to before the main entrypoints is opened, REG-10); @Shadow frozen | "validateWrite(Lnet/minecraft/resources/ResourceKey;)V" | HEAD | — | default |
+| mixins | MappedRegistryPlatformIdsMixin | mc/forge-legacy/common (1.19.2) | n.m.core.MappedRegistry | @Inject → fabricated$recordPlatformId (each entry in Forge's namespace a Fabric mod's entrypoint registers recorded with the mod, which the stop as Forge registers it again names, CORPUS-121) | "register" | HEAD | — | default |
 | mixins | NamespacedHolderHelperPendingHoldersMixin | 1.19.2 (1.19.2) | forge.registries.NamespacedHolderHelper (`targets`) | @Inject → fabricated$beforeFreeze; @Shadow self, holders; @Unique fields fabricated$pendingHolders | "freeze" | HEAD | — | default |
 | mixins | NamespacedHolderHelperPendingHoldersMixin | 1.19.2 (1.19.2) | forge.registries.NamespacedHolderHelper (`targets`) | @Inject → fabricated$afterFreeze | "freeze" | RETURN | — | default |
 | mixins | NamespacedWrapperEntryAddedMixin | 1.19.2 (1.19.2) | forge.registries.NamespacedWrapper, forge.registries.NamespacedDefaultedWrapper (`targets`) | @WrapMethod → fabricated$entryAdded; @Shadow delegate | "m_203704_(ILnet/minecraft/resources/ResourceKey;Ljava/lang/Object;Lcom/mojang/serialization/Lifecycle;)Lnet/minecraft/core/Holder;" |  | — | default |
@@ -1926,6 +1927,7 @@ Versions: 1.20.1 · package `io.github.cmdralph.fabricated.forge.mixin` · requi
 | mixins | MappedRegistryPendingHoldersMixin | mc/forge-shared/1.20.1+ (1.20.1) | n.m.core.MappedRegistry | @Inject → fabricated$beforeFreeze; implements PendingHolders; adds methods fabricated$keepPendingHolders, fabricated$restorePendingHolders; @Shadow unregisteredIntrusiveHolders, key; @Unique fields fabricated$pendingHolders | "freeze" | HEAD | — | default |
 | mixins | MappedRegistryPendingHoldersMixin | mc/forge-shared/1.20.1+ (1.20.1) | n.m.core.MappedRegistry | @Inject → fabricated$afterFreeze | "freeze" | RETURN | — | default |
 | mixins | MappedRegistryEarlyWriteMixin | mc/forge-legacy/common (1.20.1) | n.m.core.MappedRegistry | @Inject → fabricated$openForEarlyWrite (a frozen built-in registry written to before the main entrypoints is opened, REG-10); @Shadow frozen | "validateWrite(Lnet/minecraft/resources/ResourceKey;)V" | HEAD | — | default |
+| mixins | MappedRegistryPlatformIdsMixin | mc/forge-legacy/common (1.20.1) | n.m.core.MappedRegistry | @Inject → fabricated$recordPlatformId (each entry in Forge's namespace a Fabric mod's entrypoint registers recorded with the mod, which the stop as Forge registers it again names, CORPUS-121) | "register" | HEAD | — | default |
 | mixins | FabricRegistryBuilderRootMixin | 1.20.1 (1.20.1) | fapi.api.event.registry.FabricRegistryBuilder (`targets`) (@Pseudo) | @Inject → fabricated$joinRoot (the registry built joins the root registry, PROVIDER-20) | "buildAndRegister" remap=false | RETURN | — | default |
 | mixins | NamespacedWrapperPendingHoldersMixin | 1.20.1 (1.20.1) | forge.registries.NamespacedWrapper (`targets`) | @Inject → fabricated$beforeFreeze | "m_203521_" | HEAD | — | default |
 | mixins | NamespacedWrapperPendingHoldersMixin | 1.20.1 (1.20.1) | forge.registries.NamespacedWrapper (`targets`) | @Inject → fabricated$afterFreeze | "m_203521_" | RETURN | — | default |
