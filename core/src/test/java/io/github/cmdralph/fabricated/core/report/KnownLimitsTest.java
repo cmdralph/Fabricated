@@ -204,6 +204,23 @@ class KnownLimitsTest {
 				+ " can't be registered; use NeoForge or the mod's Forge build (REG-13)"), failure.describe());
 	}
 
+	/**
+	 * Better Combat's main entrypoint on a dedicated server, as the Forge 43 advanced corpus server ran it: its check for
+	 * First-person Model loads that mod's class, which reads the client's player, a class the server hasn't got, so the
+	 * class's linking fails with Intermediary's name for it, as it does on Fabric (CORPUS-120).
+	 */
+	@Test
+	void aGameClassTheGameHasNotGotByItsIntermediaryNameIsTheModsOwn() {
+		NoClassDefFoundError thrown = new NoClassDefFoundError("net/minecraft/class_746");
+		thrown.initCause(new ClassNotFoundException("net.minecraft.class_746"));
+		EntrypointRunner.Failure failure = new EntrypointRunner.Failure("bettercombat", "main", "net.bettercombat.BetterCombat", thrown);
+		assertEquals("bettercombat: main entrypoint net.bettercombat.BetterCombat threw java.lang.ClassNotFoundException: net.minecraft.class_746."
+				+ " Known limit: the mod's code reaches a game class this side of the game doesn't have, a client class on a dedicated server, and"
+				+ " fails so on Fabric too; report it to the mod's author (CORPUS-120)", failure.describe());
+		assertNull(KnownLimits.ofFailure(new ClassNotFoundException("com.example.class_746")), "not a game class");
+		assertNull(KnownLimits.ofFailure(new ClassNotFoundException("net.minecraft.client.player.LocalPlayer")), "a name of the game's own");
+	}
+
 	/** One object registered under two names has the same identity hash twice: the mod's own mistake, which the hint would hide. */
 	@Test
 	void oneObjectRegisteredTwiceIsNotReg13() {
