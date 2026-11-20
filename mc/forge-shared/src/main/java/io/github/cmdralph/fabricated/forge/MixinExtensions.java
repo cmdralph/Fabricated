@@ -19,6 +19,7 @@ import org.spongepowered.asm.util.Locals;
 import org.spongepowered.asm.util.throwables.LVTGeneratorError;
 
 import io.github.cmdralph.fabricated.core.mixin.ConstructorHandoffs;
+import io.github.cmdralph.fabricated.core.mixin.DataPackRegistryMap;
 import io.github.cmdralph.fabricated.core.mixin.InterfaceInjects;
 import io.github.cmdralph.fabricated.core.mixin.RestoredMethods;
 import io.github.cmdralph.fabricated.loader.FabricClassTransforms;
@@ -69,6 +70,7 @@ final class MixinExtensions {
 			if (handlers) {
 				added.add(new HandlerCalls());
 				added.add(new RestoredMethodAccess());
+				added.add(new DataPackRegistriesKept());
 			}
 			added.forEach(extensions::add);
 			return;
@@ -163,6 +165,33 @@ final class MixinExtensions {
 			List<String> opened = RestoredMethods.open(node);
 			if (!opened.isEmpty()) LOGGER.debug("Fabricated opened the vanilla methods it restores in {}, which Fabric mods call: {} (CORPUS-117)",
 					node.name, String.join(", ", opened));
+		}
+
+		@Override
+		public void export(MixinEnvironment env, String name, boolean force, ClassNode classNode) {
+		}
+	}
+
+	/**
+	 * Once Forge 43's {@code RegistryAccess} has its mixins applied, has the map of the data pack registries its
+	 * initializer assigns go through the in-game mod's helper, which keeps Forge's own where a Fabric mod's mixin replaced
+	 * it with a copy ({@link DataPackRegistryMap}, CORPUS-128). Every other class, and the class on Forge 47 and later, it
+	 * only looks over.
+	 */
+	private static final class DataPackRegistriesKept implements IExtension {
+		@Override
+		public boolean checkActive(MixinEnvironment environment) {
+			return true;
+		}
+
+		@Override
+		public void preApply(ITargetClassContext context) {
+		}
+
+		@Override
+		public void postApply(ITargetClassContext context) {
+			ClassNode node = context.getClassNode();
+			if (DataPackRegistryMap.transform(node)) LOGGER.debug("Fabricated keeps Forge's map of the data pack registries in {} (CORPUS-128)", node.name);
 		}
 
 		@Override
