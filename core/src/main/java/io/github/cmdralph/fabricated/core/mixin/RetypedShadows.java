@@ -40,7 +40,8 @@ import io.github.cmdralph.fabricated.core.bytecode.Annotations;
  * platform's value instead (the providers by raw id, a view of Forge's map by id): true to vanilla's field at each use,
  * as its accessors' callers have it (CORPUS-37), but not across a change between two uses (raw ids remapped, which the
  * view's keys follow and vanilla's map's don't). So there, the repair takes only reads whose value is used at once, as
- * the receiver of a call, and refuses a mixin that stores what it read, passes it on or returns it, which could keep it
+ * the receiver of an element's lookup or change, a count or a membership test, and refuses a mixin that stores what it
+ * read, passes it on, returns it or asks it for a view (a key set, an iterator), which could keep it
  * across such a change: Fabric API's registry sync hands the providers to its tracker, which re-keys them by raw id
  * when the ids are remapped, and would re-key the view's keys, which have already followed. A write there has no
  * setter to call, and is refused too. What's refused stays left out, as before, the report saying why ({@link #refusal}).
@@ -151,6 +152,14 @@ final class RetypedShadows {
 	 * this can't follow (a jump, a label something jumps to, a copy, an instruction whose count of values it doesn't
 	 * know) counts as keeping it. Null where a call's receiver is all it is.
 	 */
+	/**
+	 * The calls on a stand-in that use it at once: an element's lookup or change, its count, a membership test. What
+	 * they return is an element, a count or an answer, never a view of the stand-in (a key set, its values, an iterator),
+	 * which could be kept across a change of what the stand-in follows as the stand-in itself could.
+	 */
+	private static final Set<String> AT_ONCE = Set.of("get", "getOrDefault", "put", "putIfAbsent", "remove", "replace", "containsKey",
+			"containsValue", "contains", "size", "isEmpty", "add");
+
 	private static String escape(AbstractInsnNode read, Set<LabelNode> joins) {
 		int above = 0;
 		for (AbstractInsnNode insn = read.getNext(); insn != null; insn = insn.getNext()) {
@@ -160,7 +169,7 @@ final class RetypedShadows {
 			}
 			if (insn instanceof MethodInsnNode call && call.getOpcode() != Opcodes.INVOKESTATIC && call.getOpcode() != Opcodes.INVOKESPECIAL
 					&& Type.getArgumentTypes(call.desc).length == above) {
-				return null;
+				return AT_ONCE.contains(call.name) ? null : "calls " + call.name + " on what it reads, whose result may be a view of it";
 			}
 			if (insn.getOpcode() == Opcodes.DUP && above > 0) {
 				above++;
