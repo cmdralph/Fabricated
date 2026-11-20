@@ -3,6 +3,7 @@ package io.github.cmdralph.fabricated.core.translate;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -10,6 +11,7 @@ import java.util.Map;
 import java.util.TreeMap;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
@@ -26,6 +28,8 @@ import org.objectweb.asm.tree.VarInsnNode;
 
 import io.github.cmdralph.fabricated.core.bytecode.Annotations;
 import io.github.cmdralph.fabricated.core.bytecode.ClassIndex;
+import io.github.cmdralph.fabricated.core.testutil.TestSources;
+import io.github.cmdralph.fabricated.core.testutil.BytesClassLoader;
 
 class PrivateFieldReadsTest {
 	private static final String BIOME = "net/minecraft/world/level/biome/Biome";
@@ -135,6 +139,11 @@ class PrivateFieldReadsTest {
 	 * setter of vanilla's set, and a subclass of it (the multi-noise source).
 	 */
 	private void biomeSources() {
+		biomeSources(Opcodes.ACC_PUBLIC);
+	}
+
+	/** The game's biome sources, the bridge's setter with {@code setterAccess}. */
+	private void biomeSources(int setterAccess) {
 		ClassNode source = new ClassNode();
 		source.visit(Opcodes.V17, Opcodes.ACC_PUBLIC | Opcodes.ACC_ABSTRACT, BIOME_SOURCE, null, "java/lang/Object", null);
 		source.fields.add(new FieldNode(Opcodes.ACC_PRIVATE | Opcodes.ACC_FINAL, "lazyPossibleBiomes", "Ljava/util/function/Supplier;", null, null));
@@ -142,7 +151,7 @@ class PrivateFieldReadsTest {
 		get.instructions.add(new InsnNode(Opcodes.ACONST_NULL));
 		get.instructions.add(new InsnNode(Opcodes.ARETURN));
 		source.methods.add(get);
-		MethodNode set = new MethodNode(Opcodes.ACC_PUBLIC, "fabricated$set$f_47891_", "(Ljava/util/Set;)V", null, null);
+		MethodNode set = new MethodNode(setterAccess, "fabricated$set$f_47891_", "(Ljava/util/Set;)V", null, null);
 		set.instructions.add(new InsnNode(Opcodes.RETURN));
 		source.methods.add(set);
 		game.put(BIOME_SOURCE, write(source));
@@ -168,6 +177,67 @@ class PrivateFieldReadsTest {
 				+ " read it as vanilla's type through Fabricated's fabricated$get$f_47891_(): mod.BiomeData", "1 class(es) write"
 				+ " net.minecraft.world.level.biome.BiomeSource.f_47891_, which the platform gave another type; they write it as vanilla's type"
 				+ " through Fabricated's fabricated$set$f_47891_(): mod.BiomeData"), notes);
+	}
+
+	/**
+	 * A write and a read through the mod's own subclass of the game's class, made from another of the mod's classes, go
+	 * through the bridge too, as the JVM finds the field through the subclass's superclasses: on the JVM, the write was a
+	 * {@code NoSuchFieldError} before, while the same in the subclass's own code was bridged.
+	 */
+	@Test
+	void aWriteThroughTheModsOwnSubclassFromAnotherOfItsClassesCallsTheBridge(@TempDir Path dir) throws Exception {
+		Map<String, String> real = Map.of("g/Source.java", """
+				package g;
+				import java.util.Set;
+				import java.util.function.Supplier;
+				public class Source {
+					private Supplier<Set<String>> lazy = () -> Set.of("plains");
+					public Set<String> possible() { return lazy.get(); }
+					public Set<String> fabricated$get$biomes() { return lazy.get(); }
+					public void fabricated$set$biomes(Set<String> biomes) { lazy = () -> biomes; }
+				}
+				""");
+		Map<String, String> vanilla = Map.of("g/Source.java", "package g; public class Source { public java.util.Set<String> biomes; }",
+				"m/MySource.java", "package m; public class MySource extends g.Source { }",
+				"m/Writer.java", """
+						package m;
+						import java.util.Set;
+						public class Writer {
+							public static Set<String> replace(MySource source) { source.biomes = Set.of("forest"); return source.biomes; }
+						}
+						""");
+		Map<String, byte[]> gameClasses = TestSources.compile(dir.resolve("game"), real);
+		Map<String, byte[]> modClasses = TestSources.compile(dir.resolve("mod"), vanilla);
+		Map<String, byte[]> mod = new TreeMap<>();
+		mod.put("m/MySource.class", modClasses.get("m/MySource"));
+		mod.put("m/Writer.class", modClasses.get("m/Writer"));
+		PrivateFieldReads reads = PrivateFieldReads.of(new ClassIndex(gameClasses::get), Map.of(), Map.of("g/Source biomes", "fabricated$get$biomes"));
+
+		reads.apply(mod, mod.keySet(), name -> null);
+
+		Map<String, byte[]> loaded = new HashMap<>(gameClasses);
+		loaded.put("m/MySource", mod.get("m/MySource.class"));
+		loaded.put("m/Writer", mod.get("m/Writer.class"));
+		ClassLoader loader = new BytesClassLoader(loaded);
+		Object source = loader.loadClass("m.MySource").getConstructor().newInstance();
+		Object written = loader.loadClass("m.Writer").getMethod("replace", loader.loadClass("m.MySource")).invoke(null, source);
+		assertEquals(java.util.Set.of("forest"), written, "read back through the getter");
+		assertEquals(java.util.Set.of("forest"), source.getClass().getMethod("possible").invoke(source), "the platform's own value");
+	}
+
+	/** A setter the mod's class couldn't call as its write calls it, private or static, is no bridge setter: the write stays the field's. */
+	@Test
+	void aBridgeSetterThatIsntAPublicInstanceMethodLeavesTheWrite() throws Exception {
+		for (int access : new int[] {Opcodes.ACC_PRIVATE, Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC}) {
+			biomeSources(access);
+			Map<String, byte[]> mod = new TreeMap<>();
+			mod.put("mod/BiomeData.class", write(modClass("mod/BiomeData", "java/lang/Object", MULTI_NOISE, "f_47891_", "Ljava/util/Set;")));
+			PrivateFieldReads reads = PrivateFieldReads.of(new ClassIndex(name -> game.get(name)), Map.of(),
+					Map.of(BIOME_SOURCE + " f_47891_", "fabricated$get$f_47891_"));
+			reads.apply(mod, mod.keySet(), name -> null);
+			assertEquals(List.of("read: call " + BIOME_SOURCE + ".fabricated$get$f_47891_()Ljava/util/Set;", "write: put " + MULTI_NOISE + ".f_47891_"),
+					calls(mod.get("mod/BiomeData.class")), "setter access " + access);
+		}
 	}
 
 	@Test

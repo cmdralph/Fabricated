@@ -4,6 +4,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.BiFunction;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -257,11 +258,6 @@ public final class KnownLimits {
 					Pattern.compile("\\{(\\p{XDigit}+)} has been registered twice, using the names .*\\{(\\p{XDigit}+)}\\)$", Pattern.DOTALL),
 					"Forge's registries take two equal entries for one, so the mod's second one can't be registered;"
 							+ " use NeoForge or the mod's Forge build (REG-13)"),
-			// A game class by its Intermediary name, which Fabricated remaps wherever the game has the class: on a dedicated
-			// server, one of the client's (Better Combat's check for First-person Model, whose class reads the client's player).
-			new Limit(Set.of(), ClassNotFoundException.class.getName(), Pattern.compile("^net\\.minecraft\\.class_\\d+$"),
-					"the mod's code reaches a game class this side of the game doesn't have, a client class on a dedicated server, and fails"
-							+ " so on Fabric too; report it to the mod's author (CORPUS-120)"),
 			// Additional Entity Attributes' hooks of vanilla's water sinking constant in goDownInWater (Forge 47's m_21208_),
 			// which the platforms replace with the fluid type's sinkInFluid.
 			Limit.ofMod(Set.of("NeoForge", "Forge"), union(mixins("additionalentityattributes.mixins.json", "de.dafuqs.additionalentityattributes.mixin.common",
@@ -370,9 +366,35 @@ public final class KnownLimits {
 		return null;
 	}
 
-	/** The known limit an entrypoint's failure is, from the root of its causes, or null. */
-	public static String ofFailure(Throwable root) {
+	/** A game class's Intermediary name, as {@code Class.forName} is handed it. */
+	private static final Pattern INTERMEDIARY_CLASS = Pattern.compile("^net\\.minecraft\\.class_\\d+$");
+
+	/**
+	 * The side of the game an entrypoint failed on: a dedicated server or not, and the game classes Intermediary names that
+	 * this side hasn't got, by their Intermediary names ({@code MappingTable.otherSideOnly}).
+	 */
+	public record Side(boolean dedicatedServer, Predicate<String> otherSideOnly) {
+		/** A side nothing is known of. */
+		public static final Side UNKNOWN = new Side(false, name -> false);
+	}
+
+	/**
+	 * The known limit an entrypoint's failure is, from the root of its causes, or null. A game class's Intermediary name
+	 * that {@code Class.forName} couldn't find (CORPUS-120) is the mod's own only on a dedicated server, for a class
+	 * Intermediary names that this side hasn't got, a client's (Better Combat's check for First-person Model, whose class
+	 * reads the client's player), which fails so on Fabric too; any other such name may be one Fabricated didn't remap,
+	 * where the mod names it outside its classes, refmaps and service files.
+	 */
+	public static String ofFailure(Throwable root, Side side) {
 		String message = root.getMessage();
+		if (root instanceof ClassNotFoundException && message != null && INTERMEDIARY_CLASS.matcher(message).matches()) {
+			return side.dedicatedServer() && side.otherSideOnly().test(message)
+					? "Known limit: the mod's code reaches a client class of the game, which a dedicated server hasn't got, and fails so on Fabric"
+							+ " too; report it to the mod's author (CORPUS-120)"
+					: "The mod names a game class by its Intermediary name, which Fabricated didn't remap to this game's: it may be a remapping"
+							+ " miss of Fabricated's, where the mod names it outside its classes, refmaps and service files, or a class of another"
+							+ " Minecraft version; logs/" + Report.FILE_NAME + " says how the mod was translated (CORPUS-120)";
+		}
 		for (Limit limit : LIMITS) {
 			if (root.getClass().getName().equals(limit.exception()) && message != null && matches(limit, message)) return "Known limit: " + limit.reason();
 		}

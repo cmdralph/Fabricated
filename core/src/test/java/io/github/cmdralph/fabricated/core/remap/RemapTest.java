@@ -104,6 +104,21 @@ class RemapTest {
 		return MappingComposer.compose(new StringReader(TINY), new StringReader(PROGUARD));
 	}
 
+	/**
+	 * CORPUS-120: Intermediary names the merged game's classes, and a side's mappings only that side's, so a class
+	 * Intermediary names that this side's mappings don't is the other side's (a client class on a dedicated server), kept
+	 * with the cached table.
+	 */
+	@Test
+	void aClassIntermediaryNamesThatThisSidesMappingsDontIsTheOtherSidesOnly() throws Exception {
+		String tiny = "v1\tofficial\tintermediary\nCLASS\ta\tnet/minecraft/class_1\nCLASS\tz\tnet/minecraft/class_746\n";
+		MappingTable table = MappingComposer.compose(new StringReader(tiny), new StringReader("net.minecraft.world.Entity -> a:\n"));
+		assertTrue(table.otherSideOnly("net/minecraft/class_746"));
+		assertFalse(table.otherSideOnly("net/minecraft/class_1"), "this side's");
+		assertFalse(table.otherSideOnly("net/minecraft/class_99999"), "no class Intermediary names");
+		assertTrue(MappingTable.deserialize(table.serialize()).otherSideOnly("net/minecraft/class_746"), "cached with the table");
+	}
+
 	@Test
 	void composesIntermediaryWithForgesTsrg() throws Exception {
 		Map<String, String> types = Map.of("net/minecraft/world/Level.owner", "Lnet/minecraft/world/Entity;", "net/minecraft/world/Level.count", "I");
