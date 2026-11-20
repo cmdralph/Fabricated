@@ -17,9 +17,11 @@ import net.minecraft.world.level.biome.BiomeSource;
  * (CORPUS-125): Forge 43 keeps a supplier of them instead ({@code lazyPossibleBiomes}), and FrozenLib, in Wilder Wild,
  * replaces vanilla's set (its access widener opens the field) as the server is made, which threw
  * {@code NoSuchFieldError}. Translation points those reads and writes at this bridge ({@code PrivateFieldReads} in core),
- * named after the field's runtime name. The getter gives what Forge's supplier gives, as vanilla's field holds it before
- * {@code possibleBiomes()} reads it (Fabric API's biome module adds its biomes there); the setter makes Forge's supplier
- * give the set it is handed.
+ * named after the field's runtime name. The getter gives what {@code possibleBiomes()} gives, as vanilla's field holds it
+ * once the game has read it: Fabric API's biome module adds an End source's custom biomes to the field's own set as the
+ * game first reads it on Fabric, and to what {@code possibleBiomes()} gives here. The setter makes Forge's supplier give
+ * the set it is handed, which {@code possibleBiomes()}, and so the getter, then give (with an End source's custom
+ * biomes, as on Fabric before the set is replaced).
  */
 @Mixin(BiomeSource.class)
 abstract class BiomeSourcePossibleBiomesBridgeMixin {
@@ -28,9 +30,12 @@ abstract class BiomeSourcePossibleBiomesBridgeMixin {
 	@Mutable
 	private Supplier<Set<Holder<Biome>>> lazyPossibleBiomes;
 
+	@Shadow
+	public abstract Set<Holder<Biome>> possibleBiomes();
+
 	/** Vanilla's {@code possibleBiomes}, read. */
 	public Set<Holder<Biome>> fabricated$get$f_47891_() {
-		return lazyPossibleBiomes.get();
+		return possibleBiomes();
 	}
 
 	/** Vanilla's {@code possibleBiomes}, written. */

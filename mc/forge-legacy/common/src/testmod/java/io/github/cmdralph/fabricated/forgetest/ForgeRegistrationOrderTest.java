@@ -2,8 +2,10 @@ package io.github.cmdralph.fabricated.forgetest;
 
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -54,8 +56,12 @@ final class ForgeRegistrationOrderTest {
 			ResourceLocation id = new ResourceLocation(ForgeTestMod.NAMESPACE, "stack_first_item");
 			Item item = new Item(new Item.Properties());
 			ItemStack stack = new ItemStack(item, 3);
+			if (stack.isEmpty() || stack.getItem() != item) failed.add("before its item was registered, the stack holds " + stack.getItem() + ", empty: " + stack.isEmpty());
 			Registry.register(BuiltInRegistries.ITEM, id, item);
 			if (stack.getItem() != item || stack.getCount() != 3) failed.add("the stack made before its item was registered holds " + stack);
+			if (stack.is(ItemTags.LOGS)) failed.add("the stack's item is in a tag it was never added to");
+			String saved = stack.save(new CompoundTag()).getString("id");
+			if (!saved.equals(id.toString())) failed.add("the stack is saved as " + saved);
 		} catch (RuntimeException | LinkageError e) {
 			failed.add("the stack made before its item was registered: " + e);
 		}
