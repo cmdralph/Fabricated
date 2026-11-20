@@ -11,6 +11,8 @@
   },
   "mixins": {
     "BiomeSourcePossibleBiomesBridgeMixin": [],
+    "DataPackRegistriesHooksAccessor": [],
+    "DataPackRegistriesHooksMixin": [],
     "BlockFabricFlammableMixin": ["fabric-content-registries-v0"],
     "BlockItemEarlyBlockMixin": [],
     "BucketItemEarlyFluidMixin": [],

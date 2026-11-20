@@ -38,7 +38,9 @@
     "PoiTypesAllStatesMixin",
     "PackFabricConstructorMixin",
     "BlockFabricFlammableMixin",
-    "BiomeSourcePossibleBiomesBridgeMixin"
+    "BiomeSourcePossibleBiomesBridgeMixin",
+    "DataPackRegistriesHooksAccessor",
+    "DataPackRegistriesHooksMixin"
   ],
   "client": [
     "ParticleEngineProvidersBridgeMixin",

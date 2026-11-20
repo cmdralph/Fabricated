@@ -17,5 +17,8 @@ dependencies {
 // keeps as a supplier, and of vanilla's item property methods Forge 43 replaced, which Fabric API 0.77's transitive access
 // widener opens.
 testmodDescriptor.testmod << [entrypoints: [main: ['io.github.cmdralph.fabricated.forgetest.ForgeBuiltinBiomeTest',
-        'io.github.cmdralph.fabricated.forgetest.ForgePossibleBiomesTest'],
+        'io.github.cmdralph.fabricated.forgetest.ForgePossibleBiomesTest',
+        'io.github.cmdralph.fabricated.forgetest.ForgeDataPackRegistriesTest'],
         client: ['io.github.cmdralph.fabricated.forgetest.ForgeModelLoaderClient', 'io.github.cmdralph.fabricated.forgetest.ForgeItemPropertiesClient']]]
+// Its mixin copying vanilla's map of the data pack registries, as BCLib's does, which Forge 43 keeps a view of its own (CORPUS-128).
+testmodDescriptor.testmod << [mixins: ['fabricated-forge-testmod-registries.mixins.json']]
