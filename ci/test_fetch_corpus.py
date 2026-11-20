@@ -1,4 +1,5 @@
 import hashlib
+import io
 import importlib.util
 import os
 import tempfile
@@ -61,8 +62,10 @@ class ResolveTest(unittest.TestCase):
         newest = {"temples": self.build("temples", "temples1", "2023-03-03T00:00:00Z", [("api", "api388")]),
                   "mineshafts": self.build("mineshafts", "mineshafts1", "2023-11-17T00:00:00Z", [("api", None)]),
                   "api": builds["api3810"]}
-        self.assertEqual([("temples", "temples1"), ("mineshafts", "mineshafts1"), ("api", "api3810")],
-                         self.resolved(["temples", "mineshafts"], builds, newest))
+        with mock.patch("sys.stderr", new_callable=io.StringIO) as notes:
+            self.assertEqual([("temples", "temples1"), ("mineshafts", "mineshafts1"), ("api", "api3810")],
+                             self.resolved(["temples", "mineshafts"], builds, newest))
+        self.assertIn("note: api: api3810, which a dependent asks for, in place of api388, the build found first", notes.getvalue())
 
     def test_a_named_build_older_than_the_one_found_first_changes_nothing(self):
         builds = {"api388": self.build("api", "api388", "2023-03-03T00:00:00Z"),

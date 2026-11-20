@@ -40,6 +40,19 @@ class DiagnosticsBlockTest {
 				Fabricated:  leaves this mixin out from the next launch (logs/fabric-bridge-report.txt says why)""", block);
 	}
 
+	/** CORPUS-129: on Forge, whose Mixin names no mod in a handler's name, the merged handler's mixin tells its mod. */
+	@Test
+	void aHandlerMergedIntoAGameClassIsNamedByItsMixinsPackage() {
+		StackTraceElement handler = new StackTraceElement("net.minecraft.world.level.block.state.BlockBehaviour$BlockStateBase$Cache",
+				"redirect$bin000$customCullingShape", "BlockBehaviour.java", 1476);
+		DiagnosticsBlock diagnostics = new DiagnosticsBlock(OWNERS, false,
+				frame -> frame.getMethodName().equals("redirect$bin000$customCullingShape") ? "com.example.lib.CacheMixin" : null);
+		Throwable thrown = new NullPointerException("the model");
+		thrown.setStackTrace(new StackTraceElement[] {handler});
+		assertEquals(List.of(LIB), diagnostics.entries(thrown, List.of(), null).stream().map(Entry::mod).toList());
+		assertEquals(List.of(), new DiagnosticsBlock(OWNERS, false).entries(thrown, List.of(), null), "without the marks, nothing is certain");
+	}
+
 	@Test
 	void aModThatRegisteredWhatThePlatformRegisteredAgainIsNamedWithIt() {
 		String block = DiagnosticsBlock.render(List.of(new Entry(LEDGER, null, "forge:loot_table_id into minecraft:loot_condition_type, from its entrypoint",

@@ -187,6 +187,8 @@ def resolve(queue, mc, loader):
             last = max(asked.get(version["project_id"], []), key=lambda v: v.get("date_published", ""), default=version)
             if last.get("date_published", "") > version.get("date_published", ""):
                 later[version["project_id"]] = last
+                print(f"note: {version['project_id']}: {last.get('version_number')}, which a dependent asks for, in place of"
+                      f" {version.get('version_number')}, the build found first", file=sys.stderr)
         if not later:
             return found
         taken.update(later)
