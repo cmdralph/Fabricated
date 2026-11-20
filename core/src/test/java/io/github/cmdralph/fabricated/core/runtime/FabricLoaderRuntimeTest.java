@@ -1,10 +1,10 @@
 package io.github.cmdralph.fabricated.core.runtime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Field;
@@ -112,6 +112,92 @@ class FabricLoaderRuntimeTest {
 		assertEquals(List.of("good_mod", "bad_mod"), contexts);
 		assertEquals(null, context.get());
 		assertTrue(runner.run("main", ModInitializer.class, ModInitializer::onInitialize).isEmpty(), "a failed mod's entrypoints are skipped");
+	}
+
+	/** A mod whose entrypoint registers an entry of the platform's namespace and throws, as the runner records it (CORPUS-121). */
+	public static final class Registering implements ModInitializer {
+		@Override
+		public void onInitialize() {
+			RECORDING.add(PlatformIdRegistrations.recording());
+			PlatformIdRegistrations.registered("minecraft:loot_condition_type", "forge:loot_table_id", "forge");
+			throw new IllegalStateException("after registering");
+		}
+	}
+
+	private static final List<Boolean> RECORDING = new ArrayList<>();
+
+	/**
+	 * CORPUS-121: the platform's entries an entrypoint registers are recorded with its mod while it runs, and nothing is
+	 * recorded once it has, failing or not, as the runner stops recording in its {@code finally}.
+	 */
+	@Test
+	void registrationsAreRecordedWhileAnEntrypointRunsOnly() throws Exception {
+		PlatformIdRegistrations.clear();
+		RECORDING.clear();
+		FabricLoaderRuntime rt = runtime();
+		mod(rt, "loot_mod", Registering.class.getName());
+		EntrypointRunner runner = new EntrypointRunner(rt, new EntrypointRunner.ContextHook() {
+			@Override
+			public void enter(String modId) {
+			}
+
+			@Override
+			public void exit() {
+			}
+		});
+		assertEquals(1, runner.run("main", ModInitializer.class, ModInitializer::onInitialize).size());
+		assertEquals(List.of(true), RECORDING);
+		assertEquals("loot_mod", PlatformIdRegistrations.registrant("minecraft:loot_condition_type", "forge:loot_table_id"));
+		assertFalse(PlatformIdRegistrations.recording(), "the failed entrypoint's mod is no longer running");
+		PlatformIdRegistrations.registered("minecraft:block", "forge:later", "forge");
+		assertNull(PlatformIdRegistrations.registrant("minecraft:block", "forge:later"));
+		PlatformIdRegistrations.clear();
+	}
+
+	/** CORPUS-120: where the mapping table fails to load, the side's question answers no, and the failure is described. */
+	@Test
+	void aMappingTableThatFailsToLoadTellsNothingOfTheSide() {
+		abstract class Failing implements net.fabricmc.loader.api.MappingResolver, MappingResolvers.SideClasses {
+		}
+		Failing resolver = new Failing() {
+			@Override
+			public boolean otherSideOnly(String name) {
+				throw new IllegalStateException("Fabricated could not load the mappings");
+			}
+
+			@Override
+			public java.util.Collection<String> getNamespaces() {
+				return List.of();
+			}
+
+			@Override
+			public String getCurrentRuntimeNamespace() {
+				return "named";
+			}
+
+			@Override
+			public String mapClassName(String namespace, String className) {
+				return className;
+			}
+
+			@Override
+			public String unmapClassName(String namespace, String className) {
+				return className;
+			}
+
+			@Override
+			public String mapFieldName(String namespace, String owner, String name, String descriptor) {
+				return name;
+			}
+
+			@Override
+			public String mapMethodName(String namespace, String owner, String name, String descriptor) {
+				return name;
+			}
+		};
+		EntrypointRunner.Failure failure = new EntrypointRunner.Failure("m", "main", "x.Y", new ClassNotFoundException("net.minecraft.class_746"),
+				EntrypointRunner.side(EnvType.SERVER, resolver));
+		assertTrue(failure.describe().contains("remapping miss"), failure.describe());
 	}
 
 	/**

@@ -24,6 +24,11 @@ public final class PlatformIdRegistrations {
 		else RUNNING.set(modId);
 	}
 
+	/** Whether a Fabric mod's entrypoint runs on this thread, so a registration may be recorded: the platform's hook asks first. */
+	public static boolean recording() {
+		return RUNNING.get() != null;
+	}
+
 	/**
 	 * An entry registered into {@code registry} as {@code id} (both {@code namespace:path}), recorded where a Fabric
 	 * mod's entrypoint runs on this thread and the id is in {@code platformNamespace}.
