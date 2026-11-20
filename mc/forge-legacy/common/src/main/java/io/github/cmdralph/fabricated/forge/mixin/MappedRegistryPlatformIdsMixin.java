@@ -2,10 +2,7 @@ package io.github.cmdralph.fabricated.forge.mixin;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-
-import com.mojang.serialization.Lifecycle;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 import io.github.cmdralph.fabricated.core.runtime.PlatformIdRegistrations;
 import net.minecraft.core.MappedRegistry;
@@ -20,8 +17,11 @@ import net.minecraft.resources.ResourceKey;
  */
 @Mixin(MappedRegistry.class)
 abstract class MappedRegistryPlatformIdsMixin {
-	@Inject(method = "register", at = @At("HEAD"))
-	private void fabricated$recordPlatformId(ResourceKey<?> key, Object value, Lifecycle lifecycle, CallbackInfoReturnable<?> cir) {
-		PlatformIdRegistrations.registered(key.registry().toString(), key.location().toString(), "forge");
+	// A @ModifyVariable allocates no callback info, and nothing is built unless a Fabric mod's entrypoint runs: this runs
+	// at every registration, all game long.
+	@ModifyVariable(method = "register", at = @At("HEAD"), argsOnly = true)
+	private ResourceKey<?> fabricated$recordPlatformId(ResourceKey<?> key) {
+		if (PlatformIdRegistrations.recording()) PlatformIdRegistrations.registered(key.registry().toString(), key.location().toString(), "forge");
+		return key;
 	}
 }

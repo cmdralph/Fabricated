@@ -10,6 +10,7 @@ import org.spongepowered.asm.mixin.Shadow;
 
 import net.minecraft.core.Holder;
 import net.minecraft.world.level.biome.Biome;
+import io.github.cmdralph.fabricated.forge.PossibleBiomesBridge;
 import net.minecraft.world.level.biome.BiomeSource;
 
 /**
@@ -17,28 +18,27 @@ import net.minecraft.world.level.biome.BiomeSource;
  * (CORPUS-125): Forge 43 keeps a supplier of them instead ({@code lazyPossibleBiomes}), and FrozenLib, in Wilder Wild,
  * replaces vanilla's set (its access widener opens the field) as the server is made, which threw
  * {@code NoSuchFieldError}. Translation points those reads and writes at this bridge ({@code PrivateFieldReads} in core),
- * named after the field's runtime name. The getter gives what {@code possibleBiomes()} gives, as vanilla's field holds it
- * once the game has read it: Fabric API's biome module adds an End source's custom biomes to the field's own set as the
- * game first reads it on Fabric, and to what {@code possibleBiomes()} gives here. The setter makes Forge's supplier give
- * the set it is handed, which {@code possibleBiomes()}, and so the getter, then give (with an End source's custom
- * biomes, as on Fabric before the set is replaced).
+ * named after the field's runtime name. The getter gives the set Forge's supplier gives, as vanilla's field holds it,
+ * and the setter makes the supplier give the set it is handed, which the getter then gives back. Neither calls
+ * {@code possibleBiomes()}, which a mod may override or hook to read the field. An End source's custom biomes go into
+ * the supplier's own set as the game first reads it ({@code TheEndBiomeSourceMixin}), as Fabric API adds them to the
+ * field's set on Fabric.
  */
 @Mixin(BiomeSource.class)
-abstract class BiomeSourcePossibleBiomesBridgeMixin {
+abstract class BiomeSourcePossibleBiomesBridgeMixin implements PossibleBiomesBridge {
 	@Shadow(remap = false)
 	@Final
 	@Mutable
 	private Supplier<Set<Holder<Biome>>> lazyPossibleBiomes;
 
-	@Shadow
-	public abstract Set<Holder<Biome>> possibleBiomes();
-
 	/** Vanilla's {@code possibleBiomes}, read. */
+	@Override
 	public Set<Holder<Biome>> fabricated$get$f_47891_() {
-		return possibleBiomes();
+		return lazyPossibleBiomes.get();
 	}
 
 	/** Vanilla's {@code possibleBiomes}, written. */
+	@Override
 	public void fabricated$set$f_47891_(Set<Holder<Biome>> biomes) {
 		lazyPossibleBiomes = () -> biomes;
 	}

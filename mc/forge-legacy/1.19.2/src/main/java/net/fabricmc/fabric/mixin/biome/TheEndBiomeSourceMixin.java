@@ -15,7 +15,6 @@
  */
 package net.fabricmc.fabric.mixin.biome;
 
-import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -34,6 +33,7 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.biome.TheEndBiomeSource;
 
+import io.github.cmdralph.fabricated.forge.PossibleBiomesBridge;
 import net.fabricmc.fabric.impl.biome.TheEndBiomeData;
 
 @Mixin(TheEndBiomeSource.class)
@@ -59,22 +59,19 @@ public class TheEndBiomeSourceMixin extends BiomeSourceMixin {
 
 	/**
 	 * Fabricated: Forge 43 keeps a biome source's biomes behind a lazy supplier, where upstream adds the custom End biomes
-	 * to vanilla's set in place: they are added to a copy of the set the supplier gives, as on Forge 47
-	 * ({@link BiomeSourceMixin}).
+	 * to vanilla's set as the game first reads it: they go into a mutable copy of the set the supplier gives, which the
+	 * supplier then gives ({@link PossibleBiomesBridge}), once, so a read of vanilla's set, the game's own and an in-place
+	 * change of it see the one set, as on Fabric.
 	 */
 	@Override
 	protected Set<Holder<Biome>> fabric_modifyBiomeSet(Set<Holder<Biome>> biomes) {
-		if (!hasCheckedForModifiedSet) {
-			hasCheckedForModifiedSet = true;
-			biomeSetModified = !overrides.get().customBiomes.isEmpty();
-		}
-
-		if (biomeSetModified) {
-			var modifiedBiomes = new LinkedHashSet<>(biomes);
-			modifiedBiomes.addAll(overrides.get().customBiomes);
-			return Collections.unmodifiableSet(modifiedBiomes);
-		}
-
-		return biomes;
+		if (hasCheckedForModifiedSet) return biomes;
+		hasCheckedForModifiedSet = true;
+		biomeSetModified = !overrides.get().customBiomes.isEmpty();
+		if (!biomeSetModified) return biomes;
+		Set<Holder<Biome>> modifiedBiomes = new LinkedHashSet<>(biomes);
+		modifiedBiomes.addAll(overrides.get().customBiomes);
+		((PossibleBiomesBridge) (Object) this).fabricated$set$f_47891_(modifiedBiomes);
+		return modifiedBiomes;
 	}
 }
