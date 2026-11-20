@@ -1666,7 +1666,7 @@ Versions: 26.1.2, 26.2 · package `io.github.cmdralph.fabricated.forge.loot.mixi
 | mixins | ReloadableServerRegistriesMixin | mc/forge-shared/1.21.1+ (26.1.2,26.2) | n.m.server.ReloadableServerRegistries | @ModifyVariable → fabricated$startReload | "reload" | HEAD | — | default |
 | mixins | ReloadableServerRegistriesMixin | mc/forge-shared/1.21.1+ (26.1.2,26.2) | n.m.server.ReloadableServerRegistries | @ModifyReturnValue → fabricated$afterReload | "reload" | RETURN | — | default |
 
-## Forge 43 and 47 (`forge-legacy`): 155 mixins in 19 configs
+## Forge 43 and 47 (`forge-legacy`): 158 mixins in 20 configs
 
 | Config file | Package | Versions | Sections | defaultRequire | overwrites.requireAnnotations | plugin |
 |---|---|---|---|---|---|---|
@@ -1680,7 +1680,8 @@ Versions: 26.1.2, 26.2 · package `io.github.cmdralph.fabricated.forge.loot.mixi
 | `mc/forge-legacy/common/src/main/resources/fabricated-forge-interaction.mixins.json` | `io.github.cmdralph.fabricated.forge.interaction.mixin` | 1.19.2, 1.20.1 | mixins 1 | 1 | — | none |
 | `mc/forge-legacy/common/src/main/resources/fabricated-forge-item.mixins.json` | `io.github.cmdralph.fabricated.forge.item.mixin` | 1.19.2, 1.20.1 | mixins 2 | 1 | — | none |
 | `mc/forge-legacy/common/src/testmod/resources/fabricated-forge-testmod.mixins.json` | `io.github.cmdralph.fabricated.forgetest.mixin` | 1.19.2, 1.20.1 | mixins 12, client 5 | 1 | — | none |
-| `mc/forge-legacy/1.19.2/src/main/resources/fabricated-forge.mixins.json` | `io.github.cmdralph.fabricated.forge.mixin` | 1.19.2 | mixins 33, client 7 | 1 | — | `FabricatedMixinPlugin` |
+| `mc/forge-legacy/1.19.2/src/testmod/resources/fabricated-forge-testmod-registries.mixins.json` | `io.github.cmdralph.fabricated.forgetest.mixin` | 1.19.2 | mixins 1 | 1 | — | none |
+| `mc/forge-legacy/1.19.2/src/main/resources/fabricated-forge.mixins.json` | `io.github.cmdralph.fabricated.forge.mixin` | 1.19.2 | mixins 35, client 7 | 1 | — | `FabricatedMixinPlugin` |
 | `mc/forge-legacy/1.20.1/src/main/resources/fabricated-forge.mixins.json` | `io.github.cmdralph.fabricated.forge.mixin` | 1.20.1 | mixins 32, client 4 | 1 | — | `FabricatedMixinPlugin` |
 | `mc/forge-legacy/common/src/main/resources/fabricated-keybinding.mixins.json` | `net.fabricmc.fabric.mixin.client.keybinding` | 1.19.2, 1.20.1 | client 1 | 1 | — | none |
 | `mc/forge-legacy/1.19.2/src/main/resources/fabricated-loot.mixins.json` | `net.fabricmc.fabric.mixin.loot` | 1.19.2 | mixins 7 | 1 | — | none |
@@ -1821,6 +1822,14 @@ Versions: 1.19.2, 1.20.1 · package `io.github.cmdralph.fabricated.forge.item.mi
 | mixins | ItemStackForgeHooksMixin | mc/forge-legacy/common (1.19.2, 1.20.1) | n.m.world.item.ItemStack | @WrapOperation → fabricated$fabricSuitableFor | "isCorrectToolForDrops" | INVOKE `L…/Item;isCorrectToolForDrops(L…/ItemStack;L…/BlockState;)Z` remap=false | — | default |
 | mixins | ItemStackForgeHooksMixin | mc/forge-legacy/common (1.19.2, 1.20.1) | n.m.world.item.ItemStack | @WrapOperation → fabricated$fabricAttributeModifiers | "getAttributeModifiers" | INVOKE `L…/Item;getAttributeModifiers(L…/EquipmentSlot;L…/ItemStack;)L…/Multimap;` remap=false | — | default |
 
+### `mc/forge-legacy/1.19.2/src/testmod/resources/fabricated-forge-testmod-registries.mixins.json`
+
+Versions: 1.19.2 · package `io.github.cmdralph.fabricated.forgetest.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+
+| Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
+|---|---|---|---|---|---|---|---|---|
+| mixins | RegistryAccessCopyMixin | 1.19.2 (1.19.2) | n.m.core.RegistryAccess (an interface mixin) | @ModifyArg → fabricatedForgeTest$copy (vanilla's map of the data pack registries copied with one more, as BCLib's, CORPUS-128) | "<clinit>" | INVOKE `L…/Util;make(L…/Supplier;)L…/Object;` | — | default |
+
 ### `mc/forge-legacy/common/src/testmod/resources/fabricated-forge-testmod.mixins.json`
 
 Versions: 1.19.2, 1.20.1 · package `io.github.cmdralph.fabricated.forgetest.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
@@ -1905,6 +1914,8 @@ Versions: 1.19.2 · package `io.github.cmdralph.fabricated.forge.mixin` · requi
 | mixins | PackFabricConstructorMixin | 1.19.2 (1.19.2) | n.m.server.packs.repository.Pack | @WrapOperation → fabricated$fabricConstructor (a pack constructor implementing vanilla's method alone, a Fabric mod's lambda, is called by it: Forge 43 calls its own, which takes whether the pack is hidden) | "create(Ljava/lang/String;ZLjava/util/function/Supplier;Lnet/minecraft/server/packs/repository/Pack$PackConstructor;Lnet/minecraft/server/packs/repository/Pack$Position;Lnet/minecraft/server/packs/repository/PackSource;)Lnet/minecraft/server/packs/repository/Pack;" | INVOKE `L…/Pack$PackConstructor;create(L…/String;L…/Component;ZL…/Supplier;L…/PackMetadataSection;L…/Pack$Position;L…/PackSource;Z)L…/Pack;` remap=false | — | default |
 | mixins | BlockFabricFlammableMixin | 1.19.2 (1.19.2) | n.m.world.level.block.Block | no injectors; implements IForgeBlock; adds methods isFlammable (a block Fabric API's flammable block registry names is flammable by its odds alone, whatever its material, as vanilla 1.19.2's fire takes it) |  |  |  |  |
 | mixins | BiomeSourcePossibleBiomesBridgeMixin | 1.19.2 (1.19.2) | n.m.world.level.biome.BiomeSource | no injectors; adds methods fabricated$get$f_47891_, fabricated$set$f_47891_ (vanilla's possibleBiomes set over Forge 43's lazyPossibleBiomes supplier, for Fabric mods' own reads and writes of it, CORPUS-125); @Shadow @Mutable lazyPossibleBiomes (Forge's, not remapped) |  |  |  |  |
+| mixins | DataPackRegistriesHooksAccessor | 1.19.2 (1.19.2) | n.m.registries.DataPackRegistriesHooks (Forge's) | @Accessor → fabricated$registries (Forge 43's map of the data pack registries, which a Fabric mod's copy's entries go into, CORPUS-128) | "REGISTRY_ACCESS_REGISTRIES_COPY" remap=false |  | — | default |
+| mixins | DataPackRegistriesHooksMixin | 1.19.2 (1.19.2) | n.m.registries.DataPackRegistriesHooks (Forge's) | @Inject → fabricated$viewed (the view of Forge's map `RegistryAccess`'s initializer gets, CORPUS-128) | "grabBuiltinRegistries" remap=false | RETURN | — | default |
 | client | ParticleEngineProvidersBridgeMixin | mc/forge-legacy/common (1.19.2) | n.m.client.particle.ParticleEngine | no injectors; adds methods fabricated$get$f_107293_; @Shadow f_107293_; @Unique fields fabricated$providersById | | | | |  |  |
 | client | ExtendedBlockModelDeserializerMixin | mc/forge-shared/1.19.2-1.21.1 (1.19.2) | forge.client.model.ExtendedBlockModelDeserializer | @WrapOperation → fabricated$fabricLoader | "deserialize(Lcom/google/gson/JsonElement;Ljava/lang/reflect/Type;Lcom/google/gson/JsonDeserializationContext;)Lnet/minecraft/client/renderer/block/model/BlockModel;" | INVOKE `L…/ExtendedBlockModelDeserializer;deserializeGeometry(L…/JsonDeserializationContext;L…/JsonObject;)L…/IUnbakedGeometry;` | — | default |
 | client | GuiHudSeamsMixin | 1.19.2 (1.19.2) | n.m.client.gui.Gui | no injectors; implements HudSeams; @Unique fields fabricated$hudGoesOn |  |  |  |  |
