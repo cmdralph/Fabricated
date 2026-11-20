@@ -14357,6 +14357,28 @@ class MixinPreflightTest {
 							public void track() { com.example.Tracker.register("ParticleManager.factories", providers); }
 						}
 						""",
+				"com/example/mixin/KeysMixin.java", """
+						package com.example.mixin;
+						import java.util.*;
+						import org.spongepowered.asm.mixin.*;
+						@Mixin(net.minecraft.world.Engine.class)
+						public abstract class KeysMixin {
+							@Shadow @Final private Map<Integer, String> providers;
+							private Set<Integer> kept;
+							public void keep() { kept = providers.keySet(); }
+						}
+						""",
+				"com/example/mixin/NestedMixin.java", """
+						package com.example.mixin;
+						import java.util.Map;
+						import org.spongepowered.asm.mixin.*;
+						@Mixin(net.minecraft.world.Engine.class)
+						public abstract class NestedMixin {
+							@Shadow @Final private Map<Integer, String> providers;
+							public String first() { return providers.get(1); }
+							class Inner { }
+						}
+						""",
 				"com/example/mixin/WriteMixin.java", """
 						package com.example.mixin;
 						import java.util.*;
@@ -14369,7 +14391,7 @@ class MixinPreflightTest {
 						""");
 		Map<String, byte[]> classes = TestSources.compile(dir, TestSources.MIXIN_ANNOTATIONS, game, mod);
 		Map<String, byte[]> modClasses = new HashMap<>(classes);
-		MixinConfigFile config = MixinConfigFile.parse(config(true, "AppendMixin", "RegisterMixin", "TrackerMixin", "WriteMixin"));
+		MixinConfigFile config = MixinConfigFile.parse(config(true, "AppendMixin", "RegisterMixin", "TrackerMixin", "WriteMixin", "KeysMixin", "NestedMixin"));
 		MixinPreflight preflight = preflight(new ClassIndex(classes::get), modClasses::get, ClassBytesSource.EMPTY, false);
 
 		List<PreflightFinding> repairs = new java.util.ArrayList<>();
@@ -14383,7 +14405,8 @@ class MixinPreflightTest {
 				repairs.stream().map(PreflightFinding::message).toList());
 		repaired.forEach((path, bytes) -> modClasses.put(path.substring(0, path.length() - ".class".length()), bytes));
 		List<PreflightFinding> findings = preflight.check("test.mixins.json", config, Refmap.EMPTY, Set.of());
-		assertEquals(List.of("com.example.mixin.TrackerMixin", "com.example.mixin.WriteMixin"), findings.stream().map(PreflightFinding::mixin).toList(),
+		assertEquals(List.of("com.example.mixin.TrackerMixin", "com.example.mixin.WriteMixin", "com.example.mixin.KeysMixin", "com.example.mixin.NestedMixin"),
+				findings.stream().map(PreflightFinding::mixin).toList(),
 				findings.toString());
 		assertEquals(List.of("NeoForge or this Minecraft version changed net.minecraft.world.Engine; Fabricated's bridge of it"
 						+ " (net.minecraft.world.Engine.fabricated$get$providers) gives a stand-in for the platform's value, true to vanilla's field at each"
@@ -14391,7 +14414,12 @@ class MixinPreflightTest {
 						+ " the stand-in follows (the ids it is keyed by) (CORPUS-123).",
 				"NeoForge or this Minecraft version changed net.minecraft.world.Engine; Fabricated's bridge of it"
 						+ " (net.minecraft.world.Engine.fabricated$get$providers) gets what vanilla's field holds and sets nothing, and the mixin writes the"
-						+ " field in replace()V (CORPUS-123)."), findings.stream().map(PreflightFinding::suggestion).toList());
+						+ " field in replace()V (CORPUS-123)."), findings.stream().map(PreflightFinding::suggestion).toList().subList(0, 2));
+		// A view of the stand-in kept, and nested classes that may reach the field, are left out too.
+		assertTrue(findings.get(2).suggestion().contains("the mixin calls keySet on what it reads, whose result may be a view of it in keep()V"),
+				findings.get(2).suggestion());
+		assertTrue(findings.get(3).suggestion().contains("the mixin's nested classes com.example.mixin.NestedMixin$Inner may use the field too"),
+				findings.get(3).suggestion());
 
 		// As Mixin merges them: the mixins' methods, naming their targets, read and write what the platform keeps.
 		Map<String, byte[]> merged = new HashMap<>(classes);

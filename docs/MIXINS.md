@@ -1666,7 +1666,7 @@ Versions: 26.1.2, 26.2 · package `io.github.cmdralph.fabricated.forge.loot.mixi
 | mixins | ReloadableServerRegistriesMixin | mc/forge-shared/1.21.1+ (26.1.2,26.2) | n.m.server.ReloadableServerRegistries | @ModifyVariable → fabricated$startReload | "reload" | HEAD | — | default |
 | mixins | ReloadableServerRegistriesMixin | mc/forge-shared/1.21.1+ (26.1.2,26.2) | n.m.server.ReloadableServerRegistries | @ModifyReturnValue → fabricated$afterReload | "reload" | RETURN | — | default |
 
-## Forge 43 and 47 (`forge-legacy`): 159 mixins in 20 configs
+## Forge 43 and 47 (`forge-legacy`): 160 mixins in 20 configs
 
 | Config file | Package | Versions | Sections | defaultRequire | overwrites.requireAnnotations | plugin |
 |---|---|---|---|---|---|---|
@@ -1680,7 +1680,7 @@ Versions: 26.1.2, 26.2 · package `io.github.cmdralph.fabricated.forge.loot.mixi
 | `mc/forge-legacy/common/src/main/resources/fabricated-forge-interaction.mixins.json` | `io.github.cmdralph.fabricated.forge.interaction.mixin` | 1.19.2, 1.20.1 | mixins 1 | 1 | — | none |
 | `mc/forge-legacy/common/src/main/resources/fabricated-forge-item.mixins.json` | `io.github.cmdralph.fabricated.forge.item.mixin` | 1.19.2, 1.20.1 | mixins 2 | 1 | — | none |
 | `mc/forge-legacy/common/src/testmod/resources/fabricated-forge-testmod.mixins.json` | `io.github.cmdralph.fabricated.forgetest.mixin` | 1.19.2, 1.20.1 | mixins 12, client 5 | 1 | — | none |
-| `mc/forge-legacy/1.19.2/src/testmod/resources/fabricated-forge-testmod-registries.mixins.json` | `io.github.cmdralph.fabricated.forgetest.mixin` | 1.19.2 | mixins 1 | 1 | — | none |
+| `mc/forge-legacy/1.19.2/src/testmod/resources/fabricated-forge-testmod-registries.mixins.json` | `io.github.cmdralph.fabricated.forgetest.mixin` | 1.19.2 | mixins 2 | 1 | — | none |
 | `mc/forge-legacy/1.19.2/src/main/resources/fabricated-forge.mixins.json` | `io.github.cmdralph.fabricated.forge.mixin` | 1.19.2 | mixins 35, client 8 | 1 | — | `FabricatedMixinPlugin` |
 | `mc/forge-legacy/1.20.1/src/main/resources/fabricated-forge.mixins.json` | `io.github.cmdralph.fabricated.forge.mixin` | 1.20.1 | mixins 32, client 4 | 1 | — | `FabricatedMixinPlugin` |
 | `mc/forge-legacy/common/src/main/resources/fabricated-keybinding.mixins.json` | `net.fabricmc.fabric.mixin.client.keybinding` | 1.19.2, 1.20.1 | client 1 | 1 | — | none |
@@ -1828,6 +1828,7 @@ Versions: 1.19.2 · package `io.github.cmdralph.fabricated.forgetest.mixin` · r
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
+| mixins | BiomeSourceShadowHookMixin | 1.19.2 (1.19.2) | n.m.world.level.biome.BiomeSource | @Inject → fabricatedForgeTest$read (a hook at possibleBiomes()'s start reading vanilla's set through a @Shadow, as Fabric API 0.77's End hook does upstream); @Shadow field_20643 remap=false | "possibleBiomes" | HEAD | — | default |
 | mixins | RegistryAccessCopyMixin | 1.19.2 (1.19.2) | n.m.core.RegistryAccess (an interface mixin) | @ModifyArg → fabricatedForgeTest$copy (vanilla's map of the data pack registries copied with one more, as BCLib's, CORPUS-128) | "<clinit>" | INVOKE `L…/Util;make(L…/Supplier;)L…/Object;` | — | default |
 
 ### `mc/forge-legacy/common/src/testmod/resources/fabricated-forge-testmod.mixins.json`

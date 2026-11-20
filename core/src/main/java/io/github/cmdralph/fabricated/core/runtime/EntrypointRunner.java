@@ -12,6 +12,7 @@ import java.util.function.Predicate;
 
 import io.github.cmdralph.fabricated.core.report.KnownLimits;
 import net.fabricmc.api.EnvType;
+import net.fabricmc.loader.api.MappingResolver;
 
 /**
  * Runs the {@code main}, {@code client} and {@code server} entrypoints once, in mod load order, with a
@@ -85,10 +86,19 @@ public final class EntrypointRunner {
 
 	/** The side the entrypoints run on, as the report's known limits read it ({@link KnownLimits.Side}). */
 	private KnownLimits.Side side() {
-		boolean server = runtime.getEnvironmentType() == EnvType.SERVER;
-		Predicate<String> otherSide = runtime.getMappingResolver() instanceof MappingResolvers.SideClasses classes ? name -> classes.otherSideOnly(name)
-				: name -> false;
-		return new KnownLimits.Side(server, otherSide);
+		return side(runtime.getEnvironmentType(), runtime.getMappingResolver());
+	}
+
+	/** The side of {@code env} with {@code resolver}'s game classes this side hasn't got; a table failing to load tells none. */
+	static KnownLimits.Side side(EnvType env, MappingResolver resolver) {
+		Predicate<String> otherSide = resolver instanceof MappingResolvers.SideClasses classes ? name -> {
+			try {
+				return classes.otherSideOnly(name);
+			} catch (RuntimeException e) {
+				return false;
+			}
+		} : name -> false;
+		return new KnownLimits.Side(env == EnvType.SERVER, otherSide);
 	}
 
 	/**
