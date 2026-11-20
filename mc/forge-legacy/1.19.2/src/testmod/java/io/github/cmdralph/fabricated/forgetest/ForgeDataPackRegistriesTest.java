@@ -27,8 +27,8 @@ public final class ForgeDataPackRegistriesTest implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> ForgeTestMod.run("copied data pack registries", () -> {
-			boolean copied = RegistryAccess.knownRegistries().anyMatch(data -> data.key().equals(COPIED));
-			boolean forges = RegistryAccess.knownRegistries().anyMatch(data -> data.key().equals(ForgeRegistries.Keys.BIOME_MODIFIERS));
+			boolean copied = RegistryAccess.REGISTRIES.containsKey(COPIED);
+			boolean forges = RegistryAccess.REGISTRIES.containsKey(ForgeRegistries.Keys.BIOME_MODIFIERS);
 			if (copied && forges) {
 				ForgeTestMod.LOGGER.info("FABRICATED-TEST copied data pack registries OK");
 			} else {
