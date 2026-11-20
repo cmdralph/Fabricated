@@ -3,6 +3,44 @@
 What changed, and how it was verified, newest first. What is open and what comes next is in
 [`roadmap.md`](roadmap.md); this file is the history.
 
+## 2026-11-20: Forge 43's corpus, again: an interface mixin's @ModifyArg, a mixin's shadow of a field Forge retyped, the stop as Forge registers its own entry again, the corpus's dependencies (CORPUS-121, CORPUS-123, CORPUS-126, CORPUS-127)
+
+- **CORPUS-126** (P0 on Forge 43 with BCLib 2.1), fixed: a `@ModifyArg` in an interface mixin applies where the
+  running Mixin applies no injector in an interface mixin (SpongePowered's 0.8.5, on Forge 43 and 47), as Mixin's own
+  `@ModifyArg` would: BCLib's mixin adding its data pack registry of surface rules was left out, and a world couldn't
+  be made with BCLib, BetterNether or BetterEnd. A `@ModifyArgs` there is still left out.
+- **CORPUS-123** (P0 on Forge 43 clients with Friends and Foes, P1 with TerraBlender 2.0), fixed: a Fabric mod's
+  mixin shadowing a field Forge retyped, which the in-game mod bridges, reads and writes it through the bridge where
+  that means what it meant on vanilla's field. TerraBlender 2.0 loads on Forge 43, and Friends and Foes' particles are
+  registered there, where the client stopped loading its resources. Where the bridge gives a stand-in of Forge's value
+  and the mixin hands what it reads on, as Fabric API's registry sync does with the particle providers, the mixin stays
+  left out, the report saying why.
+- **CORPUS-121**, a known limit on Forge 1.19.2: where a Fabric mod's entrypoint registered an entry of Forge's own
+  and the game stops as Forge registers it again, the diagnostics block and the report name the mod and say so. Create
+  0.5's Fabric build, whose Porting Lib registers `forge:loot_table_id`, is left out of Forge 43's corpus runs; use
+  Create's Forge build there.
+- **CORPUS-122** is a known limit (P3): no mod is known to be affected by Forge 43 loading some mixin plugins before
+  the language adapters are created.
+- **CORPUS-127**, the corpus runs: where Fabric mods ask for different builds of a dependency, the one published last
+  is fetched, so Better Mineshafts gets the YUNG's API it needs on Forge 43.
+- **CORPUS-120**, the report: a game class's Intermediary name the game couldn't find is said to be the mod's own
+  only on a dedicated server, for a client class; elsewhere the line says it may be Fabricated's remapping miss and
+  points to the report.
+- **CORPUS-125**, more: a Fabric mod's read or write of a biome source's possible biomes through its own subclass,
+  from another of its classes, goes through the bridge too, and the set it reads is what the game reads, an End
+  source's custom biomes too. The bridges of the brewing mix, the particle providers and a mob bucket's type only
+  get their value: a mod's write of one still fails.
+- **Open on Forge 43** (`roadmap.md`): a world still can't be made with BCLib 2.1, its map of the data pack
+  registries leaving out Forge's own (CORPUS-128); MoreCulling 0.17 stops a client at its first resource reload
+  (CORPUS-129).
+- **Verified:** core's tests (836), CI's script tests and the mixin inventory on `main` and `forge-legacy`; Forge 43's
+  server, client and mods parts, with new checks of an interface mixin's `@ModifyArg`, a mixin's shadow of the particle
+  providers, an End source's possible biomes and the plain client's new world, each failing without its change; Forge
+  43's corpus runs before and after (local): the main corpus server's failed checks went from 70 to 2, the advanced
+  server and client load TerraBlender, Better Mineshafts and BCLib's surface rules mixin, and with Create's Fabric build
+  kept the stop names Porting Lib Loot; Forge 47's server part and advanced corpus server, and NeoForge 1.21.1's server
+  part and corpus server, left out the same mixins as their bases.
+
 ## 2026-11-19: Forge 43's first corpus runs: item stacks of items registered later, 1.19.2's built-in biome registry, a biome source's possible biomes and vanilla's item property methods (CORPUS-117 to CORPUS-120, CORPUS-125)
 
 - **CORPUS-118** (P0 on Forge 43 with Wilder Wild), fixed: on Forge 43 and 47 an item stack made of an item not
@@ -24,13 +62,14 @@ What changed, and how it was verified, newest first. What is open and what comes
 - **CORPUS-120**, the report: an entrypoint failing on a game class the game hasn't got, named by Intermediary (a
   client class on a dedicated server), is said to be the mod's own, as it fails so on Fabric too. Better Combat's main
   entrypoint fails so on a server beside First-person Model.
-- **Open on Forge 43** (`COMPATIBILITY.md`, *Open on Forge 43*): Create's Fabric build for 1.19.2 stops the game, its
-  Porting Lib registering Forge's own `forge:loot_table_id` (CORPUS-121; use Create's Forge build); a world can't be
-  made with BCLib 2.1, its registry of surface rules added by a `@ModifyArg` in an interface mixin, which Fabricated
-  doesn't apply on Forge 43 (CORPUS-126); Friends and Foes' Fabric build stops the client loading its particles and
-  TerraBlender 2.0's stays disabled, their mixins shadowing fields Forge keeps otherwise (CORPUS-123; use their Forge
-  builds); some Fabric mods' mixin plugins load before Fabricated creates the language adapters, as Forge 43 hands Mixin
-  the mods' files unsorted (CORPUS-122). Forge's event bus logging misses for javassist's classes is noise (CORPUS-124).
+- **Open on Forge 43** then (how each ended is the next entry, 2026-11-20): Create's Fabric build for 1.19.2 stops the
+  game, its Porting Lib registering Forge's own `forge:loot_table_id` (CORPUS-121; use Create's Forge build); a world
+  can't be made with BCLib 2.1, its registry of surface rules added by a `@ModifyArg` in an interface mixin, which
+  Fabricated doesn't apply on Forge 43 (CORPUS-126); Friends and Foes' Fabric build stops the client loading its
+  particles and TerraBlender 2.0's stays disabled, their mixins shadowing fields Forge keeps otherwise (CORPUS-123; use
+  their Forge builds); some Fabric mods' mixin plugins load before Fabricated creates the language adapters, as Forge 43
+  hands Mixin the mods' files unsorted (CORPUS-122). Forge's event bus logging misses for javassist's classes is noise
+  (CORPUS-124).
 - **Verified:** core's tests, CI's script tests and the mixin inventory on `main` and `forge-legacy`; Forge 43's server,
   client and mods parts, with new checks of an item stack made before its item is registered (Forge 47's server part
   too), a biome registered into the built-in biome registry, a biome source's possible biomes read and replaced by
