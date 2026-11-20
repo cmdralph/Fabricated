@@ -1666,7 +1666,7 @@ Versions: 26.1.2, 26.2 · package `io.github.cmdralph.fabricated.forge.loot.mixi
 | mixins | ReloadableServerRegistriesMixin | mc/forge-shared/1.21.1+ (26.1.2,26.2) | n.m.server.ReloadableServerRegistries | @ModifyVariable → fabricated$startReload | "reload" | HEAD | — | default |
 | mixins | ReloadableServerRegistriesMixin | mc/forge-shared/1.21.1+ (26.1.2,26.2) | n.m.server.ReloadableServerRegistries | @ModifyReturnValue → fabricated$afterReload | "reload" | RETURN | — | default |
 
-## Forge 43 and 47 (`forge-legacy`): 158 mixins in 20 configs
+## Forge 43 and 47 (`forge-legacy`): 159 mixins in 20 configs
 
 | Config file | Package | Versions | Sections | defaultRequire | overwrites.requireAnnotations | plugin |
 |---|---|---|---|---|---|---|
@@ -1681,7 +1681,7 @@ Versions: 26.1.2, 26.2 · package `io.github.cmdralph.fabricated.forge.loot.mixi
 | `mc/forge-legacy/common/src/main/resources/fabricated-forge-item.mixins.json` | `io.github.cmdralph.fabricated.forge.item.mixin` | 1.19.2, 1.20.1 | mixins 2 | 1 | — | none |
 | `mc/forge-legacy/common/src/testmod/resources/fabricated-forge-testmod.mixins.json` | `io.github.cmdralph.fabricated.forgetest.mixin` | 1.19.2, 1.20.1 | mixins 12, client 5 | 1 | — | none |
 | `mc/forge-legacy/1.19.2/src/testmod/resources/fabricated-forge-testmod-registries.mixins.json` | `io.github.cmdralph.fabricated.forgetest.mixin` | 1.19.2 | mixins 1 | 1 | — | none |
-| `mc/forge-legacy/1.19.2/src/main/resources/fabricated-forge.mixins.json` | `io.github.cmdralph.fabricated.forge.mixin` | 1.19.2 | mixins 35, client 7 | 1 | — | `FabricatedMixinPlugin` |
+| `mc/forge-legacy/1.19.2/src/main/resources/fabricated-forge.mixins.json` | `io.github.cmdralph.fabricated.forge.mixin` | 1.19.2 | mixins 35, client 8 | 1 | — | `FabricatedMixinPlugin` |
 | `mc/forge-legacy/1.20.1/src/main/resources/fabricated-forge.mixins.json` | `io.github.cmdralph.fabricated.forge.mixin` | 1.20.1 | mixins 32, client 4 | 1 | — | `FabricatedMixinPlugin` |
 | `mc/forge-legacy/common/src/main/resources/fabricated-keybinding.mixins.json` | `net.fabricmc.fabric.mixin.client.keybinding` | 1.19.2, 1.20.1 | client 1 | 1 | — | none |
 | `mc/forge-legacy/1.19.2/src/main/resources/fabricated-loot.mixins.json` | `net.fabricmc.fabric.mixin.loot` | 1.19.2 | mixins 7 | 1 | — | none |
@@ -1916,6 +1916,7 @@ Versions: 1.19.2 · package `io.github.cmdralph.fabricated.forge.mixin` · requi
 | mixins | BiomeSourcePossibleBiomesBridgeMixin | 1.19.2 (1.19.2) | n.m.world.level.biome.BiomeSource | no injectors; adds methods fabricated$get$f_47891_, fabricated$set$f_47891_ (vanilla's possibleBiomes set over Forge 43's lazyPossibleBiomes supplier, for Fabric mods' own reads and writes of it, CORPUS-125); @Shadow @Mutable lazyPossibleBiomes (Forge's, not remapped) |  |  |  |  |
 | mixins | DataPackRegistriesHooksAccessor | 1.19.2 (1.19.2) | n.m.registries.DataPackRegistriesHooks (Forge's) | @Accessor → fabricated$registries (Forge 43's map of the data pack registries, which a Fabric mod's copy's entries go into, CORPUS-128) | "REGISTRY_ACCESS_REGISTRIES_COPY" remap=false |  | — | default |
 | mixins | DataPackRegistriesHooksMixin | 1.19.2 (1.19.2) | n.m.registries.DataPackRegistriesHooks (Forge's) | @Inject → fabricated$viewed (the view of Forge's map `RegistryAccess`'s initializer gets, CORPUS-128) | "grabBuiltinRegistries" remap=false | RETURN | — | default |
+| client | MinecraftReloadFailureMixin | 1.19.2 (1.19.2) | n.m.client.Minecraft | @Inject → fabricated$diagnose (the diagnostics block of a resource reload's failure, which Forge 43 then stops on naming no mod, CORPUS-129) | "rollbackResourcePacks" | HEAD | — | default |
 | client | ParticleEngineProvidersBridgeMixin | mc/forge-legacy/common (1.19.2) | n.m.client.particle.ParticleEngine | no injectors; adds methods fabricated$get$f_107293_; @Shadow f_107293_; @Unique fields fabricated$providersById | | | | |  |  |
 | client | ExtendedBlockModelDeserializerMixin | mc/forge-shared/1.19.2-1.21.1 (1.19.2) | forge.client.model.ExtendedBlockModelDeserializer | @WrapOperation → fabricated$fabricLoader | "deserialize(Lcom/google/gson/JsonElement;Ljava/lang/reflect/Type;Lcom/google/gson/JsonDeserializationContext;)Lnet/minecraft/client/renderer/block/model/BlockModel;" | INVOKE `L…/ExtendedBlockModelDeserializer;deserializeGeometry(L…/JsonDeserializationContext;L…/JsonObject;)L…/IUnbakedGeometry;` | — | default |
 | client | GuiHudSeamsMixin | 1.19.2 (1.19.2) | n.m.client.gui.Gui | no injectors; implements HudSeams; @Unique fields fabricated$hudGoesOn |  |  |  |  |

@@ -287,6 +287,28 @@ public final class FabricatedState {
 		return null;
 	}
 
+	/**
+	 * The mixin whose handler Mixin merged as the frame's method, from the {@code @MixinMerged} Mixin marks it with, read
+	 * off the loaded class through the thread's context class loader; null where that can't tell (CORPUS-129).
+	 */
+	private static String mergedFrom(StackTraceElement frame) {
+		try {
+			ClassLoader loader = Thread.currentThread().getContextClassLoader();
+			Class<?> owner = Class.forName(frame.getClassName(), false, loader != null ? loader : FabricatedState.class.getClassLoader());
+			for (java.lang.reflect.Method m : owner.getDeclaredMethods()) {
+				if (!m.getName().equals(frame.getMethodName())) continue;
+				for (java.lang.annotation.Annotation a : m.getDeclaredAnnotations()) {
+					if (a.annotationType().getName().equals("org.spongepowered.asm.mixin.transformer.meta.MixinMerged")) {
+						return (String) a.annotationType().getMethod("mixin").invoke(a);
+					}
+				}
+			}
+		} catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+			// The block names only what is certain.
+		}
+		return null;
+	}
+
 	/** The loaded Fabric mods as the diagnostics block tells them apart: their own packages and their mixin configs. */
 	private DiagnosticsBlock block() {
 		DiagnosticsBlock b = block;
@@ -302,7 +324,7 @@ public final class FabricatedState {
 			if (c.metadata().compatHints() != null) c.metadata().compatHints().mixinsOr(List.of()).forEach(m -> configs.add(m.config()));
 			owners.add(new DiagnosticsBlock.Owner(Pipeline.diagnosed(c), mod.translated().neoForgeId(), packages, configs));
 		}
-		b = new DiagnosticsBlock(owners, diagnostics.mixinNamesMods());
+		b = new DiagnosticsBlock(owners, diagnostics.mixinNamesMods(), FabricatedState::mergedFrom);
 		block = b;
 		return b;
 	}

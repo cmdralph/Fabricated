@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -92,13 +93,25 @@ public final class DiagnosticsBlock {
 	private final Map<String, Mod> byPackage = new HashMap<>();
 	private final Map<String, Mod> byConfig = new HashMap<>();
 	private final boolean handlersNameMods;
+	private final Function<StackTraceElement, String> mergedFrom;
 
 	/**
 	 * @param handlersNameMods whether the platform's Mixin puts the mod's id in the names of the handlers it merges
 	 *                         (Fabric's fork, which NeoForge runs), so a frame of one tells its mod
 	 */
 	public DiagnosticsBlock(Collection<Owner> mods, boolean handlersNameMods) {
+		this(mods, handlersNameMods, frame -> null);
+	}
+
+	/**
+	 * @param mergedFrom the mixin (its class, dotted) whose handler Mixin merged as a frame's method, or null: where the
+	 *                   platform's Mixin names no mod in a handler's name, it marks the merged method with its mixin
+	 *                   ({@code @MixinMerged}), which tells the mod by the mixin's package (CORPUS-129: MoreCulling's
+	 *                   culling shape handler in vanilla's block state cache, on Forge)
+	 */
+	public DiagnosticsBlock(Collection<Owner> mods, boolean handlersNameMods, Function<StackTraceElement, String> mergedFrom) {
 		this.handlersNameMods = handlersNameMods;
+		this.mergedFrom = mergedFrom;
 		Set<String> sharedPackages = new HashSet<>();
 		Set<String> sharedConfigs = new HashSet<>();
 		for (Owner o : mods) {
@@ -157,9 +170,14 @@ public final class DiagnosticsBlock {
 		String className = frame.getClassName();
 		int dot = className.lastIndexOf('.');
 		Mod mod = dot < 0 ? null : byPackage.get(className.substring(0, dot).replace('.', '/'));
-		if (mod != null || !handlersNameMods) return mod;
-		Matcher m = HANDLER.matcher(frame.getMethodName());
-		return m.matches() ? byPlatformId.get(m.group(1)) : null;
+		if (mod != null) return mod;
+		if (handlersNameMods) {
+			Matcher m = HANDLER.matcher(frame.getMethodName());
+			return m.matches() ? byPlatformId.get(m.group(1)) : null;
+		}
+		String mixin = frame.getMethodName().contains("$") ? mergedFrom.apply(frame) : null;
+		int at = mixin == null ? -1 : mixin.lastIndexOf('.');
+		return at < 0 ? null : byPackage.get(mixin.substring(0, at).replace('.', '/'));
 	}
 
 	/**
