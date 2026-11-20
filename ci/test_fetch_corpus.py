@@ -76,5 +76,26 @@ class ResolveTest(unittest.TestCase):
                          self.resolved(["mineshafts", "temples"], builds, newest))
 
 
+class PinTest(unittest.TestCase):
+    """A pinned build stays where a dependent asks for another; a date that isn't a string changes nothing (CORPUS-127)."""
+
+    def test_a_pinned_build_stays_where_a_dependent_asks_for_another(self):
+        build = ResolveTest.build
+        builds = {"sodPin": build("sodium", "sodPin", "2023-01-01T00:00:00Z"),
+                  "irisPin": build("iris", "irisPin", "2023-01-01T00:00:00Z", [("sodium", None)])}
+        newest = {"sodium": build("sodium", "sodNew", "2024-01-01T00:00:00Z")}
+        with mock.patch("sys.stderr", new_callable=io.StringIO) as notes:
+            self.assertEqual([("sodium", "sodPin"), ("iris", "irisPin")],
+                             ResolveTest().resolved(["sodium@sodPin", "iris@irisPin"], builds, newest))
+        self.assertIn("keeping the pinned sodPin", notes.getvalue())
+
+    def test_a_date_that_isnt_a_string_changes_nothing(self):
+        build = ResolveTest.build
+        builds = {"api1": build("api", "api1", None)}
+        newest = {"a": build("a", "a1", "2023-01-01T00:00:00Z", [("api", "api1")]),
+                  "b": build("b", "b1", "2023-01-01T00:00:00Z", [("api", None)]), "api": build("api", "api2", 20240101)}
+        self.assertEqual([("a", "a1"), ("b", "b1"), ("api", "api1")], ResolveTest().resolved(["a", "b"], builds, newest))
+
+
 if __name__ == "__main__":
     unittest.main()

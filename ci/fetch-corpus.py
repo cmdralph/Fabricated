@@ -151,13 +151,15 @@ def resolve(queue, mc, loader):
     """The builds to fetch for the queue's projects and their required dependencies, recursively, in the order found:
     (label, build), the build None where the project has none for mc, or the exception that stopped its lookup. Where
     dependents ask for different builds of one project (the build each names, or the newest where it names none), the
-    one published last is taken, and the dependencies are worked out again with it: Better Desert Temples, found first,
+    one published last is taken, and the dependencies are worked out again with it, except where the queue pins the
+    project's build (<project>@<version-id>), which stays, noted; a date that isn't a string changes nothing: Better
+    Desert Temples, found first,
     names YUNG's API 3.8.8 for 1.19.2, where Better Mineshafts, naming none, needs 3.8.10, and Fabric Loader refused it
     (CORPUS-127)."""
     taken = {}  # project id: the build a later dependent asks for, in place of the one found first
     lookups = {}
     while True:
-        found, asked, seen, pending = [], {}, {FABRIC_API}, [(entry, False) for entry in queue]
+        found, asked, seen, pins, pending = [], {}, {FABRIC_API}, set(), [(entry, False) for entry in queue]
         while pending:
             entry, by_dependent = pending.pop(0)
             label = entry.split("@")[0].split("~")[0]
@@ -171,6 +173,8 @@ def resolve(queue, mc, loader):
                     continue
                 if by_dependent:
                     asked.setdefault(version["project_id"], []).append(version)
+                elif "@" in entry:
+                    pins.add(version["project_id"])
                 version = taken.get(version["project_id"], version)
                 if version["project_id"] in seen:
                     continue
@@ -184,8 +188,16 @@ def resolve(queue, mc, loader):
         for _, version in found:
             if not isinstance(version, dict):
                 continue
-            last = max(asked.get(version["project_id"], []), key=lambda v: v.get("date_published", ""), default=version)
-            if last.get("date_published", "") > version.get("date_published", ""):
+            last = version
+            for other in asked.get(version["project_id"], []):
+                if isinstance(other.get("date_published"), str) and isinstance(last.get("date_published"), str) \
+                        and other["date_published"] > last["date_published"]:
+                    last = other
+            if last is not version and version["project_id"] in pins:
+                print(f"note: {version['project_id']}: keeping the pinned {version.get('version_number')}, where a dependent asks for"
+                      f" {last.get('version_number')}", file=sys.stderr)
+                continue
+            if last is not version:
                 later[version["project_id"]] = last
                 print(f"note: {version['project_id']}: {last.get('version_number')}, which a dependent asks for, in place of"
                       f" {version.get('version_number')}, the build found first", file=sys.stderr)
