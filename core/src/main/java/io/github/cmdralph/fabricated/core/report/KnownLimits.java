@@ -1,5 +1,9 @@
 package io.github.cmdralph.fabricated.core.report;
 
+import java.util.ArrayDeque;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -413,7 +417,8 @@ public final class KnownLimits {
 	}
 
 	/**
-	 * The known limit a failure's message is where it is Fabric API's registry sync refusing the platform's registration
+	 * The known limit a failure is, or one of its causes or the failures suppressed in it, where it is Fabric API's registry
+	 * sync refusing the platform's registration
 	 * of its own entry, which a Fabric mod's entrypoint registered first (CORPUS-121): the game stops before its world,
 	 * the message naming only the entry. Null where the message is another, or no Fabric mod registered that entry
 	 * ({@code registrant}, from {@code PlatformIdRegistrations}): the failure then says no more than it does.
@@ -422,7 +427,23 @@ public final class KnownLimits {
 	 * @param minecraft  Minecraft's version
 	 * @param registrant the Fabric mod that registered an entry of the platform's (registry, id), or null
 	 */
-	public static RegisteredAgain ofRegisteredAgain(String loader, String minecraft, String message, BiFunction<String, String, String> registrant) {
+	public static RegisteredAgain ofRegisteredAgain(String loader, String minecraft, Throwable thrown, BiFunction<String, String, String> registrant) {
+		// Forge's registry events gather each listener's failure as a suppressed exception of one without a message.
+		Deque<Throwable> pending = new ArrayDeque<>();
+		Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+		if (thrown != null) pending.add(thrown);
+		while (!pending.isEmpty() && seen.size() < 64) {
+			Throwable t = pending.poll();
+			if (!seen.add(t)) continue;
+			RegisteredAgain again = ofRegisteredAgain(loader, minecraft, t.getMessage(), registrant);
+			if (again != null) return again;
+			if (t.getCause() != null) pending.add(t.getCause());
+			pending.addAll(List.of(t.getSuppressed()));
+		}
+		return null;
+	}
+
+	private static RegisteredAgain ofRegisteredAgain(String loader, String minecraft, String message, BiFunction<String, String, String> registrant) {
 		if (message == null) return null;
 		Matcher m = REGISTERED_AGAIN.matcher(message);
 		if (!m.find()) return null;

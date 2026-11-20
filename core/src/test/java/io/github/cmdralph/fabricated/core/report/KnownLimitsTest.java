@@ -238,16 +238,23 @@ class KnownLimitsTest {
 	void anEntryOfThePlatformsAFabricModRegisteredFirstNamesThatMod() {
 		String refused = "Attempted to register ID ResourceKey[minecraft:loot_condition_type / forge:loot_table_id] at different raw IDs (19, 23)!"
 				+ " If you're trying to override an item, use .set(), not .register()!";
-		KnownLimits.RegisteredAgain again = KnownLimits.ofRegisteredAgain("Forge", "1.19.2", refused,
+		KnownLimits.RegisteredAgain again = KnownLimits.ofRegisteredAgain("Forge", "1.19.2", new RuntimeException(refused),
 				(registry, id) -> registry.equals("minecraft:loot_condition_type") && id.equals("forge:loot_table_id") ? "create" : null);
 		assertEquals(new KnownLimits.RegisteredAgain("create", "minecraft:loot_condition_type", "forge:loot_table_id", "Known limit on Forge 1.19.2:"
 				+ " the Fabric mod create registers forge:loot_table_id into minecraft:loot_condition_type from its entrypoint, an entry of Forge's"
 				+ " own, which Forge registers again after the Fabric mods' main entrypoints have run, and Fabric API's registry sync refuses it"
 				+ " there, stopping the game (\"different raw IDs\"); use the mod's Forge build (CORPUS-121)"), again);
-		assertNull(KnownLimits.ofRegisteredAgain("Forge", "1.19.2", refused, (registry, id) -> null), "no Fabric mod registered it");
-		assertNull(KnownLimits.ofRegisteredAgain("Forge", "1.19.2", refused.replace("forge:loot_table_id", "forge:other"),
+		assertNull(KnownLimits.ofRegisteredAgain("Forge", "1.19.2", new RuntimeException(refused), (registry, id) -> null), "no Fabric mod registered it");
+		assertNull(KnownLimits.ofRegisteredAgain("Forge", "1.19.2", new RuntimeException(refused.replace("forge:loot_table_id", "forge:other")),
 				(registry, id) -> id.equals("forge:loot_table_id") ? "create" : null), "another entry");
-		assertNull(KnownLimits.ofRegisteredAgain("Forge", "1.19.2", "Can not register to a locked registry", (registry, id) -> "create"), "another failure");
+		assertNull(KnownLimits.ofRegisteredAgain("Forge", "1.19.2", new IllegalStateException("Can not register to a locked registry"), (registry, id) -> "create"),
+				"another failure");
+		// As Forge's registry events stop the game: one failure without a message, each listener's suppressed in it.
+		RuntimeException stop = new RuntimeException();
+		stop.addSuppressed(new IllegalStateException("another listener's"));
+		stop.addSuppressed(new RuntimeException(refused));
+		assertEquals(again, KnownLimits.ofRegisteredAgain("Forge", "1.19.2", new RuntimeException("Failed to start", stop),
+				(registry, id) -> id.equals("forge:loot_table_id") ? "create" : null), "suppressed in a cause");
 	}
 
 	/** One object registered under two names has the same identity hash twice: the mod's own mistake, which the hint would hide. */
