@@ -8,8 +8,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 import io.github.cmdralph.fabricated.core.report.KnownLimits;
+import net.fabricmc.api.EnvType;
 
 /**
  * Runs the {@code main}, {@code client} and {@code server} entrypoints once, in mod load order, with a
@@ -25,12 +27,17 @@ public final class EntrypointRunner {
 	}
 
 	/** One entrypoint that threw. */
-	public record Failure(String modId, String key, String definition, Throwable error) {
+	public record Failure(String modId, String key, String definition, Throwable error, KnownLimits.Side side) {
+		/** A failure on a side nothing is known of. */
+		public Failure(String modId, String key, String definition, Throwable error) {
+			this(modId, key, definition, error, KnownLimits.Side.UNKNOWN);
+		}
+
 		/** What threw, at the root of its causes, and the known limit it is ({@link KnownLimits}). */
 		public String describe() {
 			Throwable root = error;
 			while (root.getCause() != null && root.getCause() != root) root = root.getCause();
-			String limit = KnownLimits.ofFailure(root);
+			String limit = KnownLimits.ofFailure(root, side);
 			return modId + ": " + key + " entrypoint " + definition + " threw " + root.getClass().getName()
 					+ (root.getMessage() != null ? ": " + root.getMessage() : "") + (limit == null ? "" : ". " + limit);
 		}
@@ -65,7 +72,7 @@ public final class EntrypointRunner {
 			} catch (Throwable t) {
 				VirtualMachineError fatal = fatalCause(t);
 				if (fatal != null) throw fatal;
-				phase.add(new Failure(modId, key, d.spec().value(), t));
+				phase.add(new Failure(modId, key, d.spec().value(), t, side()));
 				failedMods.add(modId);
 			} finally {
 				PlatformIdRegistrations.running(null);
@@ -74,6 +81,14 @@ public final class EntrypointRunner {
 			}
 		}
 		return phase;
+	}
+
+	/** The side the entrypoints run on, as the report's known limits read it ({@link KnownLimits.Side}). */
+	private KnownLimits.Side side() {
+		boolean server = runtime.getEnvironmentType() == EnvType.SERVER;
+		Predicate<String> otherSide = runtime.getMappingResolver() instanceof MappingResolvers.SideClasses classes ? name -> classes.otherSideOnly(name)
+				: name -> false;
+		return new KnownLimits.Side(server, otherSide);
 	}
 
 	/**

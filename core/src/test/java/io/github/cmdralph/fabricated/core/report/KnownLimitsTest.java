@@ -213,12 +213,21 @@ class KnownLimitsTest {
 	void aGameClassTheGameHasNotGotByItsIntermediaryNameIsTheModsOwn() {
 		NoClassDefFoundError thrown = new NoClassDefFoundError("net/minecraft/class_746");
 		thrown.initCause(new ClassNotFoundException("net.minecraft.class_746"));
-		EntrypointRunner.Failure failure = new EntrypointRunner.Failure("bettercombat", "main", "net.bettercombat.BetterCombat", thrown);
+		KnownLimits.Side server = new KnownLimits.Side(true, "net.minecraft.class_746"::equals);
+		EntrypointRunner.Failure failure = new EntrypointRunner.Failure("bettercombat", "main", "net.bettercombat.BetterCombat", thrown, server);
 		assertEquals("bettercombat: main entrypoint net.bettercombat.BetterCombat threw java.lang.ClassNotFoundException: net.minecraft.class_746."
-				+ " Known limit: the mod's code reaches a game class this side of the game doesn't have, a client class on a dedicated server, and"
-				+ " fails so on Fabric too; report it to the mod's author (CORPUS-120)", failure.describe());
-		assertNull(KnownLimits.ofFailure(new ClassNotFoundException("com.example.class_746")), "not a game class");
-		assertNull(KnownLimits.ofFailure(new ClassNotFoundException("net.minecraft.client.player.LocalPlayer")), "a name of the game's own");
+				+ " Known limit: the mod's code reaches a client class of the game, which a dedicated server hasn't got, and fails so on Fabric too;"
+				+ " report it to the mod's author (CORPUS-120)", failure.describe());
+		String miss = "The mod names a game class by its Intermediary name, which Fabricated didn't remap to this game's: it may be a remapping miss"
+				+ " of Fabricated's, where the mod names it outside its classes, refmaps and service files, or a class of another Minecraft version;"
+				+ " logs/fabric-bridge-report.txt says how the mod was translated (CORPUS-120)";
+		assertEquals(miss, KnownLimits.ofFailure(new ClassNotFoundException("net.minecraft.class_746"), new KnownLimits.Side(false, name -> true)),
+				"a client: no class of the other side's");
+		assertEquals(miss, KnownLimits.ofFailure(new ClassNotFoundException("net.minecraft.class_1297"), server), "a class every side has: unmapped");
+		assertEquals(miss, KnownLimits.ofFailure(new ClassNotFoundException("net.minecraft.class_99999"), server), "a name no mapping knows");
+		assertEquals(miss, KnownLimits.ofFailure(new ClassNotFoundException("net.minecraft.class_746"), KnownLimits.Side.UNKNOWN), "nothing known");
+		assertNull(KnownLimits.ofFailure(new ClassNotFoundException("com.example.class_746"), server), "not a game class");
+		assertNull(KnownLimits.ofFailure(new ClassNotFoundException("net.minecraft.client.player.LocalPlayer"), server), "a name of the game's own");
 	}
 
 	/**
@@ -244,7 +253,7 @@ class KnownLimitsTest {
 	/** One object registered under two names has the same identity hash twice: the mod's own mistake, which the hint would hide. */
 	@Test
 	void oneObjectRegisteredTwiceIsNotReg13() {
-		assertNull(KnownLimits.ofFailure(new IllegalArgumentException(registeredTwice("36b858fa", "36b858fa"))));
+		assertNull(KnownLimits.ofFailure(new IllegalArgumentException(registeredTwice("36b858fa", "36b858fa")), KnownLimits.Side.UNKNOWN));
 	}
 
 	/** One line of the release's reports: the finding it prints, as pre-flight made it. */
@@ -464,9 +473,9 @@ class KnownLimitsTest {
 						+ "extractRenderStateWithTooltipAndSubtitles(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V\")")) {
 			assertNull(KnownLimits.ofFinding("Forge", finding(Severity.LEFT_OUT, message)), message);
 		}
-		assertNull(KnownLimits.ofFailure(new IllegalStateException(registeredTwice("1", "2"))), "another class");
-		assertNull(KnownLimits.ofFailure(new IllegalArgumentException("The name wover:portal has been registered twice, for a and b.")));
-		assertNull(KnownLimits.ofFailure(new IllegalArgumentException((String) null)));
+		assertNull(KnownLimits.ofFailure(new IllegalStateException(registeredTwice("1", "2")), KnownLimits.Side.UNKNOWN), "another class");
+		assertNull(KnownLimits.ofFailure(new IllegalArgumentException("The name wover:portal has been registered twice, for a and b."), KnownLimits.Side.UNKNOWN));
+		assertNull(KnownLimits.ofFailure(new IllegalArgumentException((String) null), KnownLimits.Side.UNKNOWN));
 		assertEquals("m: main entrypoint E threw java.lang.IllegalArgumentException: bad",
 				new EntrypointRunner.Failure("m", "main", "E", new IllegalArgumentException("bad")).describe());
 	}
