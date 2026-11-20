@@ -278,12 +278,11 @@ public final class FabricatedState {
 		if (thrown != null) all.add(0, thrown);
 		DiagnosticsBlock.Launch launch = diagnostics.launch();
 		for (Throwable t : all) {
-			Set<Throwable> seen = new HashSet<>();
-			for (Throwable c = t; c != null && seen.add(c); c = c.getCause()) {
-				KnownLimits.RegisteredAgain again = KnownLimits.ofRegisteredAgain(launch.loader(), launch.minecraftVersion(), c.getMessage(),
-						PlatformIdRegistrations::registrant);
-				if (again != null && block().modById(again.modId()) != null) return again;
-			}
+			KnownLimits.RegisteredAgain again = KnownLimits.ofRegisteredAgain(launch.loader(), launch.minecraftVersion(), t, (registry, id) -> {
+				String mod = PlatformIdRegistrations.registrant(registry, id);
+				return mod != null && block().modById(mod) != null ? mod : null;
+			});
+			if (again != null) return again;
 		}
 		return null;
 	}
