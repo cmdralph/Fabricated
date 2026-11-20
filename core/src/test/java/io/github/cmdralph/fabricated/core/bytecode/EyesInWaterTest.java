@@ -333,30 +333,32 @@ public class EyesInWaterTest {
 	 */
 	@Test
 	void theCheckMakesNothingWhereTheEyesAreInNoFluid(@TempDir Path dir) throws Throwable {
-		Map<String, byte[]> platform = TestSources.compileWithLocals(dir.resolve("p"), sources(Form.BY_FLUID)), restored = restored(platform);
+		// The measured loop calls the check directly, from a class of its own: called through a method handle, the generic
+		// invoker boxes each answer until the JIT compiles it, which a loaded full run of the suite can leave undone, so 96
+		// bytes a call were counted once (a Float and the invoker's arguments), where the check itself makes nothing.
+		Map<String, String> loop = Map.of("test/Loop.java", """
+				package test;
+				public final class Loop {
+					/** The bytes this thread makes over n checks, the warm-up's run first; -1 where an answer is wrong. */
+					public static long measure(net.minecraft.world.entity.player.Player player, int warmUp, int n) {
+						for (int i = 0; i < warmUp; i++) if (player.getDestroySpeed() != 1.0F) return -1;
+						com.sun.management.ThreadMXBean threads = (com.sun.management.ThreadMXBean) java.lang.management.ManagementFactory.getThreadMXBean();
+						long id = Thread.currentThread().threadId();
+						long before = threads.getThreadAllocatedBytes(id);
+						for (int i = 0; i < n; i++) if (player.getDestroySpeed() != 1.0F) return -1;
+						return threads.getThreadAllocatedBytes(id) - before;
+					}
+				}
+				""");
+		Map<String, byte[]> platform = TestSources.compileWithLocals(dir.resolve("p"), sources(Form.BY_FLUID), loop), restored = restored(platform);
 		ClassLoader loader = loader(restored);
 		Object player = loader.loadClass(ENTITIES.get(0)).getConstructor().newInstance();
-		Method speed = player.getClass().getMethod("getDestroySpeed");
 		Object gui = loader.loadClass(GUI.replace('/', '.')).getConstructor().newInstance();
 		Method bubbles = gui.getClass().getMethod("extractAirBubbles", loader.loadClass(PLAYER.replace('/', '.')));
-		com.sun.management.ThreadMXBean threads = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
-		// Through a method handle, whose calls make nothing themselves (reflection boxes the answer).
-		java.lang.invoke.MethodHandle mining = java.lang.invoke.MethodHandles.publicLookup().unreflect(speed);
-		java.lang.invoke.MethodHandle air = java.lang.invoke.MethodHandles.publicLookup().unreflect(bubbles);
+		assertEquals("none", bubbles.invoke(gui, player));
+		Method measure = loader.loadClass("test.Loop").getMethod("measure", loader.loadClass(PLAYER.replace('/', '.')), int.class, int.class);
 		long measured = Long.MAX_VALUE;
-		for (int round = 0; round < 5 && measured != 0; round++) {
-			for (int i = 0; i < 200_000; i++) {
-				float f = (float) mining.invoke(player);
-				Object s = air.invoke(gui, player);
-				if (f != 1.0F || !"none".equals(s)) throw new AssertionError(f + " " + s);
-			}
-			long before = threads.getThreadAllocatedBytes(Thread.currentThread().threadId());
-			for (int i = 0; i < 100_000; i++) {
-				float f = (float) mining.invoke(player);
-				if (f != 1.0F) throw new AssertionError(f);
-			}
-			measured = threads.getThreadAllocatedBytes(Thread.currentThread().threadId()) - before;
-		}
+		for (int round = 0; round < 5 && measured != 0; round++) measured = (long) measure.invoke(null, player, 200_000, 100_000);
 		assertEquals(0, measured, "bytes made by 100,000 checks put back");
 	}
 
