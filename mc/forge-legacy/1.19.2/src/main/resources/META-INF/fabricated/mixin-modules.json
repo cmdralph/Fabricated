@@ -13,6 +13,7 @@
     "BiomeSourcePossibleBiomesBridgeMixin": [],
     "DataPackRegistriesHooksAccessor": [],
     "DataPackRegistriesHooksMixin": [],
+    "MinecraftReloadFailureMixin": [],
     "BlockFabricFlammableMixin": ["fabric-content-registries-v0"],
     "BlockItemEarlyBlockMixin": [],
     "BucketItemEarlyFluidMixin": [],
