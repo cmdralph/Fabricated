@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -24,6 +25,9 @@ import io.github.cmdralph.fabricated.core.metadata.FabricModJsonParser;
 import io.github.cmdralph.fabricated.core.metadata.FabricModMetadata;
 import io.github.cmdralph.fabricated.core.remap.LazyMappingTable;
 import io.github.cmdralph.fabricated.core.remap.MappingTable;
+import io.github.cmdralph.fabricated.core.report.DiagnosticsBlock;
+import io.github.cmdralph.fabricated.core.report.KnownLimits;
+import io.github.cmdralph.fabricated.core.runtime.registrants.RegistersAsItLoads;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.loader.api.EntrypointException;
@@ -147,11 +151,56 @@ class FabricLoaderRuntimeTest {
 		});
 		assertEquals(1, runner.run("main", ModInitializer.class, ModInitializer::onInitialize).size());
 		assertEquals(List.of(true), RECORDING);
-		assertEquals("loot_mod", PlatformIdRegistrations.registrant("minecraft:loot_condition_type", "forge:loot_table_id"));
+		assertEquals("loot_mod", PlatformIdRegistrations.registrant("minecraft:loot_condition_type", "forge:loot_table_id").modId());
 		assertFalse(PlatformIdRegistrations.recording(), "the failed entrypoint's mod is no longer running");
 		PlatformIdRegistrations.registered("minecraft:block", "forge:later", "forge");
 		assertNull(PlatformIdRegistrations.registrant("minecraft:block", "forge:later"));
 		PlatformIdRegistrations.clear();
+	}
+
+	public static final class TouchesAnotherModsClass implements ModInitializer {
+		@Override
+		public void onInitialize() {
+			if (!RegistersAsItLoads.REGISTERED) throw new IllegalStateException("not initialized");
+		}
+	}
+
+	/**
+	 * CORPUS-121: an entry a class of another mod registers as it is initialized, while an entrypoint runs, is that mod's
+	 * code's, named with the frame of it that registered; the entrypoint's mod was named before.
+	 */
+	@Test
+	void anEntryAnotherModsClassRegistersAsItIsInitializedNamesThatMod() throws Exception {
+		PlatformIdRegistrations.clear();
+		FabricLoaderRuntime rt = runtime();
+		mod(rt, "entry_mod", TouchesAnotherModsClass.class.getName());
+		EntrypointRunner runner = new EntrypointRunner(rt, new EntrypointRunner.ContextHook() {
+			@Override
+			public void enter(String modId) {
+			}
+
+			@Override
+			public void exit() {
+			}
+		});
+		assertEquals(List.of(), runner.run("main", ModInitializer.class, ModInitializer::onInitialize));
+		DiagnosticsBlock.Mod entry = new DiagnosticsBlock.Mod("entry_mod", "Entry Mod", "1.0", "entry_mod-1.0.jar");
+		DiagnosticsBlock.Mod other = new DiagnosticsBlock.Mod("other_mod", "Other Mod", "2.0", "other_mod-2.0.jar");
+		DiagnosticsBlock block = new DiagnosticsBlock(List.of(
+				new DiagnosticsBlock.Owner(entry, "entry_mod", Set.of(TouchesAnotherModsClass.class.getPackageName().replace('.', '/')), Set.of()),
+				new DiagnosticsBlock.Owner(other, "other_mod", Set.of(RegistersAsItLoads.class.getPackageName().replace('.', '/')), Set.of())), false);
+		KnownLimits.RegisteredAgain again = KnownLimits.ofRegisteredAgain("Forge", "1.19.2", new RuntimeException("Attempted to register ID"
+				+ " ResourceKey[minecraft:loot_condition_type / forge:loot_table_id] at different raw IDs (19, 23)!"), (registry, id) -> {
+					PlatformIdRegistrations.Registration r = PlatformIdRegistrations.registrant(registry, id);
+					return r == null ? null : block.registrant(r.modId(), r.entrypoint(), r.frames());
+				});
+		PlatformIdRegistrations.clear();
+		assertEquals(other, again.by().mod(), "the class's mod, not the entrypoint's");
+		assertTrue(again.by().frame().startsWith(RegistersAsItLoads.class.getName() + ".<clinit>(RegistersAsItLoads.java:"), again.by().frame());
+		assertEquals("Known limit on Forge 1.19.2: forge:loot_table_id, an entry of Forge's own, was registered into minecraft:loot_condition_type by"
+				+ " the code of the Fabric mod Other Mod (other_mod-2.0.jar); Forge registers it again after the Fabric mods' main entrypoints have"
+				+ " run, and Fabric API's registry sync refuses it there, stopping the game (\"different raw IDs\"); use the Forge build of Other Mod"
+				+ " (CORPUS-121)", again.limit());
 	}
 
 	/** CORPUS-120: where the mapping table fails to load, the side's question answers no, and the failure is described. */

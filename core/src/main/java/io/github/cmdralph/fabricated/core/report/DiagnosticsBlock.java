@@ -39,6 +39,8 @@ public final class DiagnosticsBlock {
 	/** Where values start: past the longest label ({@code Fabric mod:}) and two spaces. */
 	private static final int LABEL_WIDTH = 13;
 	private static final String REPORT = "logs/" + Report.FILE_NAME;
+	/** Between a jar's and a jar nested in it in a mod's {@link Mod#jar}. */
+	private static final String NESTED = "!/";
 	/**
 	 * A handler Mixin merged into a target, as Fabric's Mixin names it: {@code <prefix>$<unique id>$<mod id>$<name>}
 	 * ({@code handler$zdp000$examplemod$onTick}).
@@ -66,7 +68,10 @@ public final class DiagnosticsBlock {
 		}
 	}
 
-	/** What the block says of a Fabric mod: its id, name and version, and its jar's file name (the parent's for a nested one). */
+	/**
+	 * What the block says of a Fabric mod: its id, name and version, and its jar: the file name, or for a nested one the
+	 * top-level jar's and the path to it there ({@code parent.jar!/META-INF/jars/nested.jar}).
+	 */
 	public record Mod(String id, String name, String version, String jar) {
 	}
 
@@ -82,7 +87,8 @@ public final class DiagnosticsBlock {
 
 	/**
 	 * One mod the block names: with its mixin, and the class Mixin applied it to (or empty); or with a stack frame; or,
-	 * with neither, with what it registered ({@code target}) that the platform registered again (CORPUS-121).
+	 * without a mixin, with what it registered ({@code target}) that the platform registered again, and the frame of its
+	 * code that did where that is shown (CORPUS-121).
 	 */
 	public record Entry(Mod mod, String mixin, String target, String frame) {
 	}
@@ -92,6 +98,10 @@ public final class DiagnosticsBlock {
 	/** A package's or config's one owner; a package or config two mods have names none. */
 	private final Map<String, Mod> byPackage = new HashMap<>();
 	private final Map<String, Mod> byConfig = new HashMap<>();
+	/** The packages two mods have, whose frames tell no mod. */
+	private final Set<String> sharedPackages = new HashSet<>();
+	/** The top-level mods, by their jar's file name. */
+	private final Map<String, Mod> byTopLevelJar = new HashMap<>();
 	private final boolean handlersNameMods;
 	private final Function<StackTraceElement, String> mergedFrom;
 
@@ -112,11 +122,11 @@ public final class DiagnosticsBlock {
 	public DiagnosticsBlock(Collection<Owner> mods, boolean handlersNameMods, Function<StackTraceElement, String> mergedFrom) {
 		this.handlersNameMods = handlersNameMods;
 		this.mergedFrom = mergedFrom;
-		Set<String> sharedPackages = new HashSet<>();
 		Set<String> sharedConfigs = new HashSet<>();
 		for (Owner o : mods) {
 			byPlatformId.put(o.platformId(), o.mod());
 			byId.put(o.mod().id(), o.mod());
+			if (o.mod().jar() != null && !o.mod().jar().contains(NESTED)) byTopLevelJar.put(o.mod().jar(), o.mod());
 			for (String p : o.packages()) owner(byPackage, p, o.mod(), sharedPackages);
 			for (String c : o.mixinConfigs()) owner(byConfig, c, o.mod(), sharedConfigs);
 		}
@@ -147,6 +157,36 @@ public final class DiagnosticsBlock {
 	}
 
 	/**
+	 * Who registered a platform's entry as {@code modId}'s {@code entrypoint} entrypoint ran, from the call's frames
+	 * (the innermost first, as {@code PlatformIdRegistrations} recorded them; CORPUS-121): the loaded Fabric mod of the
+	 * first frame in a Fabric mod's code, with that frame, as a class of another mod may register as it is initialized;
+	 * else, where that frame's package two mods have or no frame is in one's, the entrypoint's mod, without a frame. With
+	 * the top-level mod whose jar bundles the one named, for a nested jar. Null where neither is a loaded Fabric mod.
+	 */
+	public KnownLimits.Registrant registrant(String modId, String entrypoint, List<StackTraceElement> frames) {
+		Mod mod = null;
+		StackTraceElement by = null;
+		for (int i = 0; i < frames.size() && i < MAX_FRAMES; i++) {
+			StackTraceElement frame = frames.get(i);
+			mod = owner(frame);
+			if (mod != null) {
+				by = frame;
+				break;
+			}
+			if (sharedPackages.contains(packageOf(frame.getClassName()))) break;
+		}
+		if (mod == null) mod = byId.get(modId);
+		if (mod == null) return null;
+		return new KnownLimits.Registrant(mod, by == null ? null : frame(by), entrypoint, bundling(mod));
+	}
+
+	/** The loaded top-level mod whose jar bundles a nested mod's, or null for a top-level one, or where it isn't loaded. */
+	Mod bundling(Mod mod) {
+		int nested = mod.jar() == null ? -1 : mod.jar().indexOf(NESTED);
+		return nested < 0 ? null : byTopLevelJar.get(mod.jar().substring(0, nested));
+	}
+
+	/**
 	 * The mods a throwable and those given with it involve: {@code first} (the mixin Mixin named, or null), then the
 	 * mod of each stack frame in a Fabric mod's code, the deepest cause's frames first, each mod once, at most
 	 * {@link #MAX_MODS}.
@@ -168,8 +208,7 @@ public final class DiagnosticsBlock {
 	/** The loaded Fabric mod whose code a frame runs, or null where none is certain. */
 	Mod owner(StackTraceElement frame) {
 		String className = frame.getClassName();
-		int dot = className.lastIndexOf('.');
-		Mod mod = dot < 0 ? null : byPackage.get(className.substring(0, dot).replace('.', '/'));
+		Mod mod = byPackage.get(packageOf(className));
 		if (mod != null) return mod;
 		if (handlersNameMods) {
 			Matcher m = HANDLER.matcher(frame.getMethodName());
@@ -178,6 +217,12 @@ public final class DiagnosticsBlock {
 		String mixin = frame.getMethodName().contains("$") ? mergedFrom.apply(frame) : null;
 		int at = mixin == null ? -1 : mixin.lastIndexOf('.');
 		return at < 0 ? null : byPackage.get(mixin.substring(0, at).replace('.', '/'));
+	}
+
+	/** A class's package, by internal name ({@code com/example/mod}); empty for the unnamed package. */
+	private static String packageOf(String className) {
+		int dot = className.lastIndexOf('.');
+		return dot < 0 ? "" : className.substring(0, dot).replace('.', '/');
 	}
 
 	/**
@@ -224,10 +269,9 @@ public final class DiagnosticsBlock {
 			line(sb, "Fabric mod:", value(mod.name()) + " (" + value(mod.id()) + ") " + value(mod.version()) + ", " + value(mod.jar()));
 			if (e.mixin() != null) {
 				line(sb, "Mixin:", value(e.mixin()) + (e.target() == null || e.target().isEmpty() ? "" : ", into " + value(e.target())));
-			} else if (e.frame() == null) {
-				line(sb, "Registered:", value(e.target()));
 			} else {
-				line(sb, "Class:", value(e.frame()));
+				if (e.target() != null) line(sb, "Registered:", value(e.target()));
+				if (e.frame() != null) line(sb, "Class:", value(e.frame()));
 			}
 		}
 		line(sb, "Loader:", value(launch.loader()) + " " + value(launch.loaderVersion()) + ", Minecraft " + value(launch.minecraftVersion())
