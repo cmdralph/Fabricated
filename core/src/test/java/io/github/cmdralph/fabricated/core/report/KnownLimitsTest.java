@@ -10,6 +10,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -230,31 +231,88 @@ class KnownLimitsTest {
 		assertNull(KnownLimits.ofFailure(new ClassNotFoundException("net.minecraft.client.player.LocalPlayer"), server), "a name of the game's own");
 	}
 
+	private static final String REFUSED = "Attempted to register ID ResourceKey[minecraft:loot_condition_type / forge:loot_table_id] at different"
+			+ " raw IDs (19, 23)! If you're trying to override an item, use .set(), not .register()!";
+	private static final String CREATE_JAR = "create-fabric-0.5.1-i-build.1630+mc1.19.2.jar";
+	private static final DiagnosticsBlock.Mod CREATE = new DiagnosticsBlock.Mod("create", "Create", "0.5.1-i", CREATE_JAR);
+	private static final DiagnosticsBlock.Mod PORTING_LIB_BASE = new DiagnosticsBlock.Mod("porting_lib_base", "Porting Lib Base", "2.1.1453+1.19.2",
+			CREATE_JAR + "!/META-INF/jars/base-2.1.1453+1.19.2.jar");
+	private static final DiagnosticsBlock.Mod PORTING_LIB_LOOT = new DiagnosticsBlock.Mod("porting_lib_loot", "Porting Lib Loot", "2.1.1453+1.19.2",
+			PORTING_LIB_BASE.jar() + "!/META-INF/jars/porting_lib_loot-2.1.1453+1.19.2.jar");
+	/** Create 0.5's Fabric build, the Porting Lib Loot its Porting Lib Base nests, and both libraries. */
+	private static final DiagnosticsBlock CREATES = new DiagnosticsBlock(List.of(
+			new DiagnosticsBlock.Owner(CREATE, "create", Set.of("com/simibubi/create"), Set.of("create.mixins.json")),
+			new DiagnosticsBlock.Owner(PORTING_LIB_BASE, "porting_lib_base", Set.of("io/github/fabricators_of_create/porting_lib"), Set.of()),
+			new DiagnosticsBlock.Owner(PORTING_LIB_LOOT, "porting_lib_loot", Set.of("io/github/fabricators_of_create/porting_lib/loot"), Set.of())), false);
+
+	/** The frames of a registration as the platform's hook records them: the hook, the game's registration, then {@code callers}. */
+	private static List<StackTraceElement> registering(StackTraceElement... callers) {
+		List<StackTraceElement> frames = new ArrayList<>(List.of(
+				new StackTraceElement("net.minecraft.core.MappedRegistry", "fabricated$recordPlatformId", "MappedRegistry.java", -1),
+				new StackTraceElement("net.minecraft.core.MappedRegistry", "register", "MappedRegistry.java", 192),
+				new StackTraceElement("net.minecraft.core.Registry", "register", "Registry.java", 640)));
+		frames.addAll(List.of(callers));
+		return frames;
+	}
+
+	private static StackTraceElement frame(String className, String method, String file, int line) {
+		return new StackTraceElement(className, method, file, line);
+	}
+
 	/**
-	 * CORPUS-121: Fabric API's registry sync refusing Forge's registration of its own entry, which a Fabric mod's entrypoint
-	 * registered first, names that mod; where no Fabric mod registered the entry, the failure says no more than it does.
+	 * CORPUS-121: Fabric API's registry sync refusing Forge's registration of its own entry, registered first by a Fabric
+	 * mod's code as an entrypoint ran, names that mod and the frame of its code; a nested one with the top-level mod
+	 * bundling it, whose Forge build the player can use (Create's, as Porting Lib Loot has none). Where no Fabric mod's
+	 * entrypoint ran as it was registered, the failure says no more than it does.
 	 */
 	@Test
-	void anEntryOfThePlatformsAFabricModRegisteredFirstNamesThatMod() {
-		String refused = "Attempted to register ID ResourceKey[minecraft:loot_condition_type / forge:loot_table_id] at different raw IDs (19, 23)!"
-				+ " If you're trying to override an item, use .set(), not .register()!";
-		KnownLimits.RegisteredAgain again = KnownLimits.ofRegisteredAgain("Forge", "1.19.2", new RuntimeException(refused),
-				(registry, id) -> registry.equals("minecraft:loot_condition_type") && id.equals("forge:loot_table_id") ? "create" : null);
-		assertEquals(new KnownLimits.RegisteredAgain("create", "minecraft:loot_condition_type", "forge:loot_table_id", "Known limit on Forge 1.19.2:"
-				+ " the Fabric mod create registers forge:loot_table_id into minecraft:loot_condition_type from its entrypoint, an entry of Forge's"
-				+ " own, which Forge registers again after the Fabric mods' main entrypoints have run, and Fabric API's registry sync refuses it"
-				+ " there, stopping the game (\"different raw IDs\"); use the mod's Forge build (CORPUS-121)"), again);
-		assertNull(KnownLimits.ofRegisteredAgain("Forge", "1.19.2", new RuntimeException(refused), (registry, id) -> null), "no Fabric mod registered it");
-		assertNull(KnownLimits.ofRegisteredAgain("Forge", "1.19.2", new RuntimeException(refused.replace("forge:loot_table_id", "forge:other")),
-				(registry, id) -> id.equals("forge:loot_table_id") ? "create" : null), "another entry");
-		assertNull(KnownLimits.ofRegisteredAgain("Forge", "1.19.2", new IllegalStateException("Can not register to a locked registry"), (registry, id) -> "create"),
-				"another failure");
+	void anEntryOfThePlatformsANestedFabricModRegisteredFirstNamesItAndTheModBundlingIt() {
+		StackTraceElement loot = frame("io.github.fabricators_of_create.porting_lib.loot.PortingLibLoot", "onInitialize", "PortingLibLoot.java", 20);
+		KnownLimits.RegisteredAgain again = KnownLimits.ofRegisteredAgain("Forge", "1.19.2", new RuntimeException(REFUSED),
+				(registry, id) -> registry.equals("minecraft:loot_condition_type") && id.equals("forge:loot_table_id")
+						? CREATES.registrant("porting_lib_loot", "main", registering(loot))
+						: null);
+		assertEquals(new KnownLimits.RegisteredAgain(new KnownLimits.Registrant(PORTING_LIB_LOOT, DiagnosticsBlock.frame(loot), "main", CREATE),
+				"minecraft:loot_condition_type", "forge:loot_table_id", "Known limit on Forge 1.19.2: forge:loot_table_id, an entry of Forge's own, was"
+						+ " registered into minecraft:loot_condition_type by the code of the Fabric mod Porting Lib Loot"
+						+ " (porting_lib_loot-2.1.1453+1.19.2.jar, bundled in Create's create-fabric-0.5.1-i-build.1630+mc1.19.2.jar); Forge registers it"
+						+ " again after the Fabric mods' main entrypoints have run, and Fabric API's registry sync refuses it there, stopping the game"
+						+ " (\"different raw IDs\"); use the Forge build of Create (CORPUS-121)"), again);
+		assertNull(KnownLimits.ofRegisteredAgain("Forge", "1.19.2", new RuntimeException(REFUSED), (registry, id) -> null), "no Fabric mod's entrypoint ran");
+		assertNull(KnownLimits.ofRegisteredAgain("Forge", "1.19.2", new RuntimeException(REFUSED.replace("forge:loot_table_id", "forge:other")),
+				(registry, id) -> id.equals("forge:loot_table_id") ? again.by() : null), "another entry");
+		assertNull(KnownLimits.ofRegisteredAgain("Forge", "1.19.2", new IllegalStateException("Can not register to a locked registry"),
+				(registry, id) -> again.by()), "another failure");
 		// As Forge's registry events stop the game: one failure without a message, each listener's suppressed in it.
 		RuntimeException stop = new RuntimeException();
 		stop.addSuppressed(new IllegalStateException("another listener's"));
-		stop.addSuppressed(new RuntimeException(refused));
+		stop.addSuppressed(new RuntimeException(REFUSED));
 		assertEquals(again, KnownLimits.ofRegisteredAgain("Forge", "1.19.2", new RuntimeException("Failed to start", stop),
-				(registry, id) -> id.equals("forge:loot_table_id") ? "create" : null), "suppressed in a cause");
+				(registry, id) -> id.equals("forge:loot_table_id") ? again.by() : null), "suppressed in a cause");
+	}
+
+	/**
+	 * CORPUS-121: where the frames show no Fabric mod's code, or code of a package two mods have, the entry was registered
+	 * while the entrypoint's mod's entrypoint ran, which is all that is said; a top-level mod is its own to use the Forge
+	 * build of.
+	 */
+	@Test
+	void anEntryNoFabricModsCodeIsShownToRegisterNamesTheEntrypointThatRan() {
+		KnownLimits.RegisteredAgain unseen = KnownLimits.ofRegisteredAgain("Forge", "1.19.2", new RuntimeException(REFUSED),
+				(registry, id) -> CREATES.registrant("create", "main", registering(frame("com.example.Generated$1", "run", null, -1))));
+		assertEquals(new KnownLimits.Registrant(CREATE, null, "main", null), unseen.by());
+		assertEquals("Known limit on Forge 1.19.2: forge:loot_table_id, an entry of Forge's own, was registered into minecraft:loot_condition_type"
+				+ " while Create's main entrypoint ran (the Fabric mod create, create-fabric-0.5.1-i-build.1630+mc1.19.2.jar); Forge registers it again"
+				+ " after the Fabric mods' main entrypoints have run, and Fabric API's registry sync refuses it there, stopping the game (\"different"
+				+ " raw IDs\"); use the Forge build of Create (CORPUS-121)", unseen.limit());
+		DiagnosticsBlock shared = new DiagnosticsBlock(List.of(
+				new DiagnosticsBlock.Owner(CREATE, "create", Set.of("com/simibubi/create", "com/example/shared"), Set.of()),
+				new DiagnosticsBlock.Owner(PORTING_LIB_LOOT, "porting_lib_loot", Set.of("io/github/fabricators_of_create/porting_lib/loot",
+						"com/example/shared"), Set.of())), false);
+		assertEquals(new KnownLimits.Registrant(PORTING_LIB_LOOT, null, "main", CREATE), shared.registrant("porting_lib_loot", "main",
+				registering(frame("com.example.shared.Helper", "register", "Helper.java", 9),
+						frame("com.simibubi.create.Create", "onInitialize", "Create.java", 70))), "a frame two mods could run tells neither");
+		assertNull(CREATES.registrant("not_loaded", "main", registering()), "neither a loaded Fabric mod");
 	}
 
 	/** One object registered under two names has the same identity hash twice: the mod's own mistake, which the hint would hide. */

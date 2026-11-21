@@ -412,22 +412,35 @@ public final class KnownLimits {
 	private static final Pattern REGISTERED_AGAIN = Pattern.compile(
 			"Attempted to register ID ResourceKey\\[([a-z0-9_.-]+:[a-z0-9_./-]+) / ([a-z0-9_.-]+:[a-z0-9_./-]+)] at different raw IDs \\(\\d+, \\d+\\)");
 
-	/** The known limit a failure is where it names a platform's entry a Fabric mod registered first: the mod, the entry, the text. */
-	public record RegisteredAgain(String modId, String registry, String id, String limit) {
+	/**
+	 * Who registered a platform's entry as a Fabric mod's entrypoint ran (CORPUS-121): the loaded Fabric mod whose code
+	 * made the call, with the frame of it that did, where the call's frames show it; else the mod whose entrypoint ran,
+	 * without a frame. {@code bundledBy} is the top-level mod whose jar bundles the mod's, or null for a top-level jar.
+	 */
+	public record Registrant(DiagnosticsBlock.Mod mod, String frame, String entrypoint, DiagnosticsBlock.Mod bundledBy) {
+	}
+
+	/** The known limit a failure is where it names a platform's entry a Fabric mod registered first: who did, the entry, the text. */
+	public record RegisteredAgain(Registrant by, String registry, String id, String limit) {
+		/** The diagnostics block's line of the mod: what it registered, and how, with the frame where it is shown. */
+		public DiagnosticsBlock.Entry entry() {
+			return new DiagnosticsBlock.Entry(by.mod(), null, id + " into " + registry
+					+ (by.frame() != null ? ", by its code" : ", while its " + by.entrypoint() + " entrypoint ran"), by.frame());
+		}
 	}
 
 	/**
 	 * The known limit a failure is, or one of its causes or the failures suppressed in it, where it is Fabric API's registry
-	 * sync refusing the platform's registration
-	 * of its own entry, which a Fabric mod's entrypoint registered first (CORPUS-121): the game stops before its world,
-	 * the message naming only the entry. Null where the message is another, or no Fabric mod registered that entry
-	 * ({@code registrant}, from {@code PlatformIdRegistrations}): the failure then says no more than it does.
+	 * sync refusing the platform's registration of its own entry, which was registered first as a Fabric mod's entrypoint
+	 * ran (CORPUS-121): the game stops before its world, the message naming only the entry. Null where the message is
+	 * another, or no Fabric mod's entrypoint ran as that entry was registered ({@code registrant}, from
+	 * {@code DiagnosticsBlock.registrant}): the failure then says no more than it does.
 	 *
 	 * @param loader     the platform, as the report names it
 	 * @param minecraft  Minecraft's version
-	 * @param registrant the Fabric mod that registered an entry of the platform's (registry, id), or null
+	 * @param registrant who registered an entry of the platform's (registry, id), or null
 	 */
-	public static RegisteredAgain ofRegisteredAgain(String loader, String minecraft, Throwable thrown, BiFunction<String, String, String> registrant) {
+	public static RegisteredAgain ofRegisteredAgain(String loader, String minecraft, Throwable thrown, BiFunction<String, String, Registrant> registrant) {
 		// Forge's registry events gather each listener's failure as a suppressed exception of one without a message.
 		Deque<Throwable> pending = new ArrayDeque<>();
 		Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -443,16 +456,35 @@ public final class KnownLimits {
 		return null;
 	}
 
-	private static RegisteredAgain ofRegisteredAgain(String loader, String minecraft, String message, BiFunction<String, String, String> registrant) {
+	private static RegisteredAgain ofRegisteredAgain(String loader, String minecraft, String message, BiFunction<String, String, Registrant> registrant) {
 		if (message == null) return null;
 		Matcher m = REGISTERED_AGAIN.matcher(message);
 		if (!m.find()) return null;
-		String mod = registrant.apply(m.group(1), m.group(2));
-		if (mod == null) return null;
-		return new RegisteredAgain(mod, m.group(1), m.group(2), "Known limit on " + loader + " " + minecraft + ": the Fabric mod " + mod + " registers "
-				+ m.group(2) + " into " + m.group(1) + " from its entrypoint, an entry of " + loader + "'s own, which " + loader + " registers again"
-				+ " after the Fabric mods' main entrypoints have run, and Fabric API's registry sync refuses it there, stopping the game (\"different"
-				+ " raw IDs\"); use the mod's " + loader + " build (CORPUS-121)");
+		Registrant by = registrant.apply(m.group(1), m.group(2));
+		if (by == null) return null;
+		String registry = m.group(1);
+		String id = m.group(2);
+		String jar = DiagnosticsBlock.value(jarFile(by.mod().jar()))
+				+ (by.bundledBy() == null ? "" : ", bundled in " + named(by.bundledBy()) + "'s " + DiagnosticsBlock.value(jarFile(by.bundledBy().jar())));
+		String how = by.frame() != null
+				? "by the code of the Fabric mod " + named(by.mod()) + " (" + jar + ")"
+				: "while " + named(by.mod()) + "'s " + by.entrypoint() + " entrypoint ran (the Fabric mod " + DiagnosticsBlock.value(by.mod().id()) + ", " + jar + ")";
+		return new RegisteredAgain(by, registry, id, "Known limit on " + loader + " " + minecraft + ": " + id + ", an entry of " + loader + "'s own, was"
+				+ " registered into " + registry + " " + how + "; " + loader + " registers it again after the Fabric mods' main entrypoints have run,"
+				+ " and Fabric API's registry sync refuses it there, stopping the game (\"different raw IDs\"); use the " + loader + " build of "
+				+ named(by.bundledBy() != null ? by.bundledBy() : by.mod()) + " (CORPUS-121)");
+	}
+
+	/** A mod by its name, or its id where it has none, on one line. */
+	private static String named(DiagnosticsBlock.Mod mod) {
+		return DiagnosticsBlock.value(mod.name() != null && !mod.name().isBlank() ? mod.name() : mod.id());
+	}
+
+	/** A jar's own file name, from where it came from ({@code parent!/path} for a nested one). */
+	private static String jarFile(String origin) {
+		if (origin == null) return null;
+		String path = origin.substring(origin.lastIndexOf("!/") + 1);
+		return path.substring(path.lastIndexOf('/') + 1);
 	}
 
 	private static boolean matches(Limit limit, String message) {

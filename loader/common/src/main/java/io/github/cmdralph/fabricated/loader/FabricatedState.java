@@ -257,7 +257,7 @@ public final class FabricatedState {
 		KnownLimits.RegisteredAgain again = first == null ? registeredAgain(thrown, more) : null;
 		if (again != null) {
 			List<DiagnosticsBlock.Entry> withMod = new ArrayList<>();
-			withMod.add(new DiagnosticsBlock.Entry(block().modById(again.modId()), null, again.id() + " into " + again.registry() + ", from its entrypoint", null));
+			withMod.add(again.entry());
 			withMod.addAll(entries);
 			entries = withMod;
 			outcome = again.limit();
@@ -270,8 +270,9 @@ public final class FabricatedState {
 	}
 
 	/**
-	 * The platform's registration of its own entry that Fabric API's registry sync refused, a loaded Fabric mod's
-	 * entrypoint having registered it first (CORPUS-121), among the throwables and their causes; or null.
+	 * The platform's registration of its own entry that Fabric API's registry sync refused, the entry registered first as
+	 * a loaded Fabric mod's entrypoint ran, by that mod's code or another's (CORPUS-121), among the throwables and their
+	 * causes; or null.
 	 */
 	private KnownLimits.RegisteredAgain registeredAgain(Throwable thrown, List<Throwable> more) {
 		List<Throwable> all = new ArrayList<>(more);
@@ -279,8 +280,8 @@ public final class FabricatedState {
 		DiagnosticsBlock.Launch launch = diagnostics.launch();
 		for (Throwable t : all) {
 			KnownLimits.RegisteredAgain again = KnownLimits.ofRegisteredAgain(launch.loader(), launch.minecraftVersion(), t, (registry, id) -> {
-				String mod = PlatformIdRegistrations.registrant(registry, id);
-				return mod != null && block().modById(mod) != null ? mod : null;
+				PlatformIdRegistrations.Registration r = PlatformIdRegistrations.registrant(registry, id);
+				return r == null ? null : block().registrant(r.modId(), r.entrypoint(), r.frames());
 			});
 			if (again != null) return again;
 		}
