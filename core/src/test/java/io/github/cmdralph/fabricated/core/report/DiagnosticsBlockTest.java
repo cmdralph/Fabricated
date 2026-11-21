@@ -57,17 +57,17 @@ class DiagnosticsBlockTest {
 	@Test
 	void aModThatRegisteredWhatThePlatformRegisteredAgainIsNamedWithIt() {
 		KnownLimits.Registrant byItsCode = new KnownLimits.Registrant(LEDGER, "com.github.quiltservertools.ledger.Ledger.onInitialize(Ledger.kt:40)",
-				"main", null);
+				"main", LIB, null);
 		String block = DiagnosticsBlock.render(List.of(new KnownLimits.RegisteredAgain(byItsCode, "minecraft:loot_condition_type", "forge:loot_table_id",
 				"").entry()), LAUNCH, "Known limit on NeoForge 1.21.1: (CORPUS-121)");
 		assertEquals("""
 				---- Fabricated: a Fabric mod was involved ----
 				Fabric mod:  Ledger (ledger) 1.3.5, ledger-1.3.5+1.21.1.jar
-				Registered:  forge:loot_table_id into minecraft:loot_condition_type, by its code
+				Registered:  forge:loot_table_id into minecraft:loot_condition_type, by its code as Example Lib's main entrypoint ran
 				Class:       com.github.quiltservertools.ledger.Ledger.onInitialize(Ledger.kt:40)
 				Loader:      NeoForge 21.1.200, Minecraft 1.21.1, Fabricated 0.6.0-beta.3
 				Fabricated:  Known limit on NeoForge 1.21.1: (CORPUS-121)""", block);
-		KnownLimits.Registrant asItRan = new KnownLimits.Registrant(LEDGER, null, "main", null);
+		KnownLimits.Registrant asItRan = new KnownLimits.Registrant(LEDGER, null, "main", LEDGER, null);
 		assertTrue(DiagnosticsBlock.render(List.of(new KnownLimits.RegisteredAgain(asItRan, "minecraft:loot_condition_type", "forge:loot_table_id", "")
 				.entry()), LAUNCH, "").contains("\nRegistered:  forge:loot_table_id into minecraft:loot_condition_type, while its main entrypoint ran\nLoader:"),
 				"no frame shown");

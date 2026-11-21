@@ -198,9 +198,9 @@ class FabricLoaderRuntimeTest {
 		assertEquals(other, again.by().mod(), "the class's mod, not the entrypoint's");
 		assertTrue(again.by().frame().startsWith(RegistersAsItLoads.class.getName() + ".<clinit>(RegistersAsItLoads.java:"), again.by().frame());
 		assertEquals("Known limit on Forge 1.19.2: forge:loot_table_id, an entry of Forge's own, was registered into minecraft:loot_condition_type by"
-				+ " the code of the Fabric mod Other Mod (other_mod-2.0.jar); Forge registers it again after the Fabric mods' main entrypoints have"
-				+ " run, and Fabric API's registry sync refuses it there, stopping the game (\"different raw IDs\"); use the Forge build of Other Mod"
-				+ " (CORPUS-121)", again.limit());
+				+ " the code of the Fabric mod Other Mod (other_mod-2.0.jar) as Entry Mod's main entrypoint ran; Forge registers it again after the"
+				+ " Fabric mods' main entrypoints have run, and Fabric API's registry sync refuses it there, stopping the game (\"different raw IDs\");"
+				+ " use the Forge build of Other Mod (CORPUS-121)", again.limit());
 	}
 
 	/** CORPUS-120: where the mapping table fails to load, the side's question answers no, and the failure is described. */
