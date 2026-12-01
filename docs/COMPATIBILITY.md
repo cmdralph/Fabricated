@@ -135,16 +135,16 @@ Notes:
     with its hooks, and no CI check covers it. The renderer API test mod puts its models in place as the model bakery
     finishes, as a Fabric mod for 1.19.2 does, so its model plugin checks don't run there (`ci/checks.tsv`).
 24. The corpus runs (informational, in extended runs) take each mod's newest Fabric build for 1.19.2, Create's Fabric
-    build left out on Forge 43, a known limit there (CORPUS-121). On Forge 43 the main corpus server reaches its
-    world, the test mod's check of the language adapters' order its one failed check (CORPUS-122); the main corpus
-    client stops at its first resource reload, MoreCulling 0.17's culling shape hook finding no block model as Forge
-    rebuilds the block states' caches (CORPUS-129). The advanced corpus server and client stop making their world on
-    BCLib 2.1, whose map of the data pack registries leaves out Forge's own (CORPUS-128); TerraBlender, Better
-    Mineshafts and BCLib's surface rules mixin load there now (CORPUS-123, CORPUS-127, CORPUS-126), and Better
-    Combat's main entrypoint fails on the server beside First-person Model, as on Fabric (CORPUS-120). What failed
-    Wilder Wild, BetterNether, BetterEnd, Friends and Foes and seven mods' client entrypoints there is fixed
-    (CORPUS-117 to CORPUS-119, CORPUS-123, CORPUS-125). The known limits and the open ones are under *Unsupported on
-    Forge*.
+    build left out on Forge 43, and MoreCulling's from its client corpus, known limits there (CORPUS-121, CORPUS-129).
+    On Forge 43 the main corpus server reaches its world, the test mod's check of the language adapters' order its one
+    failed check (CORPUS-122); the client corpus's client joins its world and crashes as it draws the HUD,
+    ImmediatelyFast 1.4's access widener entries for the game's unobfuscated rendering classes left out (CORPUS-130).
+    The advanced corpus server makes its world with BCLib 2.1, BetterNether and BetterEnd (CORPUS-128), Better Combat's
+    main entrypoint failing beside First-person Model, as on Fabric (CORPUS-120); the advanced client's integrated
+    server makes its world, and the client is disconnected as it joins it (CORPUS-131). What failed Wilder Wild,
+    BetterNether, BetterEnd, Friends and Foes, TerraBlender, Better Mineshafts and seven mods' client entrypoints there
+    is fixed (CORPUS-117 to CORPUS-119, CORPUS-123, CORPUS-125 to CORPUS-128). The known limits and the open ones are
+    under *Unsupported on Forge*.
 
 ## How CI tests it
 
@@ -2064,9 +2064,16 @@ by the server runs (the colours, screens, key mappings and config screens by the
 - **A biome source's possible biomes (Forge 43):** a Fabric mod reading or replacing vanilla's set of a biome source's
   possible biomes, which Forge 43 keeps as a supplier of its own, goes through the in-game mod's bridge of the set, and
   the source then gives what it wrote (server run; CORPUS-125): FrozenLib's, in Wilder Wild, stopped the server with
-  `NoSuchFieldError` as it was made. What the bridge reads is what the game reads, an End source's custom biomes too,
-  which Fabric API's biome module adds as the game reads the set (server run). A mixin's `@Shadow` of the set reads and
+  `NoSuchFieldError` as it was made. What the bridge reads is the set the game reads, an End source's custom biomes too,
+  which Fabric API's biome module adds to it once, as the game first reads it, so a change in place and a set written
+  read back as on Fabric; a mod's override of `possibleBiomes()`, or a hook of it, reading the set reads it without
+  calling the method again (server run). A mixin's `@Shadow` of the set reads and
   writes it through the bridge as well: TerraBlender 2.0 appends its regions' biomes so (CORPUS-123).
+- **The data pack registries (Forge 43):** a Fabric mod's mixin replacing vanilla's map of the data pack registries with
+  a copy, as BCLib 2.1's does to add its surface rules' registry, keeps the data pack registries Forge and Forge mods
+  add to that map later: Forge's own map gets the mod's entries, and the field keeps Forge's view of it (server run;
+  CORPUS-128). The copy left out Forge's `forge:biome_modifier`, so BCLib, BetterNether and BetterEnd couldn't make a
+  world. A map that removes or replaces one of the registries stays as the mod made it.
 - **A mixin's shadow of a field Forge retyped (Forge 43 and 47):** a Fabric mod's mixin shadowing a field Forge gave
   another type, which the in-game mod bridges, reads and writes the field through the bridge, as the mod's own code
   does: Friends and Foes' mixin puts its particles' providers into Forge's map by raw id, which a Forge 43 client
@@ -2612,10 +2619,13 @@ instead.
   in the registry event after the attributes', before Forge registers its own entries in later registries' events. A
   Fabric mod registering one of Forge's own entries there stops the game before its world as Forge registers it again,
   Fabric API's registry sync refusing it: Forge's loading error says "Attempted to register ID ... at different raw
-  IDs", and Fabricated's diagnostics block (in the log and the crash report) and the report's *Registries* section
-  name the Fabric mod that registered the entry and say it is this known limit. Porting Lib's loot module for 1.19.2,
-  in Create 0.5's Fabric build, registers `forge:loot_table_id`: use Create's Forge build on Forge 1.19.2; Porting Lib
-  for 1.20.1 registers no such entry (CORPUS-121).
+  IDs", and Fabricated's diagnostics block (in the log and the crash report) and the report's *Registries* section say
+  it is this known limit and name the Fabric mod whose code registered the entry, with the class, and the entrypoint
+  that ran where it is another mod's (or, where the code isn't shown, the mod whose entrypoint ran), and for a nested
+  jar the mod that bundles it, whose Forge build to use. Porting Lib's loot module for 1.19.2, in Create 0.5's Fabric
+  build, registers `forge:loot_table_id`: the stop names Porting Lib Base, whose jar in Create's serves the loot
+  module's classes, and Porting Lib Loot's main entrypoint, and says to use Create's Forge build on Forge 1.19.2;
+  Porting Lib for 1.20.1 registers no such entry (CORPUS-121).
 - **Mixin plugins and the language adapters (Forge 1.19.2).** Forge 43 hands Mixin the mods' files in its discovery's
   order, where Forge 47 to 66 hand them sorted, so some Fabric mods' mixin config plugins load before Fabricated's,
   which creates the Fabric mods' language adapters: an adapter a mod declares to run code before Mixin starts runs
@@ -2629,17 +2639,19 @@ instead.
   First-person Model fails its main entrypoint on a dedicated server, as on Fabric, where the server then stops at
   startup: Fabricated marks the mod failed and the server goes on without its main entrypoint ("parts of it may not
   work"), the line saying it is the mod's own. Leave First-person Model, a client mod, off the server (CORPUS-120).
-- **BCLib 2.1's data pack registries (Forge 1.19.2), open.** BCLib's surface rules mixin applies (CORPUS-126) and
-  replaces vanilla's map of the data pack registries with a copy holding its own registry too, made as the class
-  loads; Forge 43 keeps that map as a view of its own, into which it and Forge mods add their data pack registries
-  later, so the copy leaves out Forge's `forge:biome_modifier` and the server stops making its world ("Missing
-  registry: ResourceKey[minecraft:root / forge:biome_modifier]"). BCLib, BetterNether and BetterEnd can't make a world
-  on Forge 1.19.2 (CORPUS-128).
-- **MoreCulling 0.17 on a client (Forge 1.19.2), open.** Forge rebuilds the block states' caches as mod loading
-  completes, inside the client's first resource reload, before the block models are baked, and MoreCulling's culling
-  shape hook there asks the block renderer for a model it hasn't got yet (`NullPointerException`); the reload fails
-  and the client stops as Forge runs mod loading's last stages again ("NetworkDirection Channel {forge:split} already
-  registered"). MoreCulling 0.24 loads on Forge 1.20.1 (CORPUS-129).
+- **MoreCulling 0.17 on a client (Forge 1.19.2).** The client stops during its first resource reload. Forge rebuilds the
+  block states' caches as mod loading completes, inside that reload and before the block models are baked, and
+  MoreCulling's culling shape hook there asks the block renderer for a model it hasn't got yet (`NullPointerException`);
+  the reload fails, and the client stops as Forge runs mod loading's last stages again ("NetworkDirection Channel
+  {forge:split} already registered"). The diagnostics block, in the log and the crash report, names MoreCulling. On
+  Fabric the caches are rebuilt before the block renderer exists and after the models are baked, never in between.
+  MoreCulling 0.24 loads on Forge 1.20.1 (CORPUS-129).
+- **ImmediatelyFast 1.4 on a client (Forge 1.19.2), open.** Fabric mods name the members of the rendering classes
+  Minecraft ships unobfuscated (`com.mojang.blaze3d`) by their official names, which Forge 1.19.2's game has under
+  others: a mod's classes and mixins are translated to those (PLAIN-2), its access widener's entries for them aren't,
+  and are left out, the report naming each ("field com/mojang/blaze3d/platform/GlStateManager.BLEND does not exist;
+  ignored"). ImmediatelyFast reads two such fields itself, so the client crashes as it draws its first frame in a world
+  (`IllegalAccessError`), the diagnostics block naming ImmediatelyFast (CORPUS-130).
 
 ## Troubleshooting: the diagnostics block
 
@@ -2658,7 +2670,9 @@ Fabricated:  leaves this mixin out from the next launch (logs/fabric-bridge-repo
   involved, each has its own lines, the most likely culprit first, at most three.
 - **Mixin**: the mod's mixin that failed as Mixin applied it, as `<config>:<mixin>`, as `skipMixins` takes it, and the
   game class Mixin was applying it to, where Mixin said. **Class** instead: the first frame of the stack trace in the
-  mod's own classes (on NeoForge, a handler Mixin merged into a game class counts as the mod's).
+  mod's own classes (a handler Mixin merged into a game class counts as the mod's). **Registered** (Forge 1.19.2), with
+  **Class** where it is shown: an entry of Forge's own that the mod's code registered, which stopped the game as Forge
+  registered it again (*Unsupported on Forge*, CORPUS-121).
 - **Loader**: NeoForge or Forge and its build, Minecraft's version and Fabricated's.
 - **Fabricated**: what it does about it. A mixin is left out from the next launch, and the next report says so, with the
   same block, under *Mixins left out (they failed as Mixin applied them in the last launch)*; it is tried again once the
