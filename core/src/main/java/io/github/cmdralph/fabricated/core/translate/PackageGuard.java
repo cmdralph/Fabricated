@@ -69,7 +69,8 @@ public final class PackageGuard {
 	 * @param provides         the services its module declares, each with its providers in the file's order, as
 	 *                         ServiceLoader reads the files it keeps or serves (lines not naming a class left out, a file
 	 *                         whose bytes Forge's reader refuses declared though not in the module): what Forge's module
-	 *                         metadata declares ({@link PlatformDescriptor.ServiceFiles#FROM_THE_GUARD})
+	 *                         metadata declares ({@link PlatformDescriptor.ServiceFiles#FROM_THE_GUARD}); empty where the
+	 *                         platform reads the files itself
 	 */
 	public record Decision(Set<String> excludedPackages, Set<String> hiddenFiles, Map<Path, Set<String>> borrowed, List<String> notes,
 			Map<String, List<String>> provides) {
@@ -302,7 +303,7 @@ public final class PackageGuard {
 	 *       split with it (OneConfig 1.8.0's bridges), where the platform reads it as Fabric does ({@link #unplaceable});</li>
 	 *   <li>goes to the one other module that has every provider, as a file whose providers went with packages given up
 	 *       (PKG-2) or a jar's file naming classes its nested jar holds: where each of those classes is served from a jar
-	 *       of the mod's own (the nest tree of each top-level jar it is in, {@link #families}), so a mod's file is
+	 *       of the mod's own (the nest tree of each top-level jar it is in, {@link Families}), so a mod's file is
 	 *       declared only for its own classes, whichever module serves them; where the platform reads it as Fabric does;
 	 *       and where that module doesn't keep a file of the path naming providers itself (one naming none makes way, as
 	 *       the platforms skip it). Where other jars' files of the service would go there too, they go as one only if they
@@ -324,13 +325,6 @@ public final class PackageGuard {
 			Map<String, Map<String, Path>> served, Map<String, Set<String>> hiddenById, Map<String, Map<Path, Set<String>>> borrowedById,
 			Map<String, List<String>> notesById, Map<String, Map<String, List<String>>> providesById) {
 		boolean guard = serviceFiles == PlatformDescriptor.ServiceFiles.FROM_THE_GUARD;
-		Map<String, Set<String>> families = families(loading);
-		// The jar or overlay each class file is read from, by mod: whose jar a held class is served from.
-		Map<Path, String> modOfJar = new HashMap<>();
-		loading.values().forEach(mod -> {
-			modOfJar.put(mod.jar(), mod.neoForgeId());
-			if (mod.overlay() != null) modOfJar.put(mod.overlay(), mod.neoForgeId());
-		});
 		// NeoForge id → service file → providers: the files naming providers each module keeps, its own, placed before any
 		// other's; and those naming none, which make way for another jar's file of their path.
 		Map<String, Map<String, Set<String>>> declared = new HashMap<>();
@@ -343,12 +337,13 @@ public final class PackageGuard {
 			for (Map.Entry<String, Service> e : contents.services().entrySet()) {
 				String file = e.getKey();
 				Service service = e.getValue();
-				Holders where = holders(service, owner, served);
-				String module = where.only();
-				boolean ownJar = where.jars().values().stream().allMatch(jar -> jar.equals(mod.jar()) || jar.equals(mod.overlay()));
 				// Its own: a file naming no provider (where Fabricated writes the metadata, one with lines naming no class too),
-				// or one whose providers its module has from its own jar.
-				boolean own = service.providers().isEmpty() && (service.invalid().isEmpty() || guard) || id.equals(module) && ownJar;
+				// or one whose providers its module has from its own jar, as most are, which needs no more than that.
+				boolean names = !service.providers().isEmpty();
+				boolean ownJar = names && servedFromItsJar(service, mod, owner, served);
+				Holders where = names && !ownJar ? holders(service, owner, served) : null;
+				String module = ownJar ? id : where == null ? null : where.only();
+				boolean own = !names && (service.invalid().isEmpty() || guard) || ownJar;
 				List<String> notes = notesById.get(id);
 				String refused = own ? refusedAsItIs(service) : null;
 				if (refused != null) {
@@ -382,23 +377,23 @@ public final class PackageGuard {
 				}
 			}
 		}
+		Families families = offers.isEmpty() ? null : new Families(loading);
 		offers.forEach((module, byFile) -> byFile.forEach((file, all) -> {
 			Set<String> theirs = declared.getOrDefault(module, Map.of()).get(file);
 			List<Offer> going = new ArrayList<>();
 			for (Offer offer : all) {
 				Set<String> providers = offer.service().providers();
 				List<String> notes = notesById.get(offer.mod().neoForgeId());
-				String has = declares(file, providers) + ", which " + module + "'s module has";
-				String foreign = foreignJar(offer, families.get(offer.mod().candidate().id()), loading, modOfJar);
-				String why = unplaceable(offer.service());
+				String foreign;
+				String why;
 				if (theirs != null) {
-					notes.add(has + (theirs.equals(providers) ? " and declares already; the service file is left out, as that module serves it"
-							: " but declares with other providers in its own file" + LEFT_OUT));
-				} else if (foreign != null) {
-					notes.add(has + " from " + foreign + "'s jar, not one of this mod's own (the jars nested with it); the service file is left out, as a"
-							+ " mod's file is declared only for its own classes");
-				} else if (why != null) {
-					notes.add(has + why);
+					notes.add(declares(file, providers) + ", which " + module + "'s module has" + (theirs.equals(providers) ? " and declares already; the"
+							+ " service file is left out, as that module serves it" : " but declares with other providers in its own file" + LEFT_OUT));
+				} else if ((foreign = foreignJar(offer, families, loading)) != null) {
+					notes.add(declares(file, providers) + ", which " + module + "'s module has from " + foreign + "'s jar, not one of this mod's own (the jars"
+							+ " nested with it); the service file is left out, as a mod's file is declared only for its own classes");
+				} else if ((why = unplaceable(offer.service())) != null) {
+					notes.add(declares(file, providers) + ", which " + module + "'s module has" + why);
 				} else {
 					going.add(offer);
 				}
@@ -464,21 +459,30 @@ public final class PackageGuard {
 	}
 
 	/**
-	 * The mod whose jar a class an offered file names is served from, where it isn't a jar of the offering mod's own
-	 * (its family's jars and overlays); null where every one is.
+	 * The mod whose jar a class an offered file names is served from, where it isn't a jar of the offering mod's own (its
+	 * family's jars and overlays): null where every class is the mod's own.
 	 */
-	private static String foreignJar(Offer offer, Set<String> family, Map<String, TranslatedMod> loading, Map<Path, String> modOfJar) {
-		Set<Path> ours = new HashSet<>();
-		for (String member : family) {
-			TranslatedMod mod = loading.get(member);
-			if (mod == null) continue;
-			ours.add(mod.jar());
-			if (mod.overlay() != null) ours.add(mod.overlay());
-		}
-		for (Path jar : offer.where().jars().values()) {
-			if (!ours.contains(jar)) return modOfJar.getOrDefault(jar, jar.getFileName().toString());
+	private static String foreignJar(Offer offer, Families families, Map<String, TranslatedMod> loading) {
+		Set<Path> ours = families.jarsOf(offer.mod().candidate().id());
+		for (Map.Entry<String, Path> held : offer.where().jars().entrySet()) {
+			if (ours.contains(held.getValue())) continue;
+			for (TranslatedMod mod : loading.values()) {
+				if (held.getValue().equals(mod.jar()) || held.getValue().equals(mod.overlay())) return mod.neoForgeId();
+			}
+			return held.getValue().getFileName().toString();
 		}
 		return null;
+	}
+
+	/** Whether the module of {@code mod} serves every provider a service file names from the mod's own jar or overlay. */
+	private static boolean servedFromItsJar(Service service, TranslatedMod mod, Map<String, String> owner, Map<String, Map<String, Path>> served) {
+		for (String provider : service.providers()) {
+			String pkg = packageOf(provider);
+			if (!mod.neoForgeId().equals(owner.get(pkg))) return false;
+			Path jar = served.get(pkg).get(classFile(provider));
+			if (jar == null || !jar.equals(mod.jar()) && !jar.equals(mod.overlay())) return false;
+		}
+		return true;
 	}
 
 	/**
@@ -518,7 +522,7 @@ public final class PackageGuard {
 			return;
 		}
 		declared.computeIfAbsent(id, k -> new HashMap<>()).put(file, service.providers());
-		if (service.named()) providesById.computeIfAbsent(id, k -> new TreeMap<>()).put(file.substring(SERVICES.length()), service.names());
+		if (guard) providesById.computeIfAbsent(id, k -> new TreeMap<>()).put(file.substring(SERVICES.length()), service.names());
 	}
 
 	/**
@@ -566,33 +570,48 @@ public final class PackageGuard {
 	}
 
 	/**
-	 * Each loading mod's own jars, by Fabric id: the nest tree of every top-level jar it is nested in, at any depth. A
-	 * library several mods nest one copy of (the scanner keeps one, each nesting mod listing it) is in each of their
-	 * trees, and their trees are its.
+	 * Each loading mod's own jars, asked for by Fabric id: the jars and overlays of the nest tree of every top-level jar it
+	 * is nested in, at any depth. A library several mods nest one copy of (the scanner keeps one, each nesting mod listing
+	 * it) is in each of their trees, and their trees are its. Worked out only where a file is offered to another module,
+	 * once for each offering mod.
 	 */
-	private static Map<String, Set<String>> families(Map<String, TranslatedMod> loading) {
-		Map<String, Set<String>> parents = new HashMap<>();
-		Map<String, Set<String>> children = new HashMap<>();
-		for (TranslatedMod mod : loading.values()) {
-			String id = mod.candidate().id();
-			if (mod.candidate().parentId() != null) {
-				parents.computeIfAbsent(id, k -> new TreeSet<>()).add(mod.candidate().parentId());
-				children.computeIfAbsent(mod.candidate().parentId(), k -> new TreeSet<>()).add(id);
-			}
-			for (String child : mod.candidate().nestedChildren()) {
-				parents.computeIfAbsent(child, k -> new TreeSet<>()).add(id);
-				children.computeIfAbsent(id, k -> new TreeSet<>()).add(child);
+	private static final class Families {
+		private final Map<String, TranslatedMod> loading;
+		private final Map<String, Set<String>> parents = new HashMap<>();
+		private final Map<String, Set<String>> children = new HashMap<>();
+		private final Map<String, Set<Path>> jars = new HashMap<>();
+
+		Families(Map<String, TranslatedMod> loading) {
+			this.loading = loading;
+			for (TranslatedMod mod : loading.values()) {
+				String id = mod.candidate().id();
+				if (mod.candidate().parentId() != null) {
+					parents.computeIfAbsent(id, k -> new TreeSet<>()).add(mod.candidate().parentId());
+					children.computeIfAbsent(mod.candidate().parentId(), k -> new TreeSet<>()).add(id);
+				}
+				for (String child : mod.candidate().nestedChildren()) {
+					parents.computeIfAbsent(child, k -> new TreeSet<>()).add(id);
+					children.computeIfAbsent(id, k -> new TreeSet<>()).add(child);
+				}
 			}
 		}
-		Map<String, Set<String>> families = new HashMap<>();
-		for (String id : loading.keySet()) {
-			Set<String> family = new TreeSet<>();
-			for (String up : reach(id, parents)) {
-				if (!parents.containsKey(up)) family.addAll(reach(up, children));
-			}
-			families.put(id, family);
+
+		/** The jars and overlays of the mod {@code id}'s family. */
+		Set<Path> jarsOf(String id) {
+			return jars.computeIfAbsent(id, k -> {
+				Set<Path> family = new HashSet<>();
+				for (String up : reach(k, parents)) {
+					if (parents.containsKey(up)) continue;
+					for (String member : reach(up, children)) {
+						TranslatedMod mod = loading.get(member);
+						if (mod == null) continue;
+						family.add(mod.jar());
+						if (mod.overlay() != null) family.add(mod.overlay());
+					}
+				}
+				return family;
+			});
 		}
-		return families;
 	}
 
 	/** {@code from} and every id the edges lead to from it. */
@@ -614,7 +633,9 @@ public final class PackageGuard {
 			Map<String, List<String>> notesById, Map<String, Map<String, List<String>>> providesById) {
 		boolean withFile = serviceFiles != PlatformDescriptor.ServiceFiles.FROM_THE_GUARD || service.utf8();
 		if (withFile) borrowedById.computeIfAbsent(module, k -> new LinkedHashMap<>()).computeIfAbsent(service.jar(), k -> new TreeSet<>()).add(file);
-		providesById.computeIfAbsent(module, k -> new TreeMap<>()).put(file.substring(SERVICES.length()), service.names());
+		if (serviceFiles == PlatformDescriptor.ServiceFiles.FROM_THE_GUARD) {
+			providesById.computeIfAbsent(module, k -> new TreeMap<>()).put(file.substring(SERVICES.length()), service.names());
+		}
 		notesById.get(module).add("also declares " + id + "'s service " + file.substring(SERVICES.length()) + ", whose providers it has"
 				+ (withFile ? "" : ", without the file, " + NOT_UTF8));
 	}
@@ -688,17 +709,51 @@ public final class PackageGuard {
 	 * A service file as ServiceLoader reads it on Fabric's class path ({@link #serviceLines}), its bytes decoded as
 	 * ServiceLoader decodes them: as UTF-8 with replacement, as its {@code new InputStreamReader(in, UTF_8)} does, so a byte
 	 * that isn't UTF-8 in a comment is harmless and one in a name makes that line name no class. With how the platforms
-	 * read it ({@link #validServiceName}, {@link #strictUtf8}, {@link #readable}).
+	 * read it ({@link #validServiceName}, {@link #strictUtf8}, {@link #readable}), from the same pass: bytes that are all
+	 * UTF-8 decode to the same text either way, so they are decoded once.
 	 */
 	private static Service service(String file, byte[] data, Path jar) {
+		String strict = strictUtf8(data);
+		String text = strict != null ? strict : new String(data, StandardCharsets.UTF_8);
+		boolean named = validServiceName(file);
 		List<String> names = new ArrayList<>();
 		List<String> invalid = new ArrayList<>();
-		for (String line : serviceLines(new String(data, StandardCharsets.UTF_8))) {
-			if (!isBinaryName(line)) invalid.add(line);
-			else if (!names.contains(line)) names.add(line);
+		boolean asItIs = named && strict != null;
+		for (int start = 0, length = text.length(); start <= length; ) {
+			int end = lineEnd(text, start);
+			String line = text.substring(start, end);
+			int comment = line.indexOf('#');
+			String name = (comment >= 0 ? line.substring(0, comment) : line).trim();
+			boolean binary = !name.isEmpty() && isBinaryName(name);
+			if (!name.isEmpty()) {
+				if (!binary) invalid.add(name);
+				else if (!names.contains(name)) names.add(name);
+			}
+			// As SecureJarHandler 3 reads it: the whole line, trimmed, a name unless blank or begun by #.
+			if (asItIs && comment != 0) {
+				String whole = comment < 0 ? name : line.trim();
+				if (!whole.isEmpty() && whole.charAt(0) != '#' && !(comment < 0 ? binary : isBinaryName(whole))) asItIs = false;
+			}
+			start = next(text, end);
 		}
-		return new Service(List.copyOf(names), new TreeSet<>(names), List.copyOf(invalid), jar, validServiceName(file), strictUtf8(data) != null,
-				readable(file, data));
+		return new Service(List.copyOf(names), new TreeSet<>(names), List.copyOf(invalid), jar, named, strict != null, asItIs);
+	}
+
+	/** Where the line of {@code text} begun at {@code start} ends: at the next {@code \r} or {@code \n}, or the text's end. */
+	private static int lineEnd(String text, int start) {
+		int end = start;
+		while (end < text.length() && text.charAt(end) != '\n' && text.charAt(end) != '\r') end++;
+		return end;
+	}
+
+	/**
+	 * Where the line after the one ending at {@code end} begins, past {@code \r\n}, {@code \r} or {@code \n}: the line
+	 * ends {@code BufferedReader.readLine} knows, no other character, U+2028 included, ending a line. Past the text's end
+	 * where it ends there, so the last line, empty or not, is read once.
+	 */
+	private static int next(String text, int end) {
+		if (end >= text.length()) return end + 1;
+		return text.charAt(end) == '\r' && end + 1 < text.length() && text.charAt(end + 1) == '\n' ? end + 2 : end + 1;
 	}
 
 	/**
@@ -707,10 +762,13 @@ public final class PackageGuard {
 	 */
 	static List<String> serviceLines(String text) {
 		List<String> lines = new ArrayList<>();
-		for (String line : text.split(LINE_END, -1)) {
+		for (int start = 0, length = text.length(); start <= length; ) {
+			int end = lineEnd(text, start);
+			String line = text.substring(start, end);
 			int comment = line.indexOf('#');
 			String name = (comment >= 0 ? line.substring(0, comment) : line).trim();
 			if (!name.isEmpty()) lines.add(name);
+			start = next(text, end);
 		}
 		return lines;
 	}
@@ -732,17 +790,11 @@ public final class PackageGuard {
 	 * name in a package for a service and for a provider. So this takes a file so named ({@link #validServiceName}), in
 	 * UTF-8, with a binary name, a blank or a whole-line comment on each line, its lines split as {@code BufferedReader}
 	 * splits them (as {@code Files.readAllLines} reads them). NeoForge's FML 10 to 12 cut such a comment, as ServiceLoader
-	 * does, and so does the guard, whose reading Forge's modules declare ({@link #unplaceable}).
+	 * does, and so does the guard, whose reading Forge's modules declare ({@link #unplaceable}). {@link #service} reads
+	 * each file so in the pass that reads it as ServiceLoader does.
 	 */
 	static boolean readable(String file, byte[] data) {
-		if (!validServiceName(file)) return false;
-		String text = strictUtf8(data);
-		if (text == null) return false;
-		for (String line : text.split(LINE_END, -1)) {
-			String name = line.trim();
-			if (!name.isEmpty() && !name.startsWith("#") && !isBinaryName(name)) return false;
-		}
-		return true;
+		return service(file, data, null).readable();
 	}
 
 	/** The bytes as UTF-8, read strictly; null where they aren't all UTF-8. */
@@ -764,9 +816,6 @@ public final class PackageGuard {
 		String name = file.substring(SERVICES.length());
 		return name.indexOf('/') < 0 && name.indexOf('.') > 0 && isBinaryName(name);
 	}
-
-	/** The line ends {@code BufferedReader.readLine} knows; no other character, U+2028 included, ends a line. */
-	private static final String LINE_END = "\r\n|\r|\n";
 
 	/** Java's keywords and literals, which no part of a class's name may be (the JDK's module checks refuse them). */
 	private static final Set<String> RESERVED = Set.of("abstract", "assert", "boolean", "break", "byte", "case", "catch", "char", "class", "const",
