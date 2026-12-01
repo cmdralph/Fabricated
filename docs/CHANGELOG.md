@@ -3,6 +3,43 @@
 What changed, and how it was verified, newest first. What is open and what comes next is in
 [`roadmap.md`](roadmap.md); this file is the history.
 
+## 2026-12-01: BCLib's worlds on Forge 43, MoreCulling's known limit, and the stop naming whose code registered Forge's entry (CORPUS-121, CORPUS-128, CORPUS-129)
+
+- **CORPUS-128** (P0 on Forge 43 with BCLib 2.1), fixed: a Fabric mod's mixin replacing vanilla's map of the data pack
+  registries with a copy, as BCLib 2.1's does to add its surface rules' registry, keeps the data pack registries Forge
+  and Forge mods add later. New worlds failed with "Missing registry: ResourceKey[minecraft:root /
+  forge:biome_modifier]"; BCLib, BetterNether and BetterEnd now make their world on Forge 43. A mod's map that removes
+  or replaces one of the registries stays as the mod made it.
+- **CORPUS-129**, a known limit on Forge 1.19.2: MoreCulling 0.17's Fabric build stops the client during its first
+  resource reload, where Forge rebuilds the block states' caches before the block models are baked and MoreCulling's
+  culling shape hook finds no model. The diagnostics block, in the log and the crash report, names MoreCulling, where
+  Forge's error named no mod. MoreCulling's Fabric build is left out of Forge 43's client corpus run.
+- **CORPUS-121**, the stop as Forge registers its own entry again: it names the Fabric mod whose code registered the
+  entry, with the class, and the entrypoint that ran where that is another mod's; for a nested jar it names the mod that
+  bundles it, whose Forge build to use. With Create 0.5's Fabric build it names Porting Lib Base, in Create's jar, and
+  Porting Lib Loot's main entrypoint, and says to use Create's Forge build, where it said to use the Forge build of
+  Porting Lib Loot, which has none. Where the code isn't shown, it says the entry was registered while the mod's
+  entrypoint ran.
+- **CORPUS-125**, more: Forge 43's bridge of a biome source's possible biomes no longer calls `possibleBiomes()`, so a
+  mod overriding that method to read the set, or hooking it, no longer overflows the stack; an End source's custom
+  biomes are in one set, so a change in place and a set written read back as on Fabric.
+- **CORPUS-123**, more: a mixin keeping a view or an iterator of what a getter-only bridge gives, which outlives the
+  call, is left out, the report saying why.
+- **CORPUS-127**, the corpus runs: a build CI pins (the Sodium and Iris pairs) stays where a dependent asks for another,
+  and a release date that isn't a string no longer stops the fetch. **CORPUS-120**, the report: an entrypoint's failure
+  is described where the mapping table fails to load.
+- **Open on Forge 43** (`roadmap.md`): ImmediatelyFast 1.4's Fabric build crashes the client as it draws its first frame
+  in a world, its access widener's entries for the game's unobfuscated rendering classes left out (CORPUS-130); the
+  advanced corpus's client is disconnected as it joins its world (CORPUS-131).
+- **Verified:** core's tests, CI's script tests and the mixin inventory on `main` and `forge-legacy`, the new tests of
+  the stop's line failing with the frames unread and without the bundling mod; Forge 43's server part, whose data pack
+  registries check failed without CORPUS-128's change, and whose possible biomes checks failed without CORPUS-125's (the
+  reentry check catching the `StackOverflowError`, the End source's change in place and set written not reading back);
+  Forge 43's corpus runs (local): the advanced corpus server, and the advanced client's integrated server, make their
+  world with BCLib, BetterNether and BetterEnd, the client corpus without MoreCulling gets past its resource reload into
+  its world (failed checks from 41 to 10), and with Create's Fabric build kept the stop names Porting Lib Base, in
+  Create's jar, Porting Lib Loot's entrypoint and Create's Forge build.
+
 ## 2026-11-20: Forge 43's corpus, again: an interface mixin's @ModifyArg, a mixin's shadow of a field Forge retyped, the stop as Forge registers its own entry again, the corpus's dependencies (CORPUS-121, CORPUS-123, CORPUS-126, CORPUS-127)
 
 - **CORPUS-126** (P0 on Forge 43 with BCLib 2.1), fixed: a `@ModifyArg` in an interface mixin applies where the
