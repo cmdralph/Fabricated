@@ -9,12 +9,13 @@ What changed, and how it was verified, newest first. What is open and what comes
   whose classes are in a jar it nests. A Java module can only declare the service providers it has, and those
   declarations were left out, so OneConfig found none of its bridges, and its screens, PolyPlus's main menu and world
   creation screen among them, failed every frame. The module holding a service's classes now declares it, whichever of
-  the jars comes first, where each class is served from one of the mod's own jars (any of those nested with it),
-  whichever mod's module serves it: a jar's file goes with the package it gives up to another mod's module, as on
-  Fabric's class path. A service file naming a class no Fabric mod has, or classes of several mods, is still left out,
-  and the report says why; so is one the platform would read otherwise than Fabric does (not named as a class in a
-  package, a line naming no class, and on NeoForge 21.1 a class name with a comment after it or bytes that aren't
-  UTF-8), one naming a class served from another mod's jar, and two jars' files of one service naming other providers.
+  the jars comes first, where each class is served from one of the mod's own jars (any of those nested with it), or one
+  of them has it byte for byte, whichever mod's module serves it: a jar's file goes with the package it gives up to
+  another mod's module, as on Fabric's class path. A service file naming a class no Fabric mod has, or classes of
+  several mods, is still left out, and the report says why; so is one the platform would read otherwise than Fabric does
+  (not named as a class in a package, a line naming no class, and on NeoForge 21.1 a class name with a comment after it
+  or bytes that aren't UTF-8), one naming a class served from another mod's jar with other bytes, and two jars' files of
+  one service naming other providers.
 - **PKG-7** (P3, no case seen), fixed: a service file going with a package its jar gave up to another jar's module is
   placed the same way, by where its classes are, so one naming a class no jar has is left out. No service file disables
   its mod any more: where its providers can't be declared together, it is left out and the mod loads.
@@ -42,14 +43,16 @@ What changed, and how it was verified, newest first. What is open and what comes
   world creation in a screen of its own. A run of `ci/runs.tsv` can put a config file the repository holds in
   `ci/config` in the client's config folder (`config:<file>`, a path from the repository's root; one leading out of
   `ci/config` stops the run).
-- **Verified:** core's tests (856), CI's script tests and the mixin inventory; each of 33 mutants of the service
-  placement fails a test, and a 34th can't be reached. NeoForge 1.21.1's, Forge 47's and Forge 52's server parts pass,
-  `nested-service` and `split-package-service` among their checks, which failed on NeoForge 1.21.1 without the fix, and
-  NeoForge 1.21.1's corpus server run passes, its left-out mixins as before. NeoForge 1.21.1's server part, which the
-  test mod's own file with a comment stopped before the game started, passes with the nested jar's such file left out
-  (`commented-service-left-out`); NeoForge 1.21.11's server run, Forge 47's server part and Forge 52's find its provider
-  (`commented-service`). OneConfig 1.8.0 on NeoForge 1.21.1 and 1.21.11 finds every bridge and no screen of its fails,
-  and `client-polyfrost` passes on both (46 and 43 checks). On NeoForge 1.21.1's client, a mods-folder jar with a
+- **Verified:** core's tests (858), CI's script tests and the mixin inventory; each of 42 mutants of the service
+  placement and reading fails a test, and a 43rd changes nothing. The package guard allocates as main's did; the startup
+  benchmark's server-fapi run on NeoForge 1.21.1 allocates 107 to 109 MB in its cached launch against main's 106 (107
+  with main's test mods), the rest the test mod's two nested jars. NeoForge 1.21.1's, Forge 47's and Forge 52's server
+  parts pass, `nested-service` and `split-package-service` among their checks, which failed on NeoForge 1.21.1 without
+  the fix, and NeoForge 1.21.1's corpus server run passes, its left-out mixins as before. NeoForge 1.21.1's server part,
+  which the test mod's own file with a comment stopped before the game started, passes with the nested jar's such file
+  left out (`commented-service-left-out`); NeoForge 1.21.11's server run, Forge 47's server part and Forge 52's find its
+  provider (`commented-service`). OneConfig 1.8.0 on NeoForge 1.21.1 and 1.21.11 finds every bridge and no screen of its
+  fails, and `client-polyfrost` passes on both (46 and 43 checks). On NeoForge 1.21.1's client, a mods-folder jar with a
   Latin-1 byte in a service file stops the game in NeoForge's early discovery, as the known limit says.
 
 ## 2026-11-19: The v0.6.0-beta.4 release notes and version
