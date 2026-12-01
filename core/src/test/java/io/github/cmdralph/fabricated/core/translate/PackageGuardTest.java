@@ -520,6 +520,71 @@ class PackageGuardTest {
 	}
 
 	/**
+	 * Main's case of a split package's service files (its {@code PipelineTest} shape): dupa has part of the package, dupe
+	 * and dupg the same provider byte for byte, each with a file naming it, and dupf another provider with a file naming
+	 * that. Whichever jar comes first serves the package (PKG-1), and what the service has in the game follows from that
+	 * jar alone, whatever the others' order: none where dupa's module would have to declare two files of one path, dupe's
+	 * or dupg's provider where one of theirs serves it, dupf's where dupf's does. No mod is disabled, and each note says
+	 * what happened to its file.
+	 */
+	@Test
+	void filesOfOneServiceGivenUpToOneModuleWithOtherProvidersStayOutAndNoModIsDisabled(@TempDir Path dir) throws Exception {
+		String runnable = "META-INF/services/java.lang.Runnable";
+		TranslatedMod dupa = mod(dir, "dupa", null, TestJars.create().bytes("com/conflict/Thing.class", cls("com/conflict/Thing")));
+		TranslatedMod dupe = mod(dir, "dupe", null, TestJars.create()
+				.bytes("com/conflict/Provider.class", cls("com/conflict/Provider"))
+				.text(runnable, "# a comment\ncom.conflict.Provider\n"));
+		TranslatedMod dupf = mod(dir, "dupf", null, TestJars.create()
+				.bytes("com/conflict/OtherProvider.class", cls("com/conflict/OtherProvider"))
+				.text(runnable, "com.conflict.OtherProvider\n"));
+		TranslatedMod dupg = mod(dir, "dupg", null, TestJars.create()
+				.bytes("com/conflict/Provider.class", cls("com/conflict/Provider"))
+				.text(runnable, "com.conflict.Provider\n"));
+		List<TranslatedMod> mods = List.of(dupa, dupe, dupf, dupg);
+		Map<String, Set<String>> found = new HashMap<>();
+		inEveryOrder(mods, Set.of(), (platform, decisions) -> {
+			String first = mods.stream().map(TranslatedMod::neoForgeId).filter(id -> !decisions.get(id).excludedPackages().contains("com/conflict")).findFirst()
+					.orElseThrow();
+			Set<String> providers = new HashSet<>();
+			for (TranslatedMod mod : List.of(dupe, dupf, dupg)) {
+				if (!declaring(decisions, mod, runnable).isEmpty()) {
+					providers.addAll(PackageGuard.providers(new String(entries(mod.jar()).get(runnable), StandardCharsets.UTF_8)));
+				}
+			}
+			assertEquals(switch (first) {
+				case "dupa" -> Set.of();
+				case "dupf" -> Set.of("com.conflict.OtherProvider");
+				default -> Set.of("com.conflict.Provider");
+			}, providers, "served by " + first);
+			Set<String> before = found.putIfAbsent(platform + " " + first, providers);
+			assertTrue(before == null || before.equals(providers), "the same where " + first + " serves the package");
+			String has = "declares the service java.lang.Runnable with ";
+			switch (first) {
+				case "dupa" -> {
+					for (String id : List.of("dupe", "dupg")) {
+						assertNote(decisions, id, has + "com.conflict.Provider, which dupa's module has, as the files of that service of dupf would go there with other"
+								+ " providers; each is left out");
+					}
+					assertNote(decisions, "dupf", has + "com.conflict.OtherProvider, which dupa's module has, as the files of that service of dupe and dupg would go"
+							+ " there with other providers; each is left out");
+				}
+				case "dupe", "dupg" -> {
+					String other = first.equals("dupe") ? "dupg" : "dupe";
+					assertNote(decisions, other, has + "com.conflict.Provider, which " + first + "'s module has and declares already; the service file is left out");
+					assertNote(decisions, "dupf", has + "com.conflict.OtherProvider, which " + first + "'s module has but declares with other providers in its own"
+							+ " file");
+				}
+				default -> {
+					for (String id : List.of("dupe", "dupg")) {
+						assertNote(decisions, id, has + "com.conflict.Provider, which dupf's module has but declares with other providers in its own file");
+					}
+				}
+			}
+		});
+		assertEquals(12, found.size(), "every jar comes first in some order, on each platform: " + found.keySet());
+	}
+
+	/**
 	 * A file naming a class its nested jar has, where an unrelated mod's jar has its own copy of that class: where that
 	 * jar comes first its copy is served, another mod's class, and the file stays out; otherwise the nested jar's module
 	 * declares it. It is never declared for the unrelated jar's copy.

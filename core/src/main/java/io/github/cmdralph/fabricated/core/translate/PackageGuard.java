@@ -421,7 +421,8 @@ public final class PackageGuard {
 				return;
 			}
 			for (Offer offer : going) {
-				List<String> others = going.stream().filter(o -> o != offer).map(o -> o.mod().neoForgeId()).sorted().toList();
+				List<String> others = going.stream().filter(o -> !o.service().providers().equals(offer.service().providers())).map(o -> o.mod().neoForgeId())
+						.sorted().toList();
 				notesById.get(offer.mod().neoForgeId()).add(declares(file, offer.service().providers()) + ", which " + module + "'s module has, as the"
 						+ " files of that service of " + String.join(" and ", others) + " would go there with other providers; each is left out, as"
 						+ " a module has one file of a path");
