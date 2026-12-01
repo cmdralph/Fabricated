@@ -194,6 +194,8 @@ public final class PackageGuard {
 		Map<String, Set<String>> hiddenById = new HashMap<>();
 		Map<String, List<String>> notesById = new HashMap<>();
 		Map<String, Map<Path, Set<String>>> borrowedById = new HashMap<>();
+		// Class file → the jars with a byte-identical copy of the one its package's module serves (the merge's hashes).
+		Map<String, Set<Path>> sameBytes = new HashMap<>();
 		// The mods that load, by Fabric id, with what they have.
 		Map<String, TranslatedMod> loading = new LinkedHashMap<>();
 		Map<String, Contents> contentsById = new HashMap<>();
@@ -227,7 +229,7 @@ public final class PackageGuard {
 				extra.keySet().removeAll(served.get(name).keySet());
 				Set<String> differing;
 				try {
-					differing = differing(served.get(name), ours);
+					differing = differing(served.get(name), ours, sameBytes);
 				} catch (IOException e) {
 					conflict = "could not compare package " + dotted + " with " + existing + "'s: " + e.getMessage();
 					break;
@@ -279,7 +281,7 @@ public final class PackageGuard {
 			contentsById.put(mod.candidate().id(), contents);
 		}
 		Map<String, Map<String, List<String>>> providesById = new HashMap<>();
-		placeServices(loading, contentsById, owner, served, hiddenById, borrowedById, notesById, providesById);
+		placeServices(loading, contentsById, owner, served, sameBytes, hiddenById, borrowedById, notesById, providesById);
 		shareRootFiles(loading, contentsById, borrowedById, notesById);
 		Map<String, Decision> decisions = new LinkedHashMap<>();
 		excludedById.forEach((id, excluded) -> {
@@ -322,8 +324,8 @@ public final class PackageGuard {
 	 * isn't in the module, which declares its providers all the same ({@link #keep}).
 	 */
 	private void placeServices(Map<String, TranslatedMod> loading, Map<String, Contents> contentsById, Map<String, String> owner,
-			Map<String, Map<String, Path>> served, Map<String, Set<String>> hiddenById, Map<String, Map<Path, Set<String>>> borrowedById,
-			Map<String, List<String>> notesById, Map<String, Map<String, List<String>>> providesById) {
+			Map<String, Map<String, Path>> served, Map<String, Set<Path>> sameBytes, Map<String, Set<String>> hiddenById,
+			Map<String, Map<Path, Set<String>>> borrowedById, Map<String, List<String>> notesById, Map<String, Map<String, List<String>>> providesById) {
 		boolean guard = serviceFiles == PlatformDescriptor.ServiceFiles.FROM_THE_GUARD;
 		// NeoForge id → service file → providers: the files naming providers each module keeps, its own, placed before any
 		// other's; and those naming none, which make way for another jar's file of their path.
@@ -389,7 +391,7 @@ public final class PackageGuard {
 				if (theirs != null) {
 					notes.add(declares(file, providers) + ", which " + module + "'s module has" + (theirs.equals(providers) ? " and declares already; the"
 							+ " service file is left out, as that module serves it" : " but declares with other providers in its own file" + LEFT_OUT));
-				} else if ((foreign = foreignJar(offer, families, loading)) != null) {
+				} else if ((foreign = foreignJar(offer, families, sameBytes, loading)) != null) {
 					notes.add(declares(file, providers) + ", which " + module + "'s module has from " + foreign + "'s jar, not one of this mod's own (the jars"
 							+ " nested with it); the service file is left out, as a mod's file is declared only for its own classes");
 				} else if ((why = unplaceable(offer.service())) != null) {
@@ -460,12 +462,15 @@ public final class PackageGuard {
 
 	/**
 	 * The mod whose jar a class an offered file names is served from, where it isn't a jar of the offering mod's own (its
-	 * family's jars and overlays): null where every class is the mod's own.
+	 * family's jars and overlays) and none of those has a byte-identical copy of the class ({@code sameBytes}, from the
+	 * hashes the package merge compared): null where every class is the mod's own.
 	 */
-	private static String foreignJar(Offer offer, Families families, Map<String, TranslatedMod> loading) {
+	private static String foreignJar(Offer offer, Families families, Map<String, Set<Path>> sameBytes, Map<String, TranslatedMod> loading) {
 		Set<Path> ours = families.jarsOf(offer.mod().candidate().id());
 		for (Map.Entry<String, Path> held : offer.where().jars().entrySet()) {
 			if (ours.contains(held.getValue())) continue;
+			Set<Path> copies = sameBytes.get(classFile(held.getKey()));
+			if (copies != null && copies.stream().anyMatch(ours::contains)) continue;
 			for (TranslatedMod mod : loading.values()) {
 				if (held.getValue().equals(mod.jar()) || held.getValue().equals(mod.overlay())) return mod.neoForgeId();
 			}
@@ -859,8 +864,11 @@ public final class PackageGuard {
 		return true;
 	}
 
-	/** The files both have whose bytes differ (only those are hashed). */
-	private Set<String> differing(Map<String, Path> theirs, Map<String, Path> ours) throws IOException {
+	/**
+	 * The files both have whose bytes differ (only those are hashed); a class file both have byte for byte is recorded in
+	 * {@code sameBytes} with the jar {@code ours} reads it from, a copy as good as the one served.
+	 */
+	private Set<String> differing(Map<String, Path> theirs, Map<String, Path> ours, Map<String, Set<Path>> sameBytes) throws IOException {
 		Set<String> shared = new TreeSet<>(ours.keySet());
 		shared.retainAll(theirs.keySet());
 		if (shared.isEmpty()) return Set.of();
@@ -869,6 +877,7 @@ public final class PackageGuard {
 		Set<String> differing = new TreeSet<>();
 		for (String name : shared) {
 			if (!a.get(name).equals(b.get(name))) differing.add(name);
+			else if (name.endsWith(".class")) sameBytes.computeIfAbsent(name, k -> new HashSet<>()).add(ours.get(name));
 		}
 		return differing;
 	}

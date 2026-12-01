@@ -500,6 +500,26 @@ class PackageGuardTest {
 	}
 
 	/**
+	 * A file of a package given up whose class an unrelated jar that comes first has byte for byte: that jar's copy is
+	 * served, as good as the mod's own, so the file goes with the package to that jar's module, as main placed it (PKG-2)
+	 * and as Fabric's class path finds it; where the mod's jar comes first, its own module keeps it. One module declares it
+	 * in every order. A copy with other bytes is another mod's class ({@link #aFileIsNotDeclaredForAnUnrelatedJarsCopyOfItsClass}).
+	 */
+	@Test
+	void aFileGoesWhereAnUnrelatedJarServesAByteIdenticalCopyOfItsClass(@TempDir Path dir) throws Exception {
+		TranslatedMod dupa = mod(dir, "dupa", null, TestJars.create().bytes("com/conflict/Provider.class", cls("com/conflict/Provider")));
+		TranslatedMod dupe = mod(dir, "dupe", null, TestJars.create()
+				.bytes("com/conflict/Provider.class", cls("com/conflict/Provider"))
+				.text(SERVICE, "com.conflict.Provider\n"));
+		inEveryOrder(List.of(dupa, dupe), Set.of(), decisions -> {
+			String first = decisions.get("dupa").excludedPackages().contains("com/conflict") ? "dupe" : "dupa";
+			assertEquals(List.of(first), declaring(decisions, dupe, SERVICE));
+		});
+		assertNote(check(List.of(dupa, dupe), Set.of()).decisions(), "dupe", "declares the service com.api.Bridge with com.conflict.Provider, which dupa's"
+				+ " module has: the service file goes there");
+	}
+
+	/**
 	 * A file naming a class its nested jar has, where an unrelated mod's jar has its own copy of that class: where that
 	 * jar comes first its copy is served, another mod's class, and the file stays out; otherwise the nested jar's module
 	 * declares it. It is never declared for the unrelated jar's copy.
