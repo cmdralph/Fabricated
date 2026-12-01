@@ -21,16 +21,17 @@ What changed, and how it was verified, newest first. What is open and what comes
 - **PKG-8** (P0 where it applies, no mod seen), fixed: a Fabric jar's own service file with a comment after a class
   name, which ServiceLoader on Fabric reads as the class name, stopped the game on NeoForge 21.1, whose module reader
   takes the whole line as the name; one whose bytes aren't all UTF-8, which ServiceLoader reads with replacement, made
-  Forge 52 and later refuse the mod; and one named without a package stopped every platform. NeoForge 21.1 now leaves
-  out such an own file, so that the mod loads without that service; NeoForge 21.11 and later leave out one not named as
-  a class in a package; on Forge the module declares each file as ServiceLoader reads it, in its order, a line or a file
-  not naming a class left out, and a file of other bytes left out of the module with its providers declared all the
-  same. The report says so for each. A jar of the mods folder is read by the platform's own discovery first, a known
-  limit: on Forge 43 and 47 it stops on a comment after a class name, bytes that aren't UTF-8, a name not a class's or a
-  line naming no class; on Forge 52 and 61 to 66 on a name not a class's or a line naming no class, and bytes that
-  aren't UTF-8 end its early discovery; on NeoForge 21.1 bytes that aren't UTF-8 stop it, its early window showing
-  "Failed to initialize the mod loading system and display". None of these name the jar outside a stack trace, and there
-  is no crash report or Fabricated report.
+  Forge 52 and later refuse the mod; and one named without a package that lists a provider stopped every platform.
+  NeoForge 21.1 now leaves out such an own file, so that the mod loads without that service; NeoForge 21.11 and later
+  leave out one not named as a class in a package; on Forge the module declares each file as ServiceLoader reads it, in
+  its order, a line or a file not naming a class left out, and a file of other bytes left out of the module with its
+  providers declared all the same. The report says so for each. A jar of the mods folder is read by the platform's own
+  discovery first, a known limit: on Forge 43 and 47 it stops on a comment after a class name, bytes that aren't UTF-8,
+  a name not a class's in a file that lists a provider, or a line naming no class; on Forge 52 and 61 to 66 on a name
+  not a class's in a file that lists a provider, or a line naming no class, and bytes that aren't UTF-8 end its early
+  discovery; on NeoForge 21.1 bytes that aren't UTF-8 stop it, its early window showing "Failed to initialize the mod
+  loading system and display". None of these name the jar outside a stack trace, and there is no crash report or
+  Fabricated report.
 - **The test mod** nests two jars with the providers of services its own jar declares, one of them in a package of the
   test mod's own, which ServiceLoader must find in the game (`nested-service`, `split-package-service`, on every
   platform), and the first has a service file of its own with a comment after its provider's name, which Forge's own
