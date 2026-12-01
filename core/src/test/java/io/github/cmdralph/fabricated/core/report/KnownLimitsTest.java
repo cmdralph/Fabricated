@@ -239,11 +239,17 @@ class KnownLimitsTest {
 			CREATE_JAR + "!/META-INF/jars/base-2.1.1453+1.19.2.jar");
 	private static final DiagnosticsBlock.Mod PORTING_LIB_LOOT = new DiagnosticsBlock.Mod("porting_lib_loot", "Porting Lib Loot", "2.1.1453+1.19.2",
 			PORTING_LIB_BASE.jar() + "!/META-INF/jars/porting_lib_loot-2.1.1453+1.19.2.jar");
-	/** Create 0.5's Fabric build, the Porting Lib Loot its Porting Lib Base nests, and both libraries. */
+	/**
+	 * Create 0.5's Fabric build, its Porting Lib Base and the Porting Lib Loot that one nests: Base's jar holds the loot
+	 * module's classes too, and serves their package (a package split between them, which one jar alone loads), so Loot's
+	 * entrypoint class runs from Base's jar.
+	 */
 	private static final DiagnosticsBlock CREATES = new DiagnosticsBlock(List.of(
 			new DiagnosticsBlock.Owner(CREATE, "create", Set.of("com/simibubi/create"), Set.of("create.mixins.json")),
-			new DiagnosticsBlock.Owner(PORTING_LIB_BASE, "porting_lib_base", Set.of("io/github/fabricators_of_create/porting_lib"), Set.of()),
-			new DiagnosticsBlock.Owner(PORTING_LIB_LOOT, "porting_lib_loot", Set.of("io/github/fabricators_of_create/porting_lib/loot"), Set.of())), false);
+			new DiagnosticsBlock.Owner(PORTING_LIB_BASE, "porting_lib_base", Set.of("io/github/fabricators_of_create/porting_lib",
+					"io/github/fabricators_of_create/porting_lib/loot"), Set.of()),
+			new DiagnosticsBlock.Owner(PORTING_LIB_LOOT, "porting_lib_loot", Set.of("io/github/fabricators_of_create/porting_lib/loot/mixin"),
+					Set.of("porting_lib_loot.mixins.json"))), false);
 
 	/** The frames of a registration as the platform's hook records them: the hook, the game's registration, then {@code callers}. */
 	private static List<StackTraceElement> registering(StackTraceElement... callers) {
@@ -261,9 +267,10 @@ class KnownLimitsTest {
 
 	/**
 	 * CORPUS-121: Fabric API's registry sync refusing Forge's registration of its own entry, registered first by a Fabric
-	 * mod's code as an entrypoint ran, names that mod and the frame of its code; a nested one with the top-level mod
-	 * bundling it, whose Forge build the player can use (Create's, as Porting Lib Loot has none). Where no Fabric mod's
-	 * entrypoint ran as it was registered, the failure says no more than it does.
+	 * mod's code as an entrypoint ran, names the mod whose jar the code ran from, with the frame, and the entrypoint that
+	 * ran where it is another mod's; a nested one with the top-level mod bundling it, whose Forge build the player can use
+	 * (Create's, as Porting Lib's modules have none). Where no Fabric mod's entrypoint ran as it was registered, the
+	 * failure says no more than it does.
 	 */
 	@Test
 	void anEntryOfThePlatformsANestedFabricModRegisteredFirstNamesItAndTheModBundlingIt() {
@@ -272,12 +279,13 @@ class KnownLimitsTest {
 				(registry, id) -> registry.equals("minecraft:loot_condition_type") && id.equals("forge:loot_table_id")
 						? CREATES.registrant("porting_lib_loot", "main", registering(loot))
 						: null);
-		assertEquals(new KnownLimits.RegisteredAgain(new KnownLimits.Registrant(PORTING_LIB_LOOT, DiagnosticsBlock.frame(loot), "main", CREATE),
-				"minecraft:loot_condition_type", "forge:loot_table_id", "Known limit on Forge 1.19.2: forge:loot_table_id, an entry of Forge's own, was"
-						+ " registered into minecraft:loot_condition_type by the code of the Fabric mod Porting Lib Loot"
-						+ " (porting_lib_loot-2.1.1453+1.19.2.jar, bundled in Create's create-fabric-0.5.1-i-build.1630+mc1.19.2.jar); Forge registers it"
-						+ " again after the Fabric mods' main entrypoints have run, and Fabric API's registry sync refuses it there, stopping the game"
-						+ " (\"different raw IDs\"); use the Forge build of Create (CORPUS-121)"), again);
+		assertEquals(new KnownLimits.RegisteredAgain(new KnownLimits.Registrant(PORTING_LIB_BASE, DiagnosticsBlock.frame(loot), "main", PORTING_LIB_LOOT,
+				CREATE), "minecraft:loot_condition_type", "forge:loot_table_id", "Known limit on Forge 1.19.2: forge:loot_table_id, an entry of Forge's"
+						+ " own, was registered into minecraft:loot_condition_type by the code of the Fabric mod Porting Lib Base"
+						+ " (base-2.1.1453+1.19.2.jar, bundled in Create's create-fabric-0.5.1-i-build.1630+mc1.19.2.jar) as Porting Lib Loot's main"
+						+ " entrypoint ran; Forge registers it again after the Fabric mods' main entrypoints have run, and Fabric API's registry sync"
+						+ " refuses it there, stopping the game (\"different raw IDs\"); use the Forge build of Create (CORPUS-121)"), again);
+		assertEquals("forge:loot_table_id into minecraft:loot_condition_type, by its code as Porting Lib Loot's main entrypoint ran", again.entry().target());
 		assertNull(KnownLimits.ofRegisteredAgain("Forge", "1.19.2", new RuntimeException(REFUSED), (registry, id) -> null), "no Fabric mod's entrypoint ran");
 		assertNull(KnownLimits.ofRegisteredAgain("Forge", "1.19.2", new RuntimeException(REFUSED.replace("forge:loot_table_id", "forge:other")),
 				(registry, id) -> id.equals("forge:loot_table_id") ? again.by() : null), "another entry");
@@ -300,7 +308,7 @@ class KnownLimitsTest {
 	void anEntryNoFabricModsCodeIsShownToRegisterNamesTheEntrypointThatRan() {
 		KnownLimits.RegisteredAgain unseen = KnownLimits.ofRegisteredAgain("Forge", "1.19.2", new RuntimeException(REFUSED),
 				(registry, id) -> CREATES.registrant("create", "main", registering(frame("com.example.Generated$1", "run", null, -1))));
-		assertEquals(new KnownLimits.Registrant(CREATE, null, "main", null), unseen.by());
+		assertEquals(new KnownLimits.Registrant(CREATE, null, "main", CREATE, null), unseen.by());
 		assertEquals("Known limit on Forge 1.19.2: forge:loot_table_id, an entry of Forge's own, was registered into minecraft:loot_condition_type"
 				+ " while Create's main entrypoint ran (the Fabric mod create, create-fabric-0.5.1-i-build.1630+mc1.19.2.jar); Forge registers it again"
 				+ " after the Fabric mods' main entrypoints have run, and Fabric API's registry sync refuses it there, stopping the game (\"different"
@@ -309,7 +317,7 @@ class KnownLimitsTest {
 				new DiagnosticsBlock.Owner(CREATE, "create", Set.of("com/simibubi/create", "com/example/shared"), Set.of()),
 				new DiagnosticsBlock.Owner(PORTING_LIB_LOOT, "porting_lib_loot", Set.of("io/github/fabricators_of_create/porting_lib/loot",
 						"com/example/shared"), Set.of())), false);
-		assertEquals(new KnownLimits.Registrant(PORTING_LIB_LOOT, null, "main", CREATE), shared.registrant("porting_lib_loot", "main",
+		assertEquals(new KnownLimits.Registrant(PORTING_LIB_LOOT, null, "main", PORTING_LIB_LOOT, CREATE), shared.registrant("porting_lib_loot", "main",
 				registering(frame("com.example.shared.Helper", "register", "Helper.java", 9),
 						frame("com.simibubi.create.Create", "onInitialize", "Create.java", 70))), "a frame two mods could run tells neither");
 		assertNull(CREATES.registrant("not_loaded", "main", registering()), "neither a loaded Fabric mod");

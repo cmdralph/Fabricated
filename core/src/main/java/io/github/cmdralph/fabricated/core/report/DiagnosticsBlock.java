@@ -161,7 +161,8 @@ public final class DiagnosticsBlock {
 	 * (the innermost first, as {@code PlatformIdRegistrations} recorded them; CORPUS-121): the loaded Fabric mod of the
 	 * first frame in a Fabric mod's code, with that frame, as a class of another mod may register as it is initialized;
 	 * else, where that frame's package two mods have or no frame is in one's, the entrypoint's mod, without a frame. With
-	 * the top-level mod whose jar bundles the one named, for a nested jar. Null where neither is a loaded Fabric mod.
+	 * the entrypoint's mod, and the top-level mod whose jar bundles the one named, for a nested jar. Null where neither
+	 * is a loaded Fabric mod.
 	 */
 	public KnownLimits.Registrant registrant(String modId, String entrypoint, List<StackTraceElement> frames) {
 		Mod mod = null;
@@ -175,9 +176,10 @@ public final class DiagnosticsBlock {
 			}
 			if (sharedPackages.contains(packageOf(frame.getClassName()))) break;
 		}
-		if (mod == null) mod = byId.get(modId);
+		Mod ran = byId.get(modId);
+		if (mod == null) mod = ran;
 		if (mod == null) return null;
-		return new KnownLimits.Registrant(mod, by == null ? null : frame(by), entrypoint, bundling(mod));
+		return new KnownLimits.Registrant(mod, by == null ? null : frame(by), entrypoint, ran, bundling(mod));
 	}
 
 	/** The loaded top-level mod whose jar bundles a nested mod's, or null for a top-level one, or where it isn't loaded. */

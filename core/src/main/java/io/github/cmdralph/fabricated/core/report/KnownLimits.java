@@ -415,9 +415,14 @@ public final class KnownLimits {
 	/**
 	 * Who registered a platform's entry as a Fabric mod's entrypoint ran (CORPUS-121): the loaded Fabric mod whose code
 	 * made the call, with the frame of it that did, where the call's frames show it; else the mod whose entrypoint ran,
-	 * without a frame. {@code bundledBy} is the top-level mod whose jar bundles the mod's, or null for a top-level jar.
+	 * without a frame. {@code ran} is the mod whose {@code entrypoint} entrypoint ran, where it is loaded, and
+	 * {@code bundledBy} the top-level mod whose jar bundles {@code mod}'s, or null for a top-level jar.
 	 */
-	public record Registrant(DiagnosticsBlock.Mod mod, String frame, String entrypoint, DiagnosticsBlock.Mod bundledBy) {
+	public record Registrant(DiagnosticsBlock.Mod mod, String frame, String entrypoint, DiagnosticsBlock.Mod ran, DiagnosticsBlock.Mod bundledBy) {
+		/** Where the code's mod isn't the entrypoint's: as that entrypoint ran; else empty. */
+		String asRan() {
+			return frame == null || ran == null || ran.equals(mod) ? "" : " as " + named(ran) + "'s " + entrypoint + " entrypoint ran";
+		}
 	}
 
 	/** The known limit a failure is where it names a platform's entry a Fabric mod registered first: who did, the entry, the text. */
@@ -425,7 +430,7 @@ public final class KnownLimits {
 		/** The diagnostics block's line of the mod: what it registered, and how, with the frame where it is shown. */
 		public DiagnosticsBlock.Entry entry() {
 			return new DiagnosticsBlock.Entry(by.mod(), null, id + " into " + registry
-					+ (by.frame() != null ? ", by its code" : ", while its " + by.entrypoint() + " entrypoint ran"), by.frame());
+					+ (by.frame() != null ? ", by its code" + by.asRan() : ", while its " + by.entrypoint() + " entrypoint ran"), by.frame());
 		}
 	}
 
@@ -467,7 +472,7 @@ public final class KnownLimits {
 		String jar = DiagnosticsBlock.value(jarFile(by.mod().jar()))
 				+ (by.bundledBy() == null ? "" : ", bundled in " + named(by.bundledBy()) + "'s " + DiagnosticsBlock.value(jarFile(by.bundledBy().jar())));
 		String how = by.frame() != null
-				? "by the code of the Fabric mod " + named(by.mod()) + " (" + jar + ")"
+				? "by the code of the Fabric mod " + named(by.mod()) + " (" + jar + ")" + by.asRan()
 				: "while " + named(by.mod()) + "'s " + by.entrypoint() + " entrypoint ran (the Fabric mod " + DiagnosticsBlock.value(by.mod().id()) + ", " + jar + ")";
 		return new RegisteredAgain(by, registry, id, "Known limit on " + loader + " " + minecraft + ": " + id + ", an entry of " + loader + "'s own, was"
 				+ " registered into " + registry + " " + how + "; " + loader + " registers it again after the Fabric mods' main entrypoints have run,"
