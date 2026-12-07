@@ -23,7 +23,8 @@ What changed, and how it was verified, newest first. What is open and what comes
 - **CORPUS-125**, more: Forge 43's bridge of a biome source's possible biomes no longer calls `possibleBiomes()`, so a
   mod overriding that method to read the set, or hooking it, no longer overflows the stack; an End source's custom
   biomes are in one set, so a change in place and a set written read back as on Fabric, and a set a mod writes before
-  the game first reads it is the one the game reads, the custom biomes put into it.
+  the game first reads it is the one the game reads, the custom biomes put into it; a later read leaves the set as it
+  is.
 - **CORPUS-123**, more: where a getter-only bridge gives a stand-in, which the in-game mod marks as one (Forge 43's
   and 47's particle providers by raw id), a mixin's read of it is taken where the call uses it at once: an element's
   lookup or change, `computeIfAbsent`, `compute`, `computeIfPresent`, `merge`, `putAll` and `clear`, a count, a

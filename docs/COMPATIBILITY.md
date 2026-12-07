@@ -2065,8 +2065,9 @@ by the server runs (the colours, screens, key mappings and config screens by the
   possible biomes, which Forge 43 keeps as a supplier of its own, goes through the in-game mod's bridge of the set, and
   the source then gives what it wrote (server run; CORPUS-125): FrozenLib's, in Wilder Wild, stopped the server with
   `NoSuchFieldError` as it was made. What the bridge reads is the set the game reads, an End source's custom biomes too,
-  which Fabric API's biome module puts into that set itself at each read, so a change in place and a set written read
-  back as on Fabric, and a set written before the game first reads it is the one the game reads; a mod's override of
+  which Fabric API's biome module puts into that set itself at each read where it lacks them, so a change in place and
+  a set written read back as on Fabric, a set written before the game first reads it is the one the game reads, and a
+  later read leaves the set as it is; a mod's override of
   `possibleBiomes()`, or a hook of it, reading the set reads it without calling the method again (server run). A mixin's `@Shadow` of the set reads and
   writes it through the bridge as well: TerraBlender 2.0 appends its regions' biomes so (CORPUS-123).
 - **The data pack registries (Forge 43):** a Fabric mod's mixin replacing vanilla's map of the data pack registries with
