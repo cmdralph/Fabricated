@@ -234,8 +234,9 @@ Each mod's entrypoints run inside a guard that records mod id, entrypoint key, c
    Fabric mod's accessors of the field invoke (CORPUS-37), its own reads of the field call (CORPUS-107) and its
    mixins' shadows of the field read (CORPUS-123; a getter giving a stand-in for the platform's value, as the particle
    providers' by raw id, carries the mark its mixin gives it, `StandInBridge`, which tells pre-flight to take only a
-   shadow's reads that use it at once), with the setters some add (Forge 43's possible biomes of a biome
-   source), which the mod's own writes of the field and its mixins' writes call (CORPUS-125, CORPUS-123); and the
+   shadow's reads that use it at once, as it does for a getter of a map, a collection, an iterable, an iterator or a
+   stream, marked or not), with the setters some add (Forge 43's possible biomes of a biome source), which the mod's own
+   writes of the field and its mixins' writes call (CORPUS-125, CORPUS-123); and the
    vanilla methods they restore under their SRG names where the platform removed them (Forge 43's `ItemProperties`
    overloads taking a clamped function, which Fabric API 0.77's invokers call), which a Mixin extension makes public
    once Mixin has merged them, as Fabric API's transitive access widener makes vanilla's for every mod (CORPUS-117). A
