@@ -105,6 +105,9 @@ testmodAccessWidener << 'inject-interface net/minecraft/server/MinecraftServer i
         'accessible field net/minecraft/world/item/BucketItem content Lnet/minecraft/world/level/material/Fluid;' <<
         'accessible class net/minecraft/world/item/alchemy/PotionBrewing$Mix' <<
         'accessible field net/minecraft/world/item/alchemy/PotionBrewing$Mix from Ljava/lang/Object;'
+// Its class overriding a method of the game's its access widener makes extendable by the official name, which Forge 43
+// and 47 give an SRG name (mc/forge-legacy/common/src/testmodvanilla, CORPUS-130).
+testmodDescriptor.testmod << [entrypoints: [main: ['io.github.cmdralph.fabricated.forgetest.ForgeExtendedMethodTest']]]
 // Forge Config API Port's API, which the in-game mod provides: the test mod uses it as a Fabric mod does.
 def configPortApiJar = tasks.register('configPortApiJar', Jar) {
     archiveFileName = 'forgeconfigapiport-api.jar'
