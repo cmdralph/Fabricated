@@ -24,11 +24,15 @@ What changed, and how it was verified, newest first. What is open and what comes
   mod overriding that method to read the set, or hooking it, no longer overflows the stack; an End source's custom
   biomes are in one set, so a change in place and a set written read back as on Fabric, and a set a mod writes before
   the game first reads it is the one the game reads, the custom biomes put into it.
-- **CORPUS-123**, more: where a getter-only bridge gives a stand-in (Forge 43's and 47's particle providers by raw id),
-  a mixin keeping a view or an iterator of what it reads past the call, writing through one or asking for its entries
-  is left out, the report saying why, and one going through its values or keys within the call is taken; where the
-  bridge gives the platform's own object (a mob bucket's entity type, a brewing mix's potion or item), any call on it
-  is taken.
+- **CORPUS-123**, more: where a getter-only bridge gives a stand-in, which the in-game mod marks as one (Forge 43's
+  and 47's particle providers by raw id), a mixin's read of it is taken where the call uses it at once: an element's
+  lookup or change, `computeIfAbsent`, `compute`, `computeIfPresent`, `merge`, `putAll` and `clear`, a count, a
+  membership test, `forEach`, a pass over its values or keys, a copy of them into one of the JDK's collections or maps,
+  or a stream of them ended within the call. A mixin keeping a view, an iterator or a stream of what it reads past the
+  call, writing through a view, asking for its entries (whose `setValue` the particle providers refuse, where vanilla's
+  map takes it) or calling `replaceAll` is left out, the report saying why. Where the bridge gives the platform's own
+  object (a mob bucket's entity type, a brewing mix's potion or item), any call on it is taken, whatever vanilla's
+  field type.
 - **CORPUS-127**, the corpus runs: a build CI pins (the Sodium and Iris pairs) stays where a dependent asks for another,
   and a release date that isn't a string no longer stops the fetch. **CORPUS-120**, the report: an entrypoint's failure
   is described where the mapping table fails to load.
