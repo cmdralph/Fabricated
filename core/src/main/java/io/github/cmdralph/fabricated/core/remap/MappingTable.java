@@ -31,13 +31,15 @@ import java.util.TreeMap;
  */
 public final class MappingTable {
 	private static final int MAGIC = 0x46424D54; // "FBMT"
-	private static final int FORMAT = 3;
+	private static final int FORMAT = 4;
 
 	private final Map<String, String> classes;
 	private final Map<String, String> flatMembers;
 	private final Map<String, String> qualifiedMembers;
 	private final Map<String, String> plainMembers;
 	private final Map<String, String> overloadedMethods;
+	/** The game classes Intermediary names that this side of the game hasn't got, by their Intermediary names (CORPUS-120). */
+	private final Set<String> otherSide;
 	/**
 	 * {@link #plainMembers} by {@code name+desc}, for a descriptor that names a Minecraft class, to their runtime name when
 	 * it is the same for every owner.
@@ -56,17 +58,26 @@ public final class MappingTable {
 	private volatile Map<String, String> byNameAndDesc;
 
 	public MappingTable(Map<String, String> classes, Map<String, String> flatMembers, Map<String, String> qualifiedMembers) {
-		this(classes, flatMembers, qualifiedMembers, Map.of(), Map.of());
+		this(classes, flatMembers, qualifiedMembers, Map.of(), Map.of(), Set.of());
 	}
 
 	private MappingTable(Map<String, String> classes, Map<String, String> flatMembers, Map<String, String> qualifiedMembers,
-			Map<String, String> plainMembers, Map<String, String> overloadedMethods) {
+			Map<String, String> plainMembers, Map<String, String> overloadedMethods, Set<String> otherSide) {
 		// Hash maps for lookups; serialize() sorts, so the cached form stays deterministic.
 		this.classes = Map.copyOf(classes);
 		this.flatMembers = Map.copyOf(flatMembers);
 		this.qualifiedMembers = Map.copyOf(qualifiedMembers);
 		this.plainMembers = Map.copyOf(plainMembers);
 		this.overloadedMethods = Map.copyOf(overloadedMethods);
+		this.otherSide = Set.copyOf(otherSide);
+	}
+
+	/**
+	 * Whether Intermediary names this game class (internal name) and this side of the game hasn't got it: on a dedicated
+	 * server, a client class.
+	 */
+	public boolean otherSideOnly(String intermediaryName) {
+		return otherSide.contains(intermediaryName);
 	}
 
 	/** Maps an internal class name ({@code a/b/C}); unknown names are returned unchanged. */
@@ -284,12 +295,17 @@ public final class MappingTable {
 
 	/** This table with the methods Intermediary leaves under their official names, keyed like the qualified ones (PLAIN-1). */
 	MappingTable withPlainMembers(Map<String, String> plain) {
-		return new MappingTable(classes, flatMembers, qualifiedMembers, plain, overloadedMethods);
+		return new MappingTable(classes, flatMembers, qualifiedMembers, plain, overloadedMethods, otherSide);
 	}
 
 	/** This table with the methods whose runtime name an overload shares, by intermediary name, to their descriptor. */
 	MappingTable withOverloadedMethods(Map<String, String> overloaded) {
-		return new MappingTable(classes, flatMembers, qualifiedMembers, plainMembers, overloaded);
+		return new MappingTable(classes, flatMembers, qualifiedMembers, plainMembers, overloaded, otherSide);
+	}
+
+	/** This table with the game classes Intermediary names that this side hasn't got ({@link #otherSideOnly}). */
+	MappingTable withOtherSideClasses(Set<String> names) {
+		return new MappingTable(classes, flatMembers, qualifiedMembers, plainMembers, overloadedMethods, names);
 	}
 
 	/** Builds a table from per-member mappings, separating ambiguous names. */
@@ -319,6 +335,9 @@ public final class MappingTable {
 			writeMap(out, qualifiedMembers);
 			writeMap(out, plainMembers);
 			writeMap(out, overloadedMethods);
+			Map<String, String> other = new HashMap<>();
+			for (String name : otherSide) other.put(name, "");
+			writeMap(out, other);
 			out.flush();
 			return bytes.toByteArray();
 		} catch (IOException e) {
@@ -336,8 +355,9 @@ public final class MappingTable {
 		Map<String, String> qualified = readMap(in);
 		Map<String, String> plain = readMap(in);
 		Map<String, String> overloaded = readMap(in);
+		Set<String> other = readMap(in).keySet();
 		if (in.available() != 0) throw new IOException("Trailing data in mapping table");
-		return new MappingTable(classes, flat, qualified, plain, overloaded);
+		return new MappingTable(classes, flat, qualified, plain, overloaded, other);
 	}
 
 	private static void writeMap(DataOutputStream out, Map<String, String> map) throws IOException {

@@ -79,14 +79,15 @@ final class MixinNames {
 
 	static final String MODIFY_VARIABLE = "Lorg/spongepowered/asm/mixin/injection/ModifyVariable;";
 
+	static final String MODIFY_ARG = "Lorg/spongepowered/asm/mixin/injection/ModifyArg;";
+
 	static final String MODIFY_ARGS = "Lorg/spongepowered/asm/mixin/injection/ModifyArgs;";
 
 	/** Mixin's argument bundle, the first parameter of a {@code @ModifyArgs} handler. */
 	static final String ARGS = "Lorg/spongepowered/asm/mixin/injection/invoke/arg/Args;";
 
 	/** The injectors whose {@code at} is one injection point in NeoForge 1.21.11's Mixin and an array in Fabric's. */
-	static final Set<String> SINGLE_POINT_INJECTORS = Set.of(REDIRECT, MODIFY_VARIABLE, "Lorg/spongepowered/asm/mixin/injection/ModifyArg;",
-			"Lorg/spongepowered/asm/mixin/injection/ModifyArgs;");
+	static final Set<String> SINGLE_POINT_INJECTORS = Set.of(REDIRECT, MODIFY_VARIABLE, MODIFY_ARG, MODIFY_ARGS);
 
 	static final String MODIFY_CONSTANT = "Lorg/spongepowered/asm/mixin/injection/ModifyConstant;";
 
@@ -100,8 +101,7 @@ final class MixinNames {
 	 * The injectors Mixin refuses with a handler that isn't static on a static target ({@code Injector.checkTargetModifiers},
 	 * before they inject or at each point); MixinExtras' don't check.
 	 */
-	static final Set<String> STATIC_TARGET_CHECKED = Set.of(INJECT, MODIFY_CONSTANT, "Lorg/spongepowered/asm/mixin/injection/ModifyArg;",
-			"Lorg/spongepowered/asm/mixin/injection/ModifyArgs;");
+	static final Set<String> STATIC_TARGET_CHECKED = Set.of(INJECT, MODIFY_CONSTANT, MODIFY_ARG, MODIFY_ARGS);
 
 	static final String OPERATION = "Lcom/llamalad7/mixinextras/injector/wrapoperation/Operation;";
 
@@ -115,6 +115,9 @@ final class MixinNames {
 	 */
 	static final String BRIDGE_GETTER = "fabricated$get$";
 	static final String BRIDGE_SETTER = "fabricated$set$";
+
+	/** The mark of a bridge getter giving a stand-in for the platform's value ({@link StandInBridge}). */
+	static final String STAND_IN_BRIDGE = "Lio/github/cmdralph/fabricated/core/mixin/StandInBridge;";
 
 	/**
 	 * The prefix of a method Fabricated's in-game mod adds to a game class for a method of it the platform gave other

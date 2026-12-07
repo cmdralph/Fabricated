@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.lang.management.ManagementFactory;
 import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -12,6 +11,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.objectweb.asm.ClassReader;
@@ -329,35 +329,45 @@ public class EyesInWaterTest {
 	 * over many calls), over 26.3's tracker list, each pass through its iterator, which the compiled code makes without
 	 * one, as NeoForge's own check does. 26.1.2's tracker map (fastutil's {@code Reference2ObjectArrayMap}) makes an entry
 	 * for each tracker its entries' iterator passes, in NeoForge's check as in the put-back's one pass there, which this
-	 * fixture's array doesn't model.
+	 * fixture's array doesn't model. An allocation test: core's {@code allocationTest} task runs it with {@code -Xbatch}.
 	 */
 	@Test
+	@Tag("allocation")
 	void theCheckMakesNothingWhereTheEyesAreInNoFluid(@TempDir Path dir) throws Throwable {
-		Map<String, byte[]> platform = TestSources.compileWithLocals(dir.resolve("p"), sources(Form.BY_FLUID)), restored = restored(platform);
+		// The checks measured are one call of a method of their own, warmed up by calls of it, so the call runs that method's
+		// own compiled code: C2's, whose escape analysis takes out the tracker list's iterators. Until C2 has compiled it,
+		// C1's code and the interpreter make one for each of the check's three passes (96 bytes a check, 9,600,000 for
+		// 100,000), which a loaded machine, its compile still queued, left in place through the measuring. -Xbatch makes
+		// each compile as its method's calls reach the threshold, so the warm-up's calls leave the method compiled.
+		Map<String, String> loop = Map.of("test/Loop.java", """
+				package test;
+				public final class Loop {
+					/** Whether n checks answer as NeoForge's does with no fluid at the eyes. */
+					public static boolean check(net.minecraft.world.entity.player.Player player, int n) {
+						for (int i = 0; i < n; i++) if (player.getDestroySpeed() != 1.0F) return false;
+						return true;
+					}
+
+					/** The bytes this thread makes over n checks in one call, after warmUp calls of 1,000; -1 where an answer is wrong. */
+					public static long measure(net.minecraft.world.entity.player.Player player, int warmUp, int n) {
+						for (int i = 0; i < warmUp; i++) if (!check(player, 1_000)) return -1;
+						com.sun.management.ThreadMXBean threads = (com.sun.management.ThreadMXBean) java.lang.management.ManagementFactory.getThreadMXBean();
+						long id = Thread.currentThread().threadId();
+						long before = threads.getThreadAllocatedBytes(id);
+						boolean right = check(player, n);
+						long made = threads.getThreadAllocatedBytes(id) - before;
+						return right ? made : -1;
+					}
+				}
+				""");
+		Map<String, byte[]> platform = TestSources.compileWithLocals(dir.resolve("p"), sources(Form.BY_FLUID), loop), restored = restored(platform);
 		ClassLoader loader = loader(restored);
 		Object player = loader.loadClass(ENTITIES.get(0)).getConstructor().newInstance();
-		Method speed = player.getClass().getMethod("getDestroySpeed");
 		Object gui = loader.loadClass(GUI.replace('/', '.')).getConstructor().newInstance();
 		Method bubbles = gui.getClass().getMethod("extractAirBubbles", loader.loadClass(PLAYER.replace('/', '.')));
-		com.sun.management.ThreadMXBean threads = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
-		// Through a method handle, whose calls make nothing themselves (reflection boxes the answer).
-		java.lang.invoke.MethodHandle mining = java.lang.invoke.MethodHandles.publicLookup().unreflect(speed);
-		java.lang.invoke.MethodHandle air = java.lang.invoke.MethodHandles.publicLookup().unreflect(bubbles);
-		long measured = Long.MAX_VALUE;
-		for (int round = 0; round < 5 && measured != 0; round++) {
-			for (int i = 0; i < 200_000; i++) {
-				float f = (float) mining.invoke(player);
-				Object s = air.invoke(gui, player);
-				if (f != 1.0F || !"none".equals(s)) throw new AssertionError(f + " " + s);
-			}
-			long before = threads.getThreadAllocatedBytes(Thread.currentThread().threadId());
-			for (int i = 0; i < 100_000; i++) {
-				float f = (float) mining.invoke(player);
-				if (f != 1.0F) throw new AssertionError(f);
-			}
-			measured = threads.getThreadAllocatedBytes(Thread.currentThread().threadId()) - before;
-		}
-		assertEquals(0, measured, "bytes made by 100,000 checks put back");
+		assertEquals("none", bubbles.invoke(gui, player));
+		Method measure = loader.loadClass("test.Loop").getMethod("measure", loader.loadClass(PLAYER.replace('/', '.')), int.class, int.class);
+		assertEquals(0L, measure.invoke(null, player, 2_000, 100_000), "bytes made by 100,000 checks put back");
 	}
 
 	/**

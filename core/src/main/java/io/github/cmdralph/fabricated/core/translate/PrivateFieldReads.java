@@ -3,8 +3,10 @@ package io.github.cmdralph.fabricated.core.translate;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -16,6 +18,7 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
+import org.objectweb.asm.tree.FieldNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 
@@ -23,6 +26,7 @@ import io.github.cmdralph.fabricated.core.accesswidener.AccessTransformerConvert
 import io.github.cmdralph.fabricated.core.archive.ArchiveException;
 import io.github.cmdralph.fabricated.core.bytecode.Annotations;
 import io.github.cmdralph.fabricated.core.bytecode.ClassIndex;
+import io.github.cmdralph.fabricated.core.mixin.RestoredFields;
 
 /**
  * CORPUS-64: a Fabric mod's read of a game field the platform keeps private becomes a call of the getter the platform
@@ -42,14 +46,18 @@ import io.github.cmdralph.fabricated.core.bytecode.ClassIndex;
  * ({@link TranslationEnvironment#bridgedFields}), as the mod's accessors of the field do (CORPUS-37). Forge 47 keeps
  * holders in a brewing mix's {@code from} and {@code to}, and REI's default client plugin, reading {@code from} itself,
  * failed with {@code NoSuchFieldError}, so none of its later displays registered. Only where the game's class has no
- * field of that name and the mod's type, and has the getter returning that type.
+ * field of that name and the mod's type, and has the getter returning that type. A write of such a field calls the
+ * setter the in-game mod adds beside the getter, where it adds one (CORPUS-125): Forge 43 keeps a biome source's
+ * possible biomes as a supplier of its own, and FrozenLib, in Wilder Wild, replaces vanilla's set as the server is made,
+ * which threw {@code NoSuchFieldError} and stopped it.
  */
 final class PrivateFieldReads {
 	/**
-	 * A field read through its getter: the field's owner, name and type as the mod reads it, the getter's name, and
-	 * whether the getter is Fabricated's bridge of a field the platform retyped.
+	 * A field read through its getter: the field's owner, name and type as the mod reads it, the getter's name, whether
+	 * the getter is Fabricated's bridge of a field the platform retyped, and the bridge's setter, which a write of the
+	 * field calls, or null where there is none.
 	 */
-	record Read(String owner, String name, String desc, String getter, boolean bridge) {
+	record Read(String owner, String name, String desc, String getter, boolean bridge, String setter) {
 		String key() {
 			return key(owner, name, desc);
 		}
@@ -86,7 +94,7 @@ final class PrivateFieldReads {
 					if (!member.startsWith(name + ":")) continue;
 					String desc = member.substring(name.length() + 1);
 					if (info.methodAccess(getter + "()" + desc) != null) {
-						Read read = new Read(owner, name, desc, getter, false);
+						Read read = new Read(owner, name, desc, getter, false, null);
 						reads.put(read.key(), read);
 					}
 				}
@@ -98,12 +106,14 @@ final class PrivateFieldReads {
 				ClassIndex.ClassInfo info = game.get(owner);
 				if (info == null) return;
 				String prefix = bridge + "()";
+				String setter = RestoredFields.bridgeSetter(bridge);
 				info.methods().forEach((method, access) -> {
-					if (!method.startsWith(prefix) || (access & Opcodes.ACC_STATIC) != 0 || (access & Opcodes.ACC_PUBLIC) == 0) return;
+					if (!method.startsWith(prefix) || !instancePublic(access)) return;
 					String desc = method.substring(prefix.length());
 					// The platform's field keeps the mod's type here: nothing to bridge.
 					if (info.fieldAccess(name + ":" + desc) != null) return;
-					Read read = new Read(owner, name, desc, bridge, true);
+					Integer set = info.methodAccess(setter + "(" + desc + ")V");
+					Read read = new Read(owner, name, desc, bridge, true, set != null && instancePublic(set) ? setter : null);
 					reads.put(read.key(), read);
 				});
 			});
@@ -111,12 +121,17 @@ final class PrivateFieldReads {
 		return new PrivateFieldReads(game, Map.copyOf(reads));
 	}
 
+	private static boolean instancePublic(int access) {
+		return (access & Opcodes.ACC_STATIC) == 0 && (access & Opcodes.ACC_PUBLIC) != 0;
+	}
+
 	boolean isEmpty() {
 		return reads.isEmpty();
 	}
 
 	/**
-	 * Rewrites the reads in the mod's classes, putting each class it changes in {@code target}.
+	 * Rewrites the reads in the mod's classes, and the writes of a bridged field with a setter, putting each class it
+	 * changes in {@code target}.
 	 *
 	 * @param target  where the mod's classes as translated are, and the changed ones go
 	 * @param entries the mod's file names
@@ -129,6 +144,12 @@ final class PrivateFieldReads {
 		entries.forEach(names::add);
 		List<byte[]> fieldNames = reads.values().stream().map(r -> r.name().getBytes(StandardCharsets.UTF_8)).toList();
 		Map<String, Set<String>> readers = new TreeMap<>();
+		Map<String, Set<String>> writers = new TreeMap<>();
+		Set<String> classFiles = new HashSet<>(names);
+		Map<String, Optional<Outline>> outlines = new HashMap<>();
+		Function<String, Outline> ownClasses = internal -> outlines.computeIfAbsent(internal, n -> Optional.ofNullable(
+				classFiles.contains(n + ".class") ? outline(target.containsKey(n + ".class") ? target.get(n + ".class") : readQuietly(read, n + ".class")) : null))
+				.orElse(null);
 		for (String name : names) {
 			if (!name.endsWith(".class") || name.startsWith("META-INF/")) continue;
 			byte[] data = target.containsKey(name) ? target.get(name) : read.read(name);
@@ -140,8 +161,8 @@ final class PrivateFieldReads {
 			} catch (RuntimeException e) {
 				continue;
 			}
-			if (rewrite(node, readers)) {
-				// The getter's call takes the read's place on the stack, so the frames and maximums stand.
+			if (rewrite(node, readers, writers, ownClasses)) {
+				// The getter's or setter's call takes the read's or write's place on the stack, so the frames and maximums stand.
 				ClassWriter writer = new ClassWriter(0);
 				node.accept(writer);
 				target.put(name, writer.toByteArray());
@@ -155,15 +176,49 @@ final class PrivateFieldReads {
 					: ", which the platform keeps private; they read it through its " + r.getter() + "(), as the game's own code does: ")
 					+ String.join(", ", classes));
 		});
+		writers.forEach((field, classes) -> {
+			Read r = reads.get(field);
+			notes.add(classes.size() + " class(es) write " + r.owner().replace('/', '.') + "." + r.name() + ", which the platform gave another type;"
+					+ " they write it as vanilla's type through Fabricated's " + r.setter() + "(): " + String.join(", ", classes));
+		});
 		return notes;
+	}
+
+	/** A class of the mod's jar as {@link #resolve} reads it: its superclass and its fields' {@code name:desc}. */
+	private record Outline(String superName, Set<String> fields) {
+		static Outline of(ClassNode node) {
+			Set<String> fields = new HashSet<>();
+			for (FieldNode f : node.fields) fields.add(f.name + ":" + f.desc);
+			return new Outline(node.superName, fields);
+		}
+	}
+
+	private static Outline outline(byte[] data) {
+		if (data == null) return null;
+		try {
+			ClassNode node = new ClassNode();
+			new ClassReader(data).accept(node, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+			return Outline.of(node);
+		} catch (RuntimeException e) {
+			return null;
+		}
+	}
+
+	private static byte[] readQuietly(ModTranslator.FileView read, String name) {
+		try {
+			return read.read(name);
+		} catch (ArchiveException e) {
+			return null;
+		}
 	}
 
 	/**
 	 * The private field an instruction reads, found as the JVM finds it: in the class it names, or a superclass that
-	 * doesn't declare the field itself (a read through a subclass of {@code Structure}, or in one of the mod's, names
-	 * the subclass). Null when it reads none.
+	 * doesn't declare the field itself (a read through a subclass of {@code Structure}, or one of the mod's own, from
+	 * that class or another of the mod's jar, names the subclass: {@code ownClasses}, the jar's classes by internal
+	 * name). Null when it reads none.
 	 */
-	private Read resolve(ClassNode node, FieldInsnNode field) {
+	private Read resolve(ClassNode node, FieldInsnNode field, Function<String, Outline> ownClasses) {
 		String member = field.name + ":" + field.desc;
 		String owner = field.owner;
 		for (int depth = 0; owner != null && depth < 64; depth++) {
@@ -171,9 +226,10 @@ final class PrivateFieldReads {
 			if (r != null) return r;
 			ClassIndex.ClassInfo info = game.get(owner);
 			if (info == null) {
-				// The mod's own class, read here, whose superclass may be the game's.
-				if (!owner.equals(node.name) || node.fields.stream().anyMatch(f -> (f.name + ":" + f.desc).equals(member))) return null;
-				owner = node.superName;
+				// A class of the mod's own, this one or another of its jar's, whose superclass may be the game's.
+				Outline own = owner.equals(node.name) ? Outline.of(node) : ownClasses.apply(owner);
+				if (own == null || own.fields().contains(member)) return null;
+				owner = own.superName();
 				continue;
 			}
 			if (info.fields().containsKey(member)) return null;
@@ -182,19 +238,21 @@ final class PrivateFieldReads {
 		return null;
 	}
 
-	/** Rewrites {@code node}'s reads, adding it to {@code readers} by field; whether it changed. */
-	boolean rewrite(ClassNode node, Map<String, Set<String>> readers) {
+	/** Rewrites {@code node}'s reads and bridged writes, adding it to {@code readers} or {@code writers} by field; whether it changed. */
+	private boolean rewrite(ClassNode node, Map<String, Set<String>> readers, Map<String, Set<String>> writers, Function<String, Outline> ownClasses) {
 		List<String> mixinTargets = ModTranslator.mixinTargets(node);
 		Function<String, Set<String>> classes = k -> new TreeSet<>();
 		boolean changed = false;
 		for (MethodNode method : node.methods) {
 			for (AbstractInsnNode insn : method.instructions.toArray()) {
-				if (insn.getOpcode() != Opcodes.GETFIELD) continue;
+				boolean write = insn.getOpcode() == Opcodes.PUTFIELD;
+				if (insn.getOpcode() != Opcodes.GETFIELD && !write) continue;
 				FieldInsnNode field = (FieldInsnNode) insn;
-				Read r = resolve(node, field);
-				if (r == null || mixinTargets.contains(r.owner())) continue;
-				method.instructions.set(insn, new MethodInsnNode(Opcodes.INVOKEVIRTUAL, r.owner(), r.getter(), "()" + r.desc(), false));
-				readers.computeIfAbsent(r.key(), classes).add(node.name.replace('/', '.'));
+				Read r = resolve(node, field, ownClasses);
+				if (r == null || mixinTargets.contains(r.owner()) || write && r.setter() == null) continue;
+				method.instructions.set(insn, write ? new MethodInsnNode(Opcodes.INVOKEVIRTUAL, r.owner(), r.setter(), "(" + r.desc() + ")V", false)
+						: new MethodInsnNode(Opcodes.INVOKEVIRTUAL, r.owner(), r.getter(), "()" + r.desc(), false));
+				(write ? writers : readers).computeIfAbsent(r.key(), classes).add(node.name.replace('/', '.'));
 				changed = true;
 			}
 		}

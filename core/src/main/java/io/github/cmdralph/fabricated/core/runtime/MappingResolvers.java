@@ -14,6 +14,12 @@ public final class MappingResolvers {
 	private MappingResolvers() {
 	}
 
+	/** What a resolver knows of the game classes this side of the game hasn't got (CORPUS-120). */
+	public interface SideClasses {
+		/** Whether Intermediary names the game class ({@code net.minecraft.class_746}) and this side hasn't got it. */
+		boolean otherSideOnly(String intermediaryClassName);
+	}
+
 	/** Unobfuscated Minecraft: every namespace is the runtime namespace {@code official}. */
 	public static MappingResolver identity() {
 		return new MappingResolver() {
@@ -56,7 +62,9 @@ public final class MappingResolvers {
 	 */
 	public static MappingResolver intermediary(LazyMappingTable mappings) {
 		Objects.requireNonNull(mappings, "mappings");
-		return new MappingResolver() {
+		abstract class SideAware implements MappingResolver, SideClasses {
+		}
+		return new SideAware() {
 			private MappingTable table() {
 				try {
 					return mappings.table();
@@ -79,6 +87,11 @@ public final class MappingResolvers {
 			public String mapClassName(String namespace, String className) {
 				if (!"intermediary".equals(namespace)) return className;
 				return table().mapClass(className.replace('.', '/')).replace('/', '.');
+			}
+
+			@Override
+			public boolean otherSideOnly(String intermediaryClassName) {
+				return table().otherSideOnly(intermediaryClassName.replace('.', '/'));
 			}
 
 			@Override

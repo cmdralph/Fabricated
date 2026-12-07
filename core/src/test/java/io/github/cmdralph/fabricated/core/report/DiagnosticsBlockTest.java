@@ -40,6 +40,52 @@ class DiagnosticsBlockTest {
 				Fabricated:  leaves this mixin out from the next launch (logs/fabric-bridge-report.txt says why)""", block);
 	}
 
+	/** CORPUS-129: on Forge, whose Mixin names no mod in a handler's name, the merged handler's mixin tells its mod. */
+	@Test
+	void aHandlerMergedIntoAGameClassIsNamedByItsMixinsPackage() {
+		StackTraceElement handler = new StackTraceElement("net.minecraft.world.level.block.state.BlockBehaviour$BlockStateBase$Cache",
+				"redirect$bin000$customCullingShape", "BlockBehaviour.java", 1476);
+		DiagnosticsBlock diagnostics = new DiagnosticsBlock(OWNERS, false,
+				frame -> frame.getMethodName().equals("redirect$bin000$customCullingShape") ? "com.example.lib.CacheMixin" : null);
+		Throwable thrown = new NullPointerException("the model");
+		thrown.setStackTrace(new StackTraceElement[] {handler});
+		assertEquals(List.of(LIB), diagnostics.entries(thrown, List.of(), null).stream().map(Entry::mod).toList());
+		assertEquals(List.of(), new DiagnosticsBlock(OWNERS, false).entries(thrown, List.of(), null), "without the marks, nothing is certain");
+	}
+
+	/** CORPUS-121: the mod whose code registered what the platform registered again, with its frame where it is shown. */
+	@Test
+	void aModThatRegisteredWhatThePlatformRegisteredAgainIsNamedWithIt() {
+		KnownLimits.Registrant byItsCode = new KnownLimits.Registrant(LEDGER, "com.github.quiltservertools.ledger.Ledger.onInitialize(Ledger.kt:40)",
+				"main", LIB, null);
+		String block = DiagnosticsBlock.render(List.of(new KnownLimits.RegisteredAgain(byItsCode, "minecraft:loot_condition_type", "forge:loot_table_id",
+				"").entry()), LAUNCH, "Known limit on NeoForge 1.21.1: (CORPUS-121)");
+		assertEquals("""
+				---- Fabricated: a Fabric mod was involved ----
+				Fabric mod:  Ledger (ledger) 1.3.5, ledger-1.3.5+1.21.1.jar
+				Registered:  forge:loot_table_id into minecraft:loot_condition_type, by its code as Example Lib's main entrypoint ran
+				Class:       com.github.quiltservertools.ledger.Ledger.onInitialize(Ledger.kt:40)
+				Loader:      NeoForge 21.1.200, Minecraft 1.21.1, Fabricated 0.6.0-beta.3
+				Fabricated:  Known limit on NeoForge 1.21.1: (CORPUS-121)""", block);
+		KnownLimits.Registrant asItRan = new KnownLimits.Registrant(LEDGER, null, "main", LEDGER, null);
+		assertTrue(DiagnosticsBlock.render(List.of(new KnownLimits.RegisteredAgain(asItRan, "minecraft:loot_condition_type", "forge:loot_table_id", "")
+				.entry()), LAUNCH, "").contains("\nRegistered:  forge:loot_table_id into minecraft:loot_condition_type, while its main entrypoint ran\nLoader:"),
+				"no frame shown");
+		assertEquals(LEDGER, new DiagnosticsBlock(OWNERS, false).modById("ledger"));
+		assertNull(new DiagnosticsBlock(OWNERS, false).modById("missing"));
+	}
+
+	/** CORPUS-121: a nested mod's bundling mod is the loaded top-level mod whose jar holds it, where that one is loaded. */
+	@Test
+	void aNestedModIsBundledByTheTopLevelModOfItsJar() {
+		Mod nested = new Mod("nested", "Nested", "1.0", "ledger-1.3.5+1.21.1.jar!/META-INF/jars/a.jar!/META-INF/jars/nested.jar");
+		Mod orphan = new Mod("orphan", "Orphan", "1.0", "gone.jar!/META-INF/jars/orphan.jar");
+		DiagnosticsBlock diagnostics = new DiagnosticsBlock(OWNERS, false);
+		assertSame(LEDGER, diagnostics.bundling(nested));
+		assertNull(diagnostics.bundling(LEDGER), "a top-level mod");
+		assertNull(diagnostics.bundling(orphan), "its top-level mod isn't loaded");
+	}
+
 	@Test
 	void fabricatedsVersionIsItsReleaseWithoutTheMinecraftVersionItsJarCarries() {
 		assertEquals("0.6.0-beta.3", new Launch("Forge", "61.2.4", "1.21.11", "0.6.0-beta.3+mc1.21.11").fabricatedVersion());

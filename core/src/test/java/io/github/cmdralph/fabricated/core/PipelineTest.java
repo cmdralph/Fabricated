@@ -2571,7 +2571,7 @@ class PipelineTest {
 				+ " Forge's Mixin doesn't apply (Mixin does from 0.8.6); Fabricated applies it as the mixin applies, as Mixin would (INTERFACE-1)"), report);
 		assertTrue(report.contains("@Inject handler atCall(Ljava/lang/Object;Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;)V is an"
 				+ " injector in an interface mixin, which Forge's Mixin doesn't apply (Mixin does from 0.8.6); Fabricated applies @Inject, @Redirect,"
-				+ " @ModifyConstant and @WrapOperation injectors itself, but not this one: its @At(INVOKE) names no method plainly (INTERFACE-1)"), report);
+				+ " @ModifyArg, @ModifyConstant and @WrapOperation injectors itself, but not this one: its @At(INVOKE) names no method plainly (INTERFACE-1)"), report);
 		assertTrue(report.contains("With its injectors made handlers Fabricated applies (INTERFACE-1), Mixin takes it for an accessor mixin and makes"
 				+ " net.minecraft.client.Tooltip implement it; it no longer extends net.minecraft.client.Tooltip, which would make that its own supertype"
 				+ " (CORPUS-76, CORPUS-96)"), report);

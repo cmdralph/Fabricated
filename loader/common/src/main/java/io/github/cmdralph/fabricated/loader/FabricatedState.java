@@ -23,10 +23,12 @@ import io.github.cmdralph.fabricated.core.config.FabricatedConfig;
 import io.github.cmdralph.fabricated.core.mixin.InvokerBridge;
 import io.github.cmdralph.fabricated.core.mixin.MixinFailures;
 import io.github.cmdralph.fabricated.core.report.DiagnosticsBlock;
+import io.github.cmdralph.fabricated.core.report.KnownLimits;
 import io.github.cmdralph.fabricated.core.report.Report;
 import io.github.cmdralph.fabricated.core.resolve.Candidate;
 import io.github.cmdralph.fabricated.core.runtime.FabricLoaderRuntime;
 import io.github.cmdralph.fabricated.core.runtime.ModContainerImpl;
+import io.github.cmdralph.fabricated.core.runtime.PlatformIdRegistrations;
 import io.github.cmdralph.fabricated.core.translate.DefaultBridge;
 import io.github.cmdralph.fabricated.core.translate.Interop;
 
@@ -52,6 +54,8 @@ public final class FabricatedState {
 	private final Map<String, Pipeline.LoadedMod> modsByFabricId;
 	/** The mods as the diagnostics block tells them apart, made when first needed (a failure). */
 	private volatile DiagnosticsBlock block;
+	/** The platform's entries registered again a report line named (CORPUS-121), once each. */
+	private final Set<String> reportedAgain = ConcurrentHashMap.newKeySet();
 	/** The mixins whose failure this launch recorded, at most {@link #MAX_FAILED}. */
 	private final Map<String, Failed> failed = new ConcurrentHashMap<>();
 	private static final int MAX_FAILED = 64;
@@ -250,7 +254,60 @@ public final class FabricatedState {
 		}
 		List<DiagnosticsBlock.Entry> entries = block().entries(thrown, more, first);
 		String outcome = first == null ? DiagnosticsBlock.UNCHANGED : held ? DiagnosticsBlock.LEFT_OUT : DiagnosticsBlock.NOT_RECORDED;
+		KnownLimits.RegisteredAgain again = first == null ? registeredAgain(thrown, more) : null;
+		if (again != null) {
+			List<DiagnosticsBlock.Entry> withMod = new ArrayList<>();
+			withMod.add(again.entry());
+			withMod.addAll(entries);
+			entries = withMod;
+			outcome = again.limit();
+			if (reportedAgain.add(again.registry() + " " + again.id())) {
+				result.report().line("Registries", again.limit());
+				writeReport();
+			}
+		}
 		return DiagnosticsBlock.render(entries, diagnostics.launch(), outcome);
+	}
+
+	/**
+	 * The platform's registration of its own entry that Fabric API's registry sync refused, the entry registered first as
+	 * a loaded Fabric mod's entrypoint ran, by that mod's code or another's (CORPUS-121), among the throwables and their
+	 * causes; or null.
+	 */
+	private KnownLimits.RegisteredAgain registeredAgain(Throwable thrown, List<Throwable> more) {
+		List<Throwable> all = new ArrayList<>(more);
+		if (thrown != null) all.add(0, thrown);
+		DiagnosticsBlock.Launch launch = diagnostics.launch();
+		for (Throwable t : all) {
+			KnownLimits.RegisteredAgain again = KnownLimits.ofRegisteredAgain(launch.loader(), launch.minecraftVersion(), t, (registry, id) -> {
+				PlatformIdRegistrations.Registration r = PlatformIdRegistrations.registrant(registry, id);
+				return r == null ? null : block().registrant(r.modId(), r.entrypoint(), r.frames());
+			});
+			if (again != null) return again;
+		}
+		return null;
+	}
+
+	/**
+	 * The mixin whose handler Mixin merged as the frame's method, from the {@code @MixinMerged} Mixin marks it with, read
+	 * off the loaded class through the thread's context class loader; null where that can't tell (CORPUS-129).
+	 */
+	private static String mergedFrom(StackTraceElement frame) {
+		try {
+			ClassLoader loader = Thread.currentThread().getContextClassLoader();
+			Class<?> owner = Class.forName(frame.getClassName(), false, loader != null ? loader : FabricatedState.class.getClassLoader());
+			for (java.lang.reflect.Method m : owner.getDeclaredMethods()) {
+				if (!m.getName().equals(frame.getMethodName())) continue;
+				for (java.lang.annotation.Annotation a : m.getDeclaredAnnotations()) {
+					if (a.annotationType().getName().equals("org.spongepowered.asm.mixin.transformer.meta.MixinMerged")) {
+						return (String) a.annotationType().getMethod("mixin").invoke(a);
+					}
+				}
+			}
+		} catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+			// The block names only what is certain.
+		}
+		return null;
 	}
 
 	/** The loaded Fabric mods as the diagnostics block tells them apart: their own packages and their mixin configs. */
@@ -268,7 +325,7 @@ public final class FabricatedState {
 			if (c.metadata().compatHints() != null) c.metadata().compatHints().mixinsOr(List.of()).forEach(m -> configs.add(m.config()));
 			owners.add(new DiagnosticsBlock.Owner(Pipeline.diagnosed(c), mod.translated().neoForgeId(), packages, configs));
 		}
-		b = new DiagnosticsBlock(owners, diagnostics.mixinNamesMods());
+		b = new DiagnosticsBlock(owners, diagnostics.mixinNamesMods(), FabricatedState::mergedFrom);
 		block = b;
 		return b;
 	}
