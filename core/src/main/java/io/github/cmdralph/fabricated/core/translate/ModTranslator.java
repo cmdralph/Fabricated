@@ -1837,10 +1837,11 @@ public final class ModTranslator {
 	 */
 	static AccessWidenerFile withOwnersMembers(AccessWidenerFile remapped, AccessWidenerFile intermediary, MappingTable table, Supertypes game) {
 		Map<Integer, String> runtimeNames = new HashMap<>();
+		Map<String, String> walked = new HashMap<>();
 		for (AccessWidenerFile.Entry e : intermediary.entries()) {
 			// A name every owner gives alike is the remapped text's already.
 			if (e.kind() == AccessWidenerFile.Kind.CLASS || table.mapMemberFlat(e.name()) != null) continue;
-			String runtime = e.kind() == AccessWidenerFile.Kind.METHOD ? ownersMethod(e.owner(), e.name(), e.descriptor(), table, game)
+			String runtime = e.kind() == AccessWidenerFile.Kind.METHOD ? ownersMethod(e.owner(), e.name(), e.descriptor(), table, game, walked)
 					: table.mapPlainField(e.owner(), e.name());
 			if (runtime == null && e.kind() == AccessWidenerFile.Kind.FIELD) runtime = table.ownQualifiedMember(e.owner(), e.name(), e.descriptor());
 			if (runtime != null) runtimeNames.put(e.line(), runtime);
@@ -1864,10 +1865,21 @@ public final class ModTranslator {
 	/**
 	 * The runtime name of a method an access widener's line names (intermediary owner and descriptor), or null: its owner's
 	 * own, else, for an override, the one the nearest supertype Intermediary lists it at gives it.
+	 *
+	 * @param walked the names the walks of the owners' supertypes found (null where none), by owner, name and descriptor:
+	 *               a file naming a method of a class many times walks them once
 	 */
-	private static String ownersMethod(String owner, String name, String desc, MappingTable table, Supertypes game) {
+	private static String ownersMethod(String owner, String name, String desc, MappingTable table, Supertypes game, Map<String, String> walked) {
 		String plain = table.ownPlainMethod(owner, name, desc);
 		if (plain != null || !table.isQualifiedMember(name, desc)) return plain;
+		String key = owner + '.' + name + desc;
+		if (walked.containsKey(key)) return walked.get(key);
+		String found = walk(owner, name, desc, table, game);
+		walked.put(key, found);
+		return found;
+	}
+
+	private static String walk(String owner, String name, String desc, MappingTable table, Supertypes game) {
 		ArrayDeque<String> types = new ArrayDeque<>();
 		Set<String> seen = new HashSet<>();
 		types.add(owner);
