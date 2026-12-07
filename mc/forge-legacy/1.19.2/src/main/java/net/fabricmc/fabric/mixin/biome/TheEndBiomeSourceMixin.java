@@ -58,8 +58,10 @@ public class TheEndBiomeSourceMixin extends BiomeSourceMixin {
 	/**
 	 * Fabricated: Forge 43 keeps a biome source's biomes behind a lazy supplier, whose set a Fabric mod's read of vanilla's
 	 * field gets too ({@code BiomeSourcePossibleBiomesBridgeMixin}), where upstream adds the custom End biomes to vanilla's
-	 * set at each read: they go into the set the supplier gives, itself, at each read, so a set written before the game
-	 * first reads it, a read of vanilla's field, the game's own and an in-place change of it see the one set, as on Fabric.
+	 * set at each read: they go into the set the supplier gives, itself, at each read where it lacks them, so a set
+	 * written before the game first reads it, a read of vanilla's field, the game's own and an in-place change of it see
+	 * the one set, as on Fabric. A set holding them already is left as it is: fastutil's {@code addAll}, on Forge's own
+	 * set, makes room for every biome it is handed before it finds them there, so it grew the set's table at a later read.
 	 */
 	@Override
 	protected Set<Holder<Biome>> fabric_modifyBiomeSet(Set<Holder<Biome>> biomes) {
@@ -67,7 +69,11 @@ public class TheEndBiomeSourceMixin extends BiomeSourceMixin {
 			hasCheckedForModifiedSet = true;
 			biomeSetModified = !overrides.get().customBiomes.isEmpty();
 		}
-		if (biomeSetModified) biomes.addAll(overrides.get().customBiomes);
+		if (biomeSetModified) {
+			for (Holder<Biome> biome : overrides.get().customBiomes) {
+				if (!biomes.contains(biome)) biomes.add(biome);
+			}
+		}
 		return biomes;
 	}
 }
