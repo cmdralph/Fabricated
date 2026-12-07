@@ -3,7 +3,7 @@
 What changed, and how it was verified, newest first. What is open and what comes next is in
 [`roadmap.md`](roadmap.md); this file is the history.
 
-## 2026-12-07: ImmediatelyFast's access widener on Forge 43, members Minecraft ships under their official names (CORPUS-130)
+## 2026-12-07: ImmediatelyFast's access widener on Forge 43, members Minecraft ships under their official names, members the platforms name apart (CORPUS-130, REMAP-7)
 
 - **CORPUS-130** (P0 on Forge 43 clients with ImmediatelyFast 1.4), fixed: a Fabric mod's access widener or class
   tweaker line naming a member by the official name Minecraft ships it under, which Forge renames, applies to that
@@ -11,14 +11,25 @@ What changed, and how it was verified, newest first. What is open and what comes
   the rendering classes Minecraft ships unobfuscated (`com.mojang.blaze3d`), and on Forge 1.19.2 and 1.20.1 those for
   the methods Minecraft keeps under their official names (a functional interface's `create` or `codec`). ImmediatelyFast
   1.4's lines opening `GlStateManager.BLEND`, `DEPTH` and `RenderSystem.shaderLightDirections` apply, where its read of
-  `BLEND` crashed the client as it drew its first frame in a world (`IllegalAccessError`); UNVERIFIED in game. A line
-  naming a member the class inherits is still left out, as Fabric's widener changes only the class's own, the report
-  saying so. On NeoForge and Forge 52 and 61 to 66, whose games keep the official names, wideners apply as before.
-- **Verified:** core's tests, the new pipeline test failing without the change, CI's script tests and the mixin
-  inventory on `main` and `forge-legacy`; Forge 43's server part, whose new check of the test mod's widener failed
-  without the change (`IllegalAccessError`) and passes with it, the report otherwise as before; Forge 47's and NeoForge
-  1.21.1's server parts, their checks and reports as before (local runs). No member line of Fabric API 0.77's or
-  0.92's access wideners names a member Forge renames from its official name.
+  `BLEND` crashed the client as it drew its first frame in a world (`IllegalAccessError`); UNVERIFIED in game. On
+  Forge 1.19.2 and 1.20.1 a line making a method Minecraft keeps under its official name extendable (a dispenser
+  behaviour's `dispense`) lets a mod's class override it. A line naming a member the class inherits is still left out,
+  as Fabric's widener changes only the class's own, the report naming the member as the line does. On NeoForge and
+  Forge 52 and 61 to 66, whose games keep the official names, those lines apply as before.
+- **REMAP-7** (P1), fixed: a Fabric mod's access widener or class tweaker line naming a member by an Intermediary name
+  that the platform's names give to more than one member applies to the line's member. Such lines were left out, the
+  report saying the member didn't exist: on NeoForge 1.21.1, 16 such members, among them `ServerLevel.sleepStatus` and
+  `ServerPlayer.textFilteringEnabled`; on Forge 1.19.2 and 1.20.1, 89 and 101, among them the records' fields and
+  their accessors. No mod is known to have hit it; UNVERIFIED in game.
+- **Verified:** core's tests, the pipeline test failing without each change, CI's script tests and the mixin
+  inventory on `main` and `forge-legacy`; Forge 43's server part, whose check of the test mod's widener opening a field
+  failed without the change (`IllegalAccessError`) and passes with it; Forge 43's and 47's, whose check of the test
+  mod's class overriding the method its widener makes extendable failed without the change
+  (`IncompatibleClassChangeError`) and passes with it; their reports otherwise as before; NeoForge 1.21.1's server
+  part, its checks and report as before (local runs). No member line of Fabric API 0.77's or 0.92's access wideners
+  names a member Forge renames from its official name. In MCPConfig's 1.19.2 jar of the client's and the server's
+  classes in Forge 43's names, every member a widener line can name, by its official or its Intermediary name, takes
+  the name that jar declares; ImmediatelyFast 1.4's lines all name members of that jar.
 
 ## 2026-12-01: BCLib's worlds on Forge 43, MoreCulling's known limit, and the stop naming whose code registered Forge's entry (CORPUS-121, CORPUS-128, CORPUS-129)
 
