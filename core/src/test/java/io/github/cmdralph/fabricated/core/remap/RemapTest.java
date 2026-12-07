@@ -533,33 +533,6 @@ class RemapTest {
 	}
 
 	@Test
-	void anAccessWidenersMemberTakesTheNameAReferenceThroughItsOwnerTakes() throws Exception {
-		// CORPUS-130: an access widener's line names its owner, member and descriptor apart, so its member the runtime renames
-		// from an official name is named as a reference through that owner is: the owner's own, else its nearest
-		// supertype's that has it; where no one name is known, none.
-		String gl = "com/mojang/blaze3d/platform/GlStateManager";
-		String child = gl + "Child";
-		String tiny = TINY + "CLASS\tc\tnet/minecraft/class_4\nCLASS\td\tnet/minecraft/class_5\nCLASS\th\tnet/minecraft/class_9\n";
-		String tsrg2 = TSRG2 + gl + " net/minecraft/src/C_3112_ 3112\n\tBLEND f_84066_ 84066\n\t_enableBlend ()V m_84525_ 84525\n"
-				+ "c net/minecraft/src/C_4_ 4\n\topen (Ljava/lang/String;)La; m_1_ 1\nd net/minecraft/src/C_5_ 5\n\topen (Ljava/lang/String;)La; m_2_ 2\n"
-				+ "h net/minecraft/src/C_9_ 9\n";
-		MappingTable t = MappingComposer.composeSrg(new StringReader(tiny), new StringReader(tsrg2), null);
-		IntermediaryRemapper names = new IntermediaryRemapper(t, name -> name.equals(child) ? List.of(gl) : null);
-		String blend = "L" + gl + "$class_1017;";
-		assertEquals("f_84066_", names.plainMember(gl, "BLEND", blend));
-		assertEquals("m_84525_", names.plainMember(gl, "_enableBlend", "()V"));
-		assertEquals("f_84066_", names.plainMember(child, "BLEND", blend), "a field its owner inherits: its supertype's name");
-		assertEquals("m_84525_", names.plainMember(child, "_enableBlend", "()V"), "and a method");
-		assertEquals("m_1_", names.plainMember("net/minecraft/class_4", "open", "(Ljava/lang/String;)Lnet/minecraft/class_1;"),
-				"a method of a class Intermediary names (PLAIN-1)");
-		assertNull(names.plainMember("net/minecraft/class_9", "open", "(Ljava/lang/String;)Lnet/minecraft/class_1;"),
-				"neither declared nor inherited, and the classes that declare it name it apart: no one name");
-		assertNull(names.plainMember(gl, "_enableBlend", "(I)V"), "another descriptor");
-		assertNull(names.plainMember("net/minecraft/class_1", "field_10", "Lnet/minecraft/class_2;"), "an intermediary name, which the text's remapping maps");
-		assertNull(new IntermediaryRemapper(table(), Supertypes.NONE).plainMember(gl, "BLEND", blend), "Mojang's names rename none");
-	}
-
-	@Test
 	void aSelectorByNameAloneKeepsPickingTheOneOverloadMixinPicksOnForge47(@TempDir Path tmp) throws Exception {
 		// PLAIN-2 on Forge 47's table, which has plain methods and no plain fields: a Fabric mixin's @Inject(method =
 		// "getElement") into LootDataResolver, whose two overloads Intermediary leaves under that name and SRG names apart.

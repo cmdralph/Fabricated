@@ -163,22 +163,6 @@ public final class IntermediaryRemapper extends Remapper {
 	}
 
 	/**
-	 * The runtime name of a field or method Intermediary leaves under its official name and the runtime renames, as a
-	 * reference to it through {@code owner} gets it ({@link #mapFieldName}, {@link #mapMethodName}): the owner's own, else
-	 * the one the nearest of its supertypes that has it gives it; null where the runtime keeps the name, or no one name is
-	 * known to be the member's. An access widener's line names its owner, member and descriptor apart, which no remapping
-	 * of its text reads as one reference: ImmediatelyFast's line widening {@code GlStateManager.BLEND} kept the name, which
-	 * Forge 43 has as {@code f_84066_}, and was left out (CORPUS-130).
-	 *
-	 * @param owner      intermediary internal name of the owner
-	 * @param descriptor intermediary descriptor: a method's, or a field's
-	 */
-	public String plainMember(String owner, String name, String descriptor) {
-		if (isIntermediaryMember(name)) return null;
-		return descriptor.startsWith("(") ? plainMethod(owner, name, descriptor) : plainField(owner, name);
-	}
-
-	/**
 	 * For the mixin's own member, the runtime name its targets give it, its own name where they name it apart (noted), or
 	 * null where none has it or this is no mixin's class.
 	 */

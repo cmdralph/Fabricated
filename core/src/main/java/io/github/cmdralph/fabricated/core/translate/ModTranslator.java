@@ -84,7 +84,6 @@ import io.github.cmdralph.fabricated.core.mixin.PreflightFinding;
 import io.github.cmdralph.fabricated.core.mixin.PreflightFinding.Severity;
 import io.github.cmdralph.fabricated.core.mixin.Refmap;
 import io.github.cmdralph.fabricated.core.remap.GameMethods;
-import io.github.cmdralph.fabricated.core.remap.IntermediaryRemapper;
 import io.github.cmdralph.fabricated.core.remap.JarRemapper;
 import io.github.cmdralph.fabricated.core.remap.MappingException;
 import io.github.cmdralph.fabricated.core.remap.MappingTable;
@@ -233,13 +232,12 @@ public final class ModTranslator {
 				List<String> notes = new ArrayList<>();
 				TokenRemapper tokens = null;
 				MappingTable table = null;
-				// The game's classes, which the mod's may inherit from (CORPUS-86).
-				Supertypes game = Supertypes.NONE;
 				if (env.namespace() == Namespace.INTERMEDIARY) {
 					table = mappings();
 					tokens = new TokenRemapper(table);
 					Set<String> refmaps = collectRefmapPaths(candidate.metadata(), archive);
-					if (env.game() != null) game = Supertypes.ofRuntime(env.game()::supertypes, table);
+					// The game's classes, which the mod's may inherit from (CORPUS-86).
+					Supertypes game = env.game() == null ? Supertypes.NONE : Supertypes.ofRuntime(env.game()::supertypes, table);
 					// And their methods' order, which a mixin's selector by a name alone picks from (PLAIN-2).
 					GameMethods methods = env.game() == null ? GameMethods.NONE : GameMethods.ofClasses(env.game()::readNode);
 					JarRemapper.Result result = new JarRemapper(table, game, methods).remap(archive, refmaps);
@@ -364,10 +362,8 @@ public final class ModTranslator {
 					} else {
 						String text = new String(data, StandardCharsets.UTF_8);
 						AccessWidenerFile parsed = AccessWidenerParser.parse(tokens != null ? tokens.remap(text) : text);
-						// Where the runtime renames members Intermediary leaves under their official names (SRG's, Forge 43 and 47).
-						if (table != null && table.hasPlainMembers()) {
-							parsed = withPlainMembers(parsed, AccessWidenerParser.parse(text), new IntermediaryRemapper(table, game));
-						}
+						// The members its text's remapping can't name without their owner (CORPUS-130, REMAP-7).
+						if (table != null) parsed = withOwnersMembers(parsed, AccessWidenerParser.parse(text), table);
 						checkNamespace(parsed.namespace(), candidate);
 						checkEnumExtensions(parsed, candidate, enumEntries, enumTargets);
 						AccessTransformerConverter.Result at = AccessTransformerConverter.convert(parsed, env.game(),
@@ -1818,32 +1814,40 @@ public final class ModTranslator {
 	}
 
 	/**
-	 * An access widener's or class tweaker's entries, each member Intermediary leaves under its official name and the
-	 * runtime renames named as the mod's classes name it ({@link IntermediaryRemapper#plainMember}), by the owner and
-	 * descriptor the file gives it in Intermediary's names. Remapping the file's text maps such a member only in a
-	 * reference naming its owner ({@code Lowner;name:desc}), and a line names owner, member and descriptor apart: Forge 43
-	 * has {@code GlStateManager.BLEND} as {@code f_84066_}, so ImmediatelyFast 1.4's line widening it kept the official
-	 * name, the converter found no such field and left the line out, and its read of the field threw IllegalAccessError
-	 * (CORPUS-130). A member the owner inherits takes the name of its supertype's, as a reference through the owner does,
-	 * and the converter then leaves the line out as naming no member of the class: Fabric's widener changes only the
-	 * class's own.
+	 * An access widener's or class tweaker's entries, each member under the name its line's owner gives it at runtime, by
+	 * the owner and descriptor the file gives it in Intermediary's names. Remapping the file's text maps a member by its
+	 * name alone, or by its owner only in a reference naming it ({@code Lowner;name:desc}), and a line names owner, member
+	 * and descriptor apart. So two kinds of member kept the file's name, and the converter, finding no such member, left
+	 * the line out: one Intermediary leaves under its official name and the runtime renames (Forge 43 has
+	 * {@code GlStateManager.BLEND} as {@code f_84066_}, whose line in ImmediatelyFast 1.4 let its read of the field throw
+	 * IllegalAccessError, CORPUS-130), and an intermediary name the runtime gives apart per owner (REMAP-5's record
+	 * component, whose field and accessor SRG names apart; REMAP-7). A line whose owner doesn't declare the member is left
+	 * out all the same, as Fabric's widener changes only the class's own members; an official name keeps the file's.
 	 *
 	 * @param remapped     the file, its text remapped
 	 * @param intermediary the same file in the mod's own names
 	 */
-	static AccessWidenerFile withPlainMembers(AccessWidenerFile remapped, AccessWidenerFile intermediary, IntermediaryRemapper names) {
+	static AccessWidenerFile withOwnersMembers(AccessWidenerFile remapped, AccessWidenerFile intermediary, MappingTable table) {
 		Map<Integer, String> runtimeNames = new HashMap<>();
 		for (AccessWidenerFile.Entry e : intermediary.entries()) {
-			String runtime = e.name() == null ? null : names.plainMember(e.owner(), e.name(), e.descriptor());
-			if (runtime != null) runtimeNames.put(e.line(), runtime);
+			if (e.kind() == AccessWidenerFile.Kind.CLASS) continue;
+			String plain = e.kind() == AccessWidenerFile.Kind.METHOD ? table.ownPlainMethod(e.owner(), e.name(), e.descriptor())
+					: table.mapPlainField(e.owner(), e.name());
+			runtimeNames.put(e.line(), plain != null ? plain : table.mapMember(e.owner(), e.name(), e.descriptor()));
 		}
-		if (runtimeNames.isEmpty()) return remapped;
 		List<AccessWidenerFile.Entry> entries = new ArrayList<>(remapped.entries().size());
+		boolean renamed = false;
 		for (AccessWidenerFile.Entry e : remapped.entries()) {
 			String runtime = runtimeNames.get(e.line());
-			entries.add(runtime == null ? e : new AccessWidenerFile.Entry(e.access(), e.kind(), e.owner(), runtime, e.descriptor(), e.line()));
+			if (runtime == null || runtime.equals(e.name())) {
+				entries.add(e);
+			} else {
+				entries.add(new AccessWidenerFile.Entry(e.access(), e.kind(), e.owner(), runtime, e.descriptor(), e.line()));
+				renamed = true;
+			}
 		}
-		return new AccessWidenerFile(remapped.format(), remapped.namespace(), List.copyOf(entries), remapped.injectedInterfaces(), remapped.enumExtensions());
+		return !renamed ? remapped
+				: new AccessWidenerFile(remapped.format(), remapped.namespace(), List.copyOf(entries), remapped.injectedInterfaces(), remapped.enumExtensions());
 	}
 
 	private void checkNamespace(String namespace, Candidate candidate) throws TranslationException {

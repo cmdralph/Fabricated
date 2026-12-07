@@ -1211,8 +1211,12 @@ class PipelineTest {
 	 * them out, and ImmediatelyFast's read of {@code BLEND} threw IllegalAccessError. Each member form the parser takes, in
 	 * an access widener and a class tweaker, widens the member under the runtime's name; so does a method of a class
 	 * Intermediary names that it leaves under its official name (PLAIN-1, as on Forge 47). A line naming a class that
-	 * inherits the member takes the name its supertype gives it and is left out, as Fabric's widener changes only the
-	 * class's own members. With Mojang's names (NeoForge's table, which renames none of them) the lines are as before.
+	 * inherits the member keeps the file's name and is left out, as Fabric's widener changes only the class's own
+	 * members. With Mojang's names (NeoForge's table, which renames none of them) the lines are as before.
+	 *
+	 * <p>REMAP-7: an intermediary name the runtime gives apart per owner (REMAP-5's record component, whose field and
+	 * accessor SRG names apart; a method whose overrides Mojang names apart) is found by its line's owner and descriptor,
+	 * on either table. A class tweaker's interface injections and enum extensions stay as they are.
 	 */
 	@Test
 	void anAccessWidenersMembersTheRuntimeRenamesFromTheirOfficialNamesAreWidened(@TempDir Path game) throws Exception {
@@ -1220,14 +1224,17 @@ class PipelineTest {
 		String rs = "com/mojang/blaze3d/systems/RenderSystem";
 		String child = gl + "Child";
 		String tiny = "v1\tofficial\tintermediary\nCLASS\ta\tnet/minecraft/class_1\nCLASS\t" + gl + "$a\t" + gl + "$class_1017\n"
-				+ "METHOD\ta\t()V\tb\tmethod_7\n";
-		String srg = "tsrg2 obf srg id\na net/minecraft/src/C_1_ 1\n\tb ()V m_7_ 7\n\topen (Ljava/lang/String;)La; m_247679_ 247679\n"
+				+ "METHOD\ta\t()V\tb\tmethod_7\nCLASS\tc\tnet/minecraft/class_5\nFIELD\tc\tZ\ta\tcomp_9\nMETHOD\tc\t()Z\ta\tcomp_9\n"
+				+ "METHOD\ta\t()V\td\tmethod_8\nMETHOD\tc\t()V\td\tmethod_8\nCLASS\te\tnet/minecraft/class_6\nCLASS\tg\tnet/minecraft/class_7\n";
+		String srg = "tsrg2 obf srg id\na net/minecraft/src/C_1_ 1\n\tb ()V m_7_ 7\n\topen (Ljava/lang/String;)La; m_247679_ 247679\n\td ()V m_8_ 8\n"
+				+ "c net/minecraft/src/C_5_ 5\n\ta f_9_ 9\n\ta ()Z m_9_ 9\n\td ()V m_8_ 8\ne net/minecraft/src/C_6_ 6\ng net/minecraft/src/C_7_ 7\n"
 				+ gl + " net/minecraft/src/C_3112_ 3112\n\tBLEND f_84066_ 84066\n\tDEPTH f_84067_ 84067\n\t_enableBlend ()V m_84525_ 84525\n"
 				+ "\t_blendFunc (II)V m_84328_ 84328\n" + gl + "$a net/minecraft/src/C_3112_$C_3115_ 3115\n"
 				+ rs + " net/minecraft/src/C_3_ 3\n\tshaderLightDirections f_157150_ 157150\n"
 				+ "\tsetShader (Ljava/util/function/Supplier;)V m_157427_ 157427\n\tinitRenderer (IZ)V m_69580_ 69580\n";
-		String mojang = "net.minecraft.world.Thing -> a:\n    void tick() -> b\n"
-				+ gl.replace('/', '.') + "$BlendState -> " + gl.replace('/', '.') + "$a:\n";
+		String mojang = "net.minecraft.world.Thing -> a:\n    void tick() -> b\n    void alpha() -> d\n"
+				+ gl.replace('/', '.') + "$BlendState -> " + gl.replace('/', '.') + "$a:\n"
+				+ "net.minecraft.world.Flags -> c:\n    boolean flag -> a\n    boolean flag() -> a\n    void beta() -> d\nnet.minecraft.world.Kind -> e:\nnet.minecraft.world.SubThing -> g:\n";
 		MappingTable forge43 = MappingComposer.composeSrg(new StringReader(tiny), new StringReader(srg), new StringReader(mojang));
 		MappingTable neoForge = MappingComposer.compose(new StringReader(tiny), new StringReader(mojang));
 		assertFalse(neoForge.hasPlainMembers(), "Mojang's names keep the official ones");
@@ -1244,16 +1251,24 @@ class PipelineTest {
 				"transitive-extendable method " + rs + " initRenderer (IZ)V",
 				"accessible method net/minecraft/class_1 open (Ljava/lang/String;)Lnet/minecraft/class_1;",
 				"accessible method net/minecraft/class_1 method_7 ()V",
-				"accessible field " + child + " BLEND " + blend, "");
+				"accessible field " + child + " BLEND " + blend,
+				"mutable field net/minecraft/class_5 comp_9 Z",
+				"accessible method net/minecraft/class_5 comp_9 ()Z",
+				"accessible method net/minecraft/class_5 method_8 ()V",
+				"accessible method net/minecraft/class_7 open (Ljava/lang/String;)Lnet/minecraft/class_1;", "");
+		// A class tweaker's alone.
+		String tweaks = "inject-interface net/minecraft/class_1 com/tweaker/Marker\nextend-enum net/minecraft/class_6 EXTRA\n";
 
 		for (boolean onForge43 : List.of(true, false)) {
 			Path dir = Files.createDirectories(game.resolve(onForge43 ? "forge43" : "neoforge"));
 			Path mods = Files.createDirectories(dir.resolve("mods"));
 			List<Path> jars = new ArrayList<>();
-			for (String header : List.of("accessWidener v2 intermediary", "classTweaker v1 intermediary")) {
-				String id = header.startsWith("class") ? "tweaker" : "widener";
+			for (String header : List.of("accessWidener v2 intermediary", "classTweaker v2 intermediary")) {
+				boolean tweaker = header.startsWith("class");
+				String id = tweaker ? "tweaker" : "widener";
 				jars.add(TestJars.create().fabricModJson(TestJars.modJson(id, "1.0", "\"accessWidener\":\"" + id + ".accesswidener\""))
-						.text(id + ".accesswidener", header + "\n" + lines).write(mods.resolve(id + ".jar")));
+						.text(id + ".accesswidener", header + "\n" + lines + (tweaker ? tweaks : ""))
+						.bytes("com/tweaker/Marker.class", itf("com/tweaker/Marker", List.of(), null, null)).write(mods.resolve(id + ".jar")));
 			}
 			MappingTable table = onForge43 ? forge43 : neoForge;
 			Pipeline.Result result = Pipeline.run(input(dir, jars, Namespace.INTERMEDIARY, blaze3dGame(onForge43),
@@ -1270,7 +1285,10 @@ class PipelineTest {
 					"protected-f com.mojang.blaze3d.systems.RenderSystem " + (onForge43 ? "m_157427_" : "setShader") + "(Ljava/util/function/Supplier;)V",
 					"protected-f com.mojang.blaze3d.systems.RenderSystem " + (onForge43 ? "m_69580_" : "initRenderer") + "(IZ)V",
 					"public net.minecraft.world.Thing " + (onForge43 ? "m_247679_" : "open") + "(Ljava/lang/String;)Lnet/minecraft/world/Thing;",
-					"public net.minecraft.world.Thing " + (onForge43 ? "m_7_" : "tick") + "()V");
+					"public net.minecraft.world.Thing " + (onForge43 ? "m_7_" : "tick") + "()V",
+					"private-f net.minecraft.world.Flags " + (onForge43 ? "f_9_" : "flag"),
+					"public net.minecraft.world.Flags " + (onForge43 ? "m_9_" : "flag") + "()Z",
+					"public net.minecraft.world.Flags " + (onForge43 ? "m_8_" : "beta") + "()V");
 			for (Pipeline.LoadedMod mod : result.mods()) {
 				String at;
 				try (SafeArchive overlay = SafeArchive.open(mod.translated().overlay(), ArchiveLimits.DEFAULTS)) {
@@ -1279,8 +1297,12 @@ class PipelineTest {
 				Set<String> members = at.lines().filter(l -> !l.startsWith("#") && l.indexOf(' ') != l.lastIndexOf(' ')).collect(Collectors.toSet());
 				assertEquals(expected, members, mod.translated().candidate().id() + (onForge43 ? " on Forge 43: " : " on NeoForge: ") + at);
 				List<String> leftOut = mod.translated().notes().stream().filter(n -> n.contains("does not exist")).toList();
-				assertEquals(List.of("line 12: field " + child + "." + field + " does not exist; ignored"), leftOut,
-						"the line naming a class that inherits the field, under the supertype's name, and no other");
+				assertEquals(List.of("line 12: field " + child + ".BLEND does not exist; ignored",
+						"line 16: method net/minecraft/world/SubThing.open(Ljava/lang/String;)Lnet/minecraft/world/Thing; does not exist; ignored"), leftOut,
+						"the lines naming a class that inherits the member, under the file's name, and no other");
+				boolean tweaker = mod.translated().candidate().id().equals("tweaker");
+				assertEquals(tweaker ? List.of("net/minecraft/world/Thing com/tweaker/Marker") : List.of(),
+						mod.translated().injectedInterfaces().stream().map(ii -> ii.target() + " " + ii.interfaceName()).toList(), "the tweaker's injection");
 			}
 		}
 	}
@@ -1299,12 +1321,17 @@ class PipelineTest {
 						new Object[][] {{hidden, srg ? "m_84525_" : "_enableBlend", "()V"}, {hidden, srg ? "m_84328_" : "_blendFunc", "(II)V"}}),
 				gl + "$BlendState", TestJars.emptyClass(gl + "$BlendState", "java/lang/Object"),
 				gl + "Child", TestJars.emptyClass(gl + "Child", gl),
+				"net/minecraft/world/SubThing", TestJars.emptyClass("net/minecraft/world/SubThing", TARGET),
+				"net/minecraft/world/Flags", gameClass("net/minecraft/world/Flags", "java/lang/Object",
+						new Object[][] {{Opcodes.ACC_PRIVATE | Opcodes.ACC_FINAL, srg ? "f_9_" : "flag", "Z"}},
+						new Object[][] {{Opcodes.ACC_PRIVATE, srg ? "m_9_" : "flag", "()Z"}, {Opcodes.ACC_PRIVATE, srg ? "m_8_" : "beta", "()V"}}),
 				rs, gameClass(rs, "java/lang/Object", new Object[][] {{hidden, srg ? "f_157150_" : "shaderLightDirections", "[L" + TARGET + ";"}},
 						new Object[][] {{Opcodes.ACC_PRIVATE | Opcodes.ACC_FINAL, srg ? "m_157427_" : "setShader", "(Ljava/util/function/Supplier;)V"},
 								{hidden, srg ? "m_69580_" : "initRenderer", "(IZ)V"}}),
 				TARGET, gameClass(TARGET, "java/lang/Object", new Object[0][],
 						new Object[][] {{Opcodes.ACC_PRIVATE, srg ? "m_7_" : "tick", "()V"},
-								{Opcodes.ACC_PRIVATE, srg ? "m_247679_" : "open", "(Ljava/lang/String;)L" + TARGET + ";"}}));
+								{Opcodes.ACC_PRIVATE, srg ? "m_247679_" : "open", "(Ljava/lang/String;)L" + TARGET + ";"},
+								{Opcodes.ACC_PRIVATE, srg ? "m_8_" : "alpha", "()V"}}));
 	}
 
 	/** A class with these fields and methods, each its access, name and descriptor; the methods' bodies throw. */
