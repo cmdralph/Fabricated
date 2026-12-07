@@ -2079,8 +2079,9 @@ by the server runs (the colours, screens, key mappings and config screens by the
   does: Friends and Foes' mixin puts its particles' providers into Forge's map by raw id, which a Forge 43 client
   otherwise stopped on ("Redundant texture list for particle friendsandfoes:totem_of_freezing"; client run, CORPUS-123).
   Where the bridge gives a stand-in of Forge's value (the particle providers by raw id) and the mixin hands what it
-  reads on, the mixin stays left out, the report saying why: Fabric API's registry sync hands the providers to its
-  tracker, which would re-key them as raw ids are remapped, where Forge's map by id needs none.
+  reads on, or keeps a view of it past the call, the mixin stays left out, the report saying why: Fabric API's registry
+  sync hands the providers to its tracker, which would re-key them as raw ids are remapped, where Forge's map by id
+  needs none.
 - **Registry aliases:** an old name a Fabric mod keeps for a renamed entry with Fabric API's `FabricRegistry.addAlias`
   names that entry in the registries Forge manages, in their lookups by name and by key (which a data pack's references
   go through) and in Forge's own registry, its snapshots and its sync to clients (all five, with Fabric API; server
