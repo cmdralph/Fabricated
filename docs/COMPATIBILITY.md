@@ -137,8 +137,9 @@ Notes:
 24. The corpus runs (informational, in extended runs) take each mod's newest Fabric build for 1.19.2, Create's Fabric
     build left out on Forge 43, and MoreCulling's from its client corpus, known limits there (CORPUS-121, CORPUS-129).
     On Forge 43 the main corpus server reaches its world, the test mod's check of the language adapters' order its one
-    failed check (CORPUS-122); the client corpus's client joins its world and crashes as it draws the HUD,
-    ImmediatelyFast 1.4's access widener entries for the game's unobfuscated rendering classes left out (CORPUS-130).
+    failed check (CORPUS-122); the client corpus's client joins its world, where ImmediatelyFast 1.4 crashed it as it
+    drew the HUD, its access widener's entries for the game's unobfuscated rendering classes left out: they now apply,
+    UNVERIFIED in game (CORPUS-130).
     The advanced corpus server makes its world with BCLib 2.1, BetterNether and BetterEnd (CORPUS-128), Better Combat's
     main entrypoint failing beside First-person Model, as on Fabric (CORPUS-120); the advanced client's integrated
     server makes its world, and the client is disconnected as it joins it (CORPUS-131). What failed Wilder Wild,
@@ -2067,9 +2068,9 @@ by the server runs (the colours, screens, key mappings and config screens by the
   `NoSuchFieldError` as it was made. What the bridge reads is the set the game reads, an End source's custom biomes too,
   which Fabric API's biome module puts into that set itself at each read where it lacks them, so a change in place and
   a set written read back as on Fabric, a set written before the game first reads it is the one the game reads, and a
-  later read leaves the set as it is; a mod's override of
-  `possibleBiomes()`, or a hook of it, reading the set reads it without calling the method again (server run). A mixin's `@Shadow` of the set reads and
-  writes it through the bridge as well: TerraBlender 2.0 appends its regions' biomes so (CORPUS-123).
+  later read leaves the set as it is; a mod's override of `possibleBiomes()`, or a hook of it, reading the set reads it
+  without calling the method again (server run). A mixin's `@Shadow` of the set reads and writes it through the bridge
+  as well: TerraBlender 2.0 appends its regions' biomes so (CORPUS-123).
 - **The data pack registries (Forge 43):** a Fabric mod's mixin replacing vanilla's map of the data pack registries with
   a copy, as BCLib 2.1's does to add its surface rules' registry, keeps the data pack registries Forge and Forge mods
   add to that map later: Forge's own map gets the mod's entries, and the field keeps Forge's view of it (server run;
@@ -2651,12 +2652,6 @@ instead.
   {forge:split} already registered"). The diagnostics block, in the log and the crash report, names MoreCulling. On
   Fabric the caches are rebuilt before the block renderer exists and after the models are baked, never in between.
   MoreCulling 0.24 loads on Forge 1.20.1 (CORPUS-129).
-- **ImmediatelyFast 1.4 on a client (Forge 1.19.2), open.** Fabric mods name the members of the rendering classes
-  Minecraft ships unobfuscated (`com.mojang.blaze3d`) by their official names, which Forge 1.19.2's game has under
-  others: a mod's classes and mixins are translated to those (PLAIN-2), its access widener's entries for them aren't,
-  and are left out, the report naming each ("field com/mojang/blaze3d/platform/GlStateManager.BLEND does not exist;
-  ignored"). ImmediatelyFast reads two such fields itself, so the client crashes as it draws its first frame in a world
-  (`IllegalAccessError`), the diagnostics block naming ImmediatelyFast (CORPUS-130).
 
 ## Troubleshooting: the diagnostics block
 
