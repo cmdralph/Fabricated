@@ -1205,6 +1205,126 @@ class PipelineTest {
 	}
 
 	/**
+	 * CORPUS-130: Forge 43 names the members of the classes the official jar keeps unobfuscated by SRG's names (PLAIN-2:
+	 * {@code GlStateManager.BLEND} is {@code f_84066_}), which a Fabric mod's access widener names by their official names,
+	 * owner, member and descriptor apart. The lines kept the official names, the converter found no such member and left
+	 * them out, and ImmediatelyFast's read of {@code BLEND} threw IllegalAccessError. Each member form the parser takes, in
+	 * an access widener and a class tweaker, widens the member under the runtime's name; so does a method of a class
+	 * Intermediary names that it leaves under its official name (PLAIN-1, as on Forge 47). A line naming a class that
+	 * inherits the member takes the name its supertype gives it and is left out, as Fabric's widener changes only the
+	 * class's own members. With Mojang's names (NeoForge's table, which renames none of them) the lines are as before.
+	 */
+	@Test
+	void anAccessWidenersMembersTheRuntimeRenamesFromTheirOfficialNamesAreWidened(@TempDir Path game) throws Exception {
+		String gl = "com/mojang/blaze3d/platform/GlStateManager";
+		String rs = "com/mojang/blaze3d/systems/RenderSystem";
+		String child = gl + "Child";
+		String tiny = "v1\tofficial\tintermediary\nCLASS\ta\tnet/minecraft/class_1\nCLASS\t" + gl + "$a\t" + gl + "$class_1017\n"
+				+ "METHOD\ta\t()V\tb\tmethod_7\n";
+		String srg = "tsrg2 obf srg id\na net/minecraft/src/C_1_ 1\n\tb ()V m_7_ 7\n\topen (Ljava/lang/String;)La; m_247679_ 247679\n"
+				+ gl + " net/minecraft/src/C_3112_ 3112\n\tBLEND f_84066_ 84066\n\tDEPTH f_84067_ 84067\n\t_enableBlend ()V m_84525_ 84525\n"
+				+ "\t_blendFunc (II)V m_84328_ 84328\n" + gl + "$a net/minecraft/src/C_3112_$C_3115_ 3115\n"
+				+ rs + " net/minecraft/src/C_3_ 3\n\tshaderLightDirections f_157150_ 157150\n"
+				+ "\tsetShader (Ljava/util/function/Supplier;)V m_157427_ 157427\n\tinitRenderer (IZ)V m_69580_ 69580\n";
+		String mojang = "net.minecraft.world.Thing -> a:\n    void tick() -> b\n"
+				+ gl.replace('/', '.') + "$BlendState -> " + gl.replace('/', '.') + "$a:\n";
+		MappingTable forge43 = MappingComposer.composeSrg(new StringReader(tiny), new StringReader(srg), new StringReader(mojang));
+		MappingTable neoForge = MappingComposer.compose(new StringReader(tiny), new StringReader(mojang));
+		assertFalse(neoForge.hasPlainMembers(), "Mojang's names keep the official ones");
+
+		String blend = "L" + gl + "$class_1017;";
+		String lines = String.join("\n",
+				"accessible field " + gl + " BLEND " + blend,
+				"transitive-accessible field " + gl + " DEPTH " + blend,
+				"mutable field " + rs + " shaderLightDirections [Lnet/minecraft/class_1;",
+				"transitive-mutable field " + gl + " BLEND " + blend,
+				"accessible method " + gl + " _enableBlend ()V",
+				"transitive-accessible method " + gl + " _blendFunc (II)V",
+				"extendable method " + rs + " setShader (Ljava/util/function/Supplier;)V",
+				"transitive-extendable method " + rs + " initRenderer (IZ)V",
+				"accessible method net/minecraft/class_1 open (Ljava/lang/String;)Lnet/minecraft/class_1;",
+				"accessible method net/minecraft/class_1 method_7 ()V",
+				"accessible field " + child + " BLEND " + blend, "");
+
+		for (boolean onForge43 : List.of(true, false)) {
+			Path dir = Files.createDirectories(game.resolve(onForge43 ? "forge43" : "neoforge"));
+			Path mods = Files.createDirectories(dir.resolve("mods"));
+			List<Path> jars = new ArrayList<>();
+			for (String header : List.of("accessWidener v2 intermediary", "classTweaker v1 intermediary")) {
+				String id = header.startsWith("class") ? "tweaker" : "widener";
+				jars.add(TestJars.create().fabricModJson(TestJars.modJson(id, "1.0", "\"accessWidener\":\"" + id + ".accesswidener\""))
+						.text(id + ".accesswidener", header + "\n" + lines).write(mods.resolve(id + ".jar")));
+			}
+			MappingTable table = onForge43 ? forge43 : neoForge;
+			Pipeline.Result result = Pipeline.run(input(dir, jars, Namespace.INTERMEDIARY, blaze3dGame(onForge43),
+					(cache, path) -> new Pipeline.Mappings(() -> table, "test-hash"), List.of()));
+			assertEquals(2, result.mods().size(), result.report().render());
+
+			String field = onForge43 ? "f_84066_" : "BLEND";
+			Set<String> expected = Set.of(
+					"public-f com.mojang.blaze3d.platform.GlStateManager " + field,
+					"public com.mojang.blaze3d.platform.GlStateManager " + (onForge43 ? "f_84067_" : "DEPTH"),
+					"private-f com.mojang.blaze3d.systems.RenderSystem " + (onForge43 ? "f_157150_" : "shaderLightDirections"),
+					"public com.mojang.blaze3d.platform.GlStateManager " + (onForge43 ? "m_84525_" : "_enableBlend") + "()V",
+					"public com.mojang.blaze3d.platform.GlStateManager " + (onForge43 ? "m_84328_" : "_blendFunc") + "(II)V",
+					"protected-f com.mojang.blaze3d.systems.RenderSystem " + (onForge43 ? "m_157427_" : "setShader") + "(Ljava/util/function/Supplier;)V",
+					"protected-f com.mojang.blaze3d.systems.RenderSystem " + (onForge43 ? "m_69580_" : "initRenderer") + "(IZ)V",
+					"public net.minecraft.world.Thing " + (onForge43 ? "m_247679_" : "open") + "(Ljava/lang/String;)Lnet/minecraft/world/Thing;",
+					"public net.minecraft.world.Thing " + (onForge43 ? "m_7_" : "tick") + "()V");
+			for (Pipeline.LoadedMod mod : result.mods()) {
+				String at;
+				try (SafeArchive overlay = SafeArchive.open(mod.translated().overlay(), ArchiveLimits.DEFAULTS)) {
+					at = overlay.readText("META-INF/accesstransformer.cfg");
+				}
+				Set<String> members = at.lines().filter(l -> !l.startsWith("#") && l.indexOf(' ') != l.lastIndexOf(' ')).collect(Collectors.toSet());
+				assertEquals(expected, members, mod.translated().candidate().id() + (onForge43 ? " on Forge 43: " : " on NeoForge: ") + at);
+				List<String> leftOut = mod.translated().notes().stream().filter(n -> n.contains("does not exist")).toList();
+				assertEquals(List.of("line 12: field " + child + "." + field + " does not exist; ignored"), leftOut,
+						"the line naming a class that inherits the field, under the supertype's name, and no other");
+			}
+		}
+	}
+
+	/**
+	 * The game classes of {@link #anAccessWidenersMembersTheRuntimeRenamesFromTheirOfficialNamesAreWidened}, their members
+	 * private and final, named by SRG as on Forge 43 or by their official names as with Mojang's names.
+	 */
+	private static Map<String, byte[]> blaze3dGame(boolean srg) {
+		String gl = "com/mojang/blaze3d/platform/GlStateManager";
+		String rs = "com/mojang/blaze3d/systems/RenderSystem";
+		int hidden = Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC | Opcodes.ACC_FINAL;
+		String blend = "L" + gl + "$BlendState;";
+		return Map.of(
+				gl, gameClass(gl, "java/lang/Object", new Object[][] {{hidden, srg ? "f_84066_" : "BLEND", blend}, {hidden, srg ? "f_84067_" : "DEPTH", blend}},
+						new Object[][] {{hidden, srg ? "m_84525_" : "_enableBlend", "()V"}, {hidden, srg ? "m_84328_" : "_blendFunc", "(II)V"}}),
+				gl + "$BlendState", TestJars.emptyClass(gl + "$BlendState", "java/lang/Object"),
+				gl + "Child", TestJars.emptyClass(gl + "Child", gl),
+				rs, gameClass(rs, "java/lang/Object", new Object[][] {{hidden, srg ? "f_157150_" : "shaderLightDirections", "[L" + TARGET + ";"}},
+						new Object[][] {{Opcodes.ACC_PRIVATE | Opcodes.ACC_FINAL, srg ? "m_157427_" : "setShader", "(Ljava/util/function/Supplier;)V"},
+								{hidden, srg ? "m_69580_" : "initRenderer", "(IZ)V"}}),
+				TARGET, gameClass(TARGET, "java/lang/Object", new Object[0][],
+						new Object[][] {{Opcodes.ACC_PRIVATE, srg ? "m_7_" : "tick", "()V"},
+								{Opcodes.ACC_PRIVATE, srg ? "m_247679_" : "open", "(Ljava/lang/String;)L" + TARGET + ";"}}));
+	}
+
+	/** A class with these fields and methods, each its access, name and descriptor; the methods' bodies throw. */
+	private static byte[] gameClass(String name, String superName, Object[][] fields, Object[][] methods) {
+		ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+		cw.visit(Opcodes.V17, Opcodes.ACC_PUBLIC, name, null, superName, null);
+		for (Object[] f : fields) cw.visitField((Integer) f[0], (String) f[1], (String) f[2], null, null).visitEnd();
+		for (Object[] m : methods) {
+			MethodVisitor mv = cw.visitMethod((Integer) m[0], (String) m[1], (String) m[2], null, null);
+			mv.visitCode();
+			mv.visitInsn(Opcodes.ACONST_NULL);
+			mv.visitInsn(Opcodes.ATHROW);
+			mv.visitMaxs(0, 0);
+			mv.visitEnd();
+		}
+		cw.visitEnd();
+		return cw.toByteArray();
+	}
+
+	/**
 	 * SEC-6: a class whose attribute says it is 2 GiB long makes ASM 9.8 and older throw an {@link OutOfMemoryError} as
 	 * it reads it, which went past every catch around a mod and stopped the game. As one jar's mixin (which another
 	 * mod's pre-flight reads too) and as another's plain class (remapped on 1.21.x, read by the linkage check on 26.x),
