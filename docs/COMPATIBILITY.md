@@ -2066,10 +2066,11 @@ by the server runs (the colours, screens, key mappings and config screens by the
   possible biomes, which Forge 43 keeps as a supplier of its own, goes through the in-game mod's bridge of the set, and
   the source then gives what it wrote (server run; CORPUS-125): FrozenLib's, in Wilder Wild, stopped the server with
   `NoSuchFieldError` as it was made. What the bridge reads is the set the game reads, an End source's custom biomes too,
-  which Fabric API's biome module adds to it once, as the game first reads it, so a change in place and a set written
-  read back as on Fabric; a mod's override of `possibleBiomes()`, or a hook of it, reading the set reads it without
-  calling the method again (server run). A mixin's `@Shadow` of the set reads and
-  writes it through the bridge as well: TerraBlender 2.0 appends its regions' biomes so (CORPUS-123).
+  which Fabric API's biome module puts into that set itself at each read where it lacks them, so a change in place and
+  a set written read back as on Fabric, a set written before the game first reads it is the one the game reads, and a
+  later read leaves the set as it is; a mod's override of `possibleBiomes()`, or a hook of it, reading the set reads it
+  without calling the method again (server run). A mixin's `@Shadow` of the set reads and writes it through the bridge
+  as well: TerraBlender 2.0 appends its regions' biomes so (CORPUS-123).
 - **The data pack registries (Forge 43):** a Fabric mod's mixin replacing vanilla's map of the data pack registries with
   a copy, as BCLib 2.1's does to add its surface rules' registry, keeps the data pack registries Forge and Forge mods
   add to that map later: Forge's own map gets the mod's entries, and the field keeps Forge's view of it (server run;
@@ -2079,9 +2080,13 @@ by the server runs (the colours, screens, key mappings and config screens by the
   another type, which the in-game mod bridges, reads and writes the field through the bridge, as the mod's own code
   does: Friends and Foes' mixin puts its particles' providers into Forge's map by raw id, which a Forge 43 client
   otherwise stopped on ("Redundant texture list for particle friendsandfoes:totem_of_freezing"; client run, CORPUS-123).
-  Where the bridge gives a stand-in of Forge's value (the particle providers by raw id) and the mixin hands what it
-  reads on, the mixin stays left out, the report saying why: Fabric API's registry sync hands the providers to its
-  tracker, which would re-key them as raw ids are remapped, where Forge's map by id needs none.
+  Where the bridge gives a stand-in of Forge's value (the particle providers by raw id), or a map, a collection, an
+  iterable, an iterator or a stream, which may be one, a mixin's read of it is taken for a call that uses it at once (a
+  lookup, a put or a removal, `computeIfAbsent`, `compute`, `computeIfPresent`, `merge`, `putAll`, `clear`, a count, a
+  membership test, `forEach`, a pass over its values or keys, a copy of them, a stream of them ended within the call);
+  where the mixin hands what it reads on, keeps a view of it past the call, or asks for its entries, whose `setValue`
+  the stand-in refuses, the mixin stays left out, the report saying why: Fabric API's registry sync hands the providers
+  to its tracker, which would re-key them as raw ids are remapped, where Forge's map by id needs none.
 - **Registry aliases:** an old name a Fabric mod keeps for a renamed entry with Fabric API's `FabricRegistry.addAlias`
   names that entry in the registries Forge manages, in their lookups by name and by key (which a data pack's references
   go through) and in Forge's own registry, its snapshots and its sync to clients (all five, with Fabric API; server
@@ -2631,8 +2636,8 @@ instead.
   order, where Forge 47 to 66 hand them sorted, so some Fabric mods' mixin config plugins load before Fabricated's,
   which creates the Fabric mods' language adapters: an adapter a mod declares to run code before Mixin starts runs
   after those plugins. No mod is known to be affected (CORPUS-122).
-- **A write of a field Forge retyped, which no bridge sets.** The in-game mod's bridges of the brewing mix's `from`
-  and `to` and of the particle providers (Forge 43 and 47) and of a mob bucket's entity type (Forge 43 to 66) only get
+- **A write of a field Forge retyped, which no bridge sets.** The in-game mod's bridges of the brewing mix's `from` and
+  `to` and of the particle providers (Forge 43, 47 and 52) and of a mob bucket's entity type (Forge 43 to 66) only get
   the value. A Fabric mod's own write of one of those fields throws `NoSuchFieldError` where it runs (from an
   entrypoint, the mod is marked failed and the game goes on without it; elsewhere it fails as any error in that code
   does), and a mixin writing one is left out, the report saying why (CORPUS-125, CORPUS-123).
