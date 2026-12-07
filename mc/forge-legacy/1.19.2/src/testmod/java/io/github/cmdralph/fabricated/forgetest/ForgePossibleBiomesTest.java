@@ -58,7 +58,7 @@ public final class ForgePossibleBiomesTest implements ModInitializer {
 			}
 		});
 		// A mod's override of possibleBiomes() reading vanilla's set, and a hook at its start reading the set through a shadow:
-		// the bridge reads Forge's supplier, never possibleBiomes() again (H1).
+		// the bridge reads Forge's supplier, never possibleBiomes() again (CORPUS-125).
 		ForgeTestMod.run("possible biomes read where possibleBiomes() is overridden or hooked", () -> {
 			Holder<Biome> plains = BuiltinRegistries.BIOME.getHolderOrThrow(Biomes.PLAINS);
 			Set<Holder<Biome>> overridden = null;
