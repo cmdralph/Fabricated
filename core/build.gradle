@@ -18,3 +18,26 @@ dependencies {
     // The TOML parser NeoForge reads mods.toml with (3.8.3 on 1.21.11 and 26.1.2, 3.9.0 on 26.2 and 26.3).
     testImplementation 'com.electronwill.night-config:toml:3.8.3'
 }
+
+// The allocation tests (tagged `allocation`) measure the bytes a warmed-up method's compiled code makes, which C2's escape
+// analysis takes out where C1's code and the interpreter make them. They run alone with -Xbatch: each compile is made in
+// the thread calling the method, so the warm-up's calls leave it compiled however loaded the machine is, where a
+// background compile could still be queued when the measuring starts.
+def allocationTest = tasks.register('allocationTest', Test) {
+    description = 'Runs the allocation tests, each method compiled as its calls reach the threshold.'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform {
+        includeTags 'allocation'
+    }
+    jvmArgs '-Xbatch'
+}
+tasks.named('test', Test) {
+    useJUnitPlatform {
+        excludeTags 'allocation'
+    }
+}
+tasks.named('check') {
+    dependsOn allocationTest
+}
