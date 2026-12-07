@@ -3,6 +3,23 @@
 What changed, and how it was verified, newest first. What is open and what comes next is in
 [`roadmap.md`](roadmap.md); this file is the history.
 
+## 2026-12-07: ImmediatelyFast's access widener on Forge 43, members Minecraft ships under their official names (CORPUS-130)
+
+- **CORPUS-130** (P0 on Forge 43 clients with ImmediatelyFast 1.4), fixed: a Fabric mod's access widener or class
+  tweaker line naming a member by the official name Minecraft ships it under, which Forge renames, applies to that
+  member. Such lines were left out, the report saying the member didn't exist: on Forge 1.19.2 those for the members of
+  the rendering classes Minecraft ships unobfuscated (`com.mojang.blaze3d`), and on Forge 1.19.2 and 1.20.1 those for
+  the methods Minecraft keeps under their official names (a functional interface's `create` or `codec`). ImmediatelyFast
+  1.4's lines opening `GlStateManager.BLEND`, `DEPTH` and `RenderSystem.shaderLightDirections` apply, where its read of
+  `BLEND` crashed the client as it drew its first frame in a world (`IllegalAccessError`); UNVERIFIED in game. A line
+  naming a member the class inherits is still left out, as Fabric's widener changes only the class's own, the report
+  saying so. On NeoForge and Forge 52 and 61 to 66, whose games keep the official names, wideners apply as before.
+- **Verified:** core's tests, the new pipeline test failing without the change, CI's script tests and the mixin
+  inventory on `main` and `forge-legacy`; Forge 43's server part, whose new check of the test mod's widener failed
+  without the change (`IllegalAccessError`) and passes with it, the report otherwise as before; Forge 47's and NeoForge
+  1.21.1's server parts, their checks and reports as before (local runs). No member line of Fabric API 0.77's or
+  0.92's access wideners names a member Forge renames from its official name.
+
 ## 2026-12-01: BCLib's worlds on Forge 43, MoreCulling's known limit, and the stop naming whose code registered Forge's entry (CORPUS-121, CORPUS-128, CORPUS-129)
 
 - **CORPUS-128** (P0 on Forge 43 with BCLib 2.1), fixed: a Fabric mod's mixin replacing vanilla's map of the data pack
