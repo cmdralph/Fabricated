@@ -1,9 +1,11 @@
 package io.github.cmdralph.fabricated.core.mixin;
 
+import java.util.ArrayDeque;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
@@ -23,6 +25,7 @@ import org.objectweb.asm.tree.TryCatchBlockNode;
 import org.objectweb.asm.tree.VarInsnNode;
 
 import io.github.cmdralph.fabricated.core.bytecode.Annotations;
+import io.github.cmdralph.fabricated.core.bytecode.ClassIndex;
 
 /**
  * A class mixin's {@code @Shadow} of a field the platform gave another type or replaced, pointed at the bridge
@@ -39,13 +42,15 @@ import io.github.cmdralph.fabricated.core.bytecode.Annotations;
  * it has one, makes the platform's state hold what it is handed, so that the getter gives that object back. A bridge
  * with a setter is so the field itself, read and written: every read and write of the mixin's means what it meant on
  * vanilla's field, whatever the mixin then does with what it read. A bridge without one gives the platform's own object
- * (a mob bucket's entity type, a brewing mix's potions, from the platform's supplier or holders), or, where the in-game
- * mod marks the getter so ({@link StandInBridge}), a stand-in for the platform's value (the providers by raw id, a view
- * of Forge's map by id): true to vanilla's field at each use, as its accessors' callers have it (CORPUS-37), but not
- * across a change between two uses (raw ids remapped, which the view's keys follow and vanilla's map's don't). So
- * there, the repair takes only reads whose value is used at once: of the platform's own object, as the receiver of any
- * call; of a stand-in, as the receiver of one of the calls {@link #AT_ONCE} names (an element's lookup or change, its
- * count, a membership test, a pass over its elements, a write through its lookups, puts and removals, as
+ * (a mob bucket's entity type, a brewing mix's potions, from the platform's supplier or holders), or a stand-in for the
+ * platform's value (the providers by raw id, a view of Forge's map by id): true to vanilla's field at each use, as its
+ * accessors' callers have it (CORPUS-37), but not across a change between two uses (raw ids remapped, which the view's
+ * keys follow and vanilla's map's don't). A getter the in-game mod marks so ({@link StandInBridge}) gives a stand-in,
+ * and so may one giving a map, a collection, an iterable, an iterator or a stream ({@link #container}), as a view or a
+ * copy of the platform's value would be: it counts as one, marked or not, so a mark left off it leaves out more mixins,
+ * not fewer. So there, the repair takes only reads whose value is used at once: of the platform's own object, as the
+ * receiver of any call; of a stand-in, as the receiver of one of the calls {@link #AT_ONCE} names (an element's lookup
+ * or change, its count, a membership test, a pass over its elements, a write through its lookups, puts and removals, as
  * {@code computeIfAbsent}, {@code merge}, {@code putAll} or {@code clear}), or of a call giving a view of its values or
  * keys, an iterator over them or a stream of them, which the code reads at once in turn (an iterator or a stream a loop
  * keeps in a local is followed to each read of the local), or copied into one of the JDK's collections or maps
@@ -102,6 +107,10 @@ final class RetypedShadows {
 	private static final Set<String> COPIES = Set.of("java/util/ArrayList", "java/util/LinkedList", "java/util/ArrayDeque", "java/util/HashSet",
 			"java/util/LinkedHashSet", "java/util/TreeSet", "java/util/HashMap", "java/util/LinkedHashMap", "java/util/TreeMap");
 
+	/** The JDK's types of objects holding or going over others: maps, collections, iterables, iterators and streams. */
+	private static final Set<String> CONTAINERS = Set.of("java/util/Map", "java/util/Collection", "java/lang/Iterable", "java/util/Iterator",
+			"java/util/stream/BaseStream");
+
 	private RetypedShadows() {
 	}
 
@@ -110,11 +119,14 @@ final class RetypedShadows {
 	 * lacks the field as the mixin declares it and has the bridge, and the rule above allows it; returns what it changed,
 	 * or null and changes nothing.
 	 *
-	 * @param name the field's name, as the mixin's refmap resolves it
-	 * @param desc the field's descriptor, as the mixin's refmap resolves it
+	 * @param name  the field's name, as the mixin's refmap resolves it
+	 * @param desc  the field's descriptor, as the mixin's refmap resolves it
+	 * @param types the classes pre-flight reads (the game's, the platform's, the libraries'), by internal name; null for
+	 *              one it doesn't have
 	 */
-	static Bridged repair(ClassNode mixin, FieldNode field, String name, String desc, List<ClassNode> targets) {
-		Plan plan = plan(mixin, field, name, desc, targets);
+	static Bridged repair(ClassNode mixin, FieldNode field, String name, String desc, List<ClassNode> targets,
+			Function<String, ClassIndex.ClassInfo> types) {
+		Plan plan = plan(mixin, field, name, desc, targets, types);
 		if (plan == null || plan.refused() != null) return null;
 		int reads = 0;
 		int writes = 0;
@@ -136,8 +148,9 @@ final class RetypedShadows {
 	 * Why the mixin's shadow of the field isn't pointed at the bridge, where every target lacks the field as the mixin
 	 * declares it and has a bridge of it; null where there's no bridge, or the repair would take it.
 	 */
-	static String refusal(ClassNode mixin, FieldNode field, String name, String desc, List<ClassNode> targets) {
-		Plan plan = plan(mixin, field, name, desc, targets);
+	static String refusal(ClassNode mixin, FieldNode field, String name, String desc, List<ClassNode> targets,
+			Function<String, ClassIndex.ClassInfo> types) {
+		Plan plan = plan(mixin, field, name, desc, targets, types);
 		return plan == null ? null : plan.refused();
 	}
 
@@ -145,7 +158,8 @@ final class RetypedShadows {
 	private record Plan(String getter, String setter, String refused) {
 	}
 
-	private static Plan plan(ClassNode mixin, FieldNode field, String name, String desc, List<ClassNode> targets) {
+	private static Plan plan(ClassNode mixin, FieldNode field, String name, String desc, List<ClassNode> targets,
+			Function<String, ClassIndex.ClassInfo> types) {
 		if ((mixin.access & Opcodes.ACC_INTERFACE) != 0 || (field.access & Opcodes.ACC_STATIC) != 0 || targets.isEmpty()
 				|| Annotations.find(field, MixinNames.SHADOW) == null) {
 			return null;
@@ -153,19 +167,20 @@ final class RetypedShadows {
 		String getter = MixinNames.BRIDGE_GETTER + name;
 		String setter = MixinNames.BRIDGE_SETTER + name;
 		boolean settable = true;
-		boolean standIn = false;
+		boolean marked = false;
 		for (ClassNode target : targets) {
 			if (target.fields.stream().anyMatch(f -> f.name.equals(name) && f.desc.equals(desc))) return null;
 			MethodNode get = publicInstance(target, getter, "()" + desc);
 			if (get == null) return null;
 			settable &= publicInstance(target, setter, "(" + desc + ")V") != null;
-			standIn |= Annotations.find(get, MixinNames.STAND_IN_BRIDGE) != null;
+			marked |= Annotations.find(get, MixinNames.STAND_IN_BRIDGE) != null;
 		}
 		String bridge = targets.get(0).name.replace('/', '.') + "." + getter;
 		if (mixin.nestMembers != null && !mixin.nestMembers.isEmpty()) {
 			return new Plan(getter, setter, "the mixin's nested classes " + String.join(", ", mixin.nestMembers).replace('/', '.')
 					+ " may use the field too, which Fabricated doesn't follow, so its bridge (" + bridge + ") doesn't serve the shadow");
 		}
+		boolean standIn = !settable && (marked || container(desc, types));
 		Held held = standIn ? Held.STAND_IN : Held.OBJECT;
 		for (MethodNode method : mixin.methods) {
 			Set<LabelNode> joins = null;
@@ -182,12 +197,36 @@ final class RetypedShadows {
 				if (joins == null) joins = joins(method);
 				String escape = escape(method, insn, held, joins, new HashSet<>());
 				if (escape == null) continue;
-				return new Plan(getter, setter, "Fabricated's bridge of it (" + bridge + ") gives " + (standIn
+				return new Plan(getter, setter, "Fabricated's bridge of it (" + bridge + ") gives " + (marked
 						? "a stand-in for the platform's value, true to vanilla's field at each use"
+						: standIn ? "a " + Type.getType(desc).getClassName() + ", which may be a stand-in for the platform's value, true to vanilla's"
+								+ " field at each use"
 						: "the platform's own object, as vanilla's field holds it") + ", and the mixin " + escape);
 			}
 		}
 		return new Plan(getter, setter, null);
+	}
+
+	/**
+	 * Whether a getter of that descriptor gives a container ({@link #CONTAINERS}), or may: its type is one, or extends or
+	 * implements one (fastutil's maps, for one), as far as the classes pre-flight reads tell, or has a supertype they
+	 * don't have, which may be one. An array or a primitive isn't.
+	 */
+	private static boolean container(String desc, Function<String, ClassIndex.ClassInfo> types) {
+		Type type = Type.getType(desc);
+		if (type.getSort() != Type.OBJECT) return false;
+		Set<String> seen = new HashSet<>();
+		ArrayDeque<String> queue = new ArrayDeque<>(List.of(type.getInternalName()));
+		while (!queue.isEmpty()) {
+			String name = queue.poll();
+			if (CONTAINERS.contains(name)) return true;
+			if (name.equals("java/lang/Object") || !seen.add(name)) continue;
+			ClassIndex.ClassInfo info = types.apply(name);
+			if (info == null) return true;
+			if (info.superName() != null) queue.add(info.superName());
+			queue.addAll(info.interfaces());
+		}
+		return false;
 	}
 
 	private static boolean isUse(AbstractInsnNode insn, ClassNode mixin, FieldNode field) {
