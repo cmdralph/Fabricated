@@ -17,6 +17,8 @@ import com.electronwill.nightconfig.core.Config;
 import com.electronwill.nightconfig.core.UnmodifiableConfig;
 import com.electronwill.nightconfig.toml.TomlParser;
 
+import io.github.cmdralph.fabricated.core.accesswidener.AccessWidenerFile;
+import io.github.cmdralph.fabricated.core.accesswidener.AccessWidenerParser;
 import io.github.cmdralph.fabricated.core.metadata.ModIds;
 import io.github.cmdralph.fabricated.core.metadata.ContactInformationImpl.PersonImpl;
 import io.github.cmdralph.fabricated.core.metadata.FabricModJsonParser;
@@ -24,6 +26,7 @@ import io.github.cmdralph.fabricated.core.metadata.FabricModMetadata;
 import io.github.cmdralph.fabricated.core.mixin.MixinConfigFile;
 import io.github.cmdralph.fabricated.core.mixin.MixinPreflight;
 import io.github.cmdralph.fabricated.core.mixin.PreflightFinding;
+import io.github.cmdralph.fabricated.core.remap.MappingTable;
 import net.fabricmc.loader.api.metadata.ContactInformation;
 import net.fabricmc.loader.api.metadata.ModEnvironment;
 
@@ -350,6 +353,22 @@ class TranslateHelpersTest {
 		MixinConfigFile reparsed = MixinConfigFile.parse(filtered);
 		assertEquals(List.of("B"), reparsed.mixinsFor(false));
 		assertEquals("com/example/mixin/B", reparsed.internalName("B"));
+	}
+
+	@Test
+	void aClassTweakersMembersRenamedByTheirOwnersKeepItsInjectionsAndEnumExtensions() throws Exception {
+		// REMAP-7: a record component's field and accessor, which SRG names apart, are found by the line's owner and
+		// descriptor; the file's interface injections and enum extensions stay as they are.
+		MappingTable table = MappingTable.fromMembers(Map.of(), Map.of("comp_9",
+				Map.of("net/minecraft/class_5.comp_9Z", "f_9_", "net/minecraft/class_5.comp_9()Z", "m_9_")));
+		AccessWidenerFile file = AccessWidenerParser.parse("classTweaker v2 intermediary\nmutable field net/minecraft/class_5 comp_9 Z\n"
+				+ "accessible method net/minecraft/class_5 comp_9 ()Z\ninject-interface net/minecraft/class_5 com/example/Marker\n"
+				+ "extend-enum net/minecraft/class_6 EXTRA\n");
+		AccessWidenerFile renamed = ModTranslator.withOwnersMembers(file, file, table);
+		assertEquals(List.of("f_9_", "m_9_"), renamed.entries().stream().map(AccessWidenerFile.Entry::name).toList());
+		assertEquals(1, file.injectedInterfaces().size());
+		assertEquals(file.injectedInterfaces(), renamed.injectedInterfaces());
+		assertEquals(List.of(new AccessWidenerFile.EnumExtension("net/minecraft/class_6", "EXTRA")), renamed.enumExtensions());
 	}
 
 	@Test
