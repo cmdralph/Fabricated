@@ -1,5 +1,6 @@
 package io.github.cmdralph.fabricated.forgetest;
 
+import java.util.LinkedHashSet;
 import java.util.Set;
 
 import net.fabricmc.api.ModInitializer;
@@ -102,6 +103,24 @@ public final class ForgePossibleBiomesTest implements ModInitializer {
 			} else {
 				ForgeTestMod.LOGGER.warn("FABRICATED-TEST possible biomes of an End source FAILED: read {}, where the source gives {}; added in place: {},"
 						+ " read back as written: {}", read, game, added, same);
+			}
+		});
+		// A set written into an End source before the game first reads it, as a mod making the source would: the game reads
+		// that set, the custom End biomes added to it (the one the check above adds among them), and the field still holds
+		// it, as on Fabric, where Fabric API's biome module adds them to the field's own set at each read.
+		ForgeTestMod.run("possible biomes of an End source written first", () -> {
+			ResourceKey<Biome> custom = ResourceKey.create(Registry.BIOME_REGISTRY, new ResourceLocation("fabricated-forge-testmod", "builtin_biome"));
+			TheEndBiomeSource end = new TheEndBiomeSource(BuiltinRegistries.BIOME);
+			Set<Holder<Biome>> written = new LinkedHashSet<>(Set.of(BuiltinRegistries.BIOME.getHolderOrThrow(Biomes.DESERT)));
+			((class_1966) (Object) end).field_20643 = written;
+			Set<Holder<Biome>> game = end.possibleBiomes();
+			Object field = ((class_1966) (Object) end).field_20643;
+			boolean added = written.contains(BuiltinRegistries.BIOME.getHolderOrThrow(custom));
+			if (game == written && field == written && added) {
+				ForgeTestMod.LOGGER.info("FABRICATED-TEST possible biomes of an End source written first OK");
+			} else {
+				ForgeTestMod.LOGGER.warn("FABRICATED-TEST possible biomes of an End source written first FAILED: the game reads the set written: {}, the field"
+						+ " holds it: {}, the custom biomes added to it: {} (the game reads {})", game == written, field == written, added, game);
 			}
 		});
 	}

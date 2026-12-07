@@ -15,7 +15,6 @@
  */
 package net.fabricmc.fabric.mixin.biome;
 
-import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.function.Supplier;
 
@@ -33,7 +32,6 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.biome.TheEndBiomeSource;
 
-import io.github.cmdralph.fabricated.forge.PossibleBiomesBridge;
 import net.fabricmc.fabric.impl.biome.TheEndBiomeData;
 
 @Mixin(TheEndBiomeSource.class)
@@ -58,20 +56,18 @@ public class TheEndBiomeSourceMixin extends BiomeSourceMixin {
 	}
 
 	/**
-	 * Fabricated: Forge 43 keeps a biome source's biomes behind a lazy supplier, where upstream adds the custom End biomes
-	 * to vanilla's set as the game first reads it: they go into a mutable copy of the set the supplier gives, which the
-	 * supplier then gives ({@link PossibleBiomesBridge}), once, so a read of vanilla's set, the game's own and an in-place
-	 * change of it see the one set, as on Fabric.
+	 * Fabricated: Forge 43 keeps a biome source's biomes behind a lazy supplier, whose set a Fabric mod's read of vanilla's
+	 * field gets too ({@code BiomeSourcePossibleBiomesBridgeMixin}), where upstream adds the custom End biomes to vanilla's
+	 * set at each read: they go into the set the supplier gives, itself, at each read, so a set written before the game
+	 * first reads it, a read of vanilla's field, the game's own and an in-place change of it see the one set, as on Fabric.
 	 */
 	@Override
 	protected Set<Holder<Biome>> fabric_modifyBiomeSet(Set<Holder<Biome>> biomes) {
-		if (hasCheckedForModifiedSet) return biomes;
-		hasCheckedForModifiedSet = true;
-		biomeSetModified = !overrides.get().customBiomes.isEmpty();
-		if (!biomeSetModified) return biomes;
-		Set<Holder<Biome>> modifiedBiomes = new LinkedHashSet<>(biomes);
-		modifiedBiomes.addAll(overrides.get().customBiomes);
-		((PossibleBiomesBridge) (Object) this).fabricated$set$f_47891_(modifiedBiomes);
-		return modifiedBiomes;
+		if (!hasCheckedForModifiedSet) {
+			hasCheckedForModifiedSet = true;
+			biomeSetModified = !overrides.get().customBiomes.isEmpty();
+		}
+		if (biomeSetModified) biomes.addAll(overrides.get().customBiomes);
+		return biomes;
 	}
 }
