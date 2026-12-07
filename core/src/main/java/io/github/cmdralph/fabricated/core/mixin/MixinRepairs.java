@@ -249,8 +249,7 @@ final class MixinRepairs extends PreflightPart {
 				continue;
 			}
 			MemberRef shadowed = MemberRef.parse(ctx.resolve(field.name));
-			RetypedShadows.Bridged bridged = RetypedShadows.repair(node, field, shadowed.nameOr(field.name), shadowed.fieldDescOr(field.desc), targets,
-					classes::info);
+			RetypedShadows.Bridged bridged = RetypedShadows.repair(node, field, shadowed.nameOr(field.name), shadowed.fieldDescOr(field.desc), targets);
 			if (bridged != null) {
 				changed = true;
 				boolean writes = bridged.setter() != null;
