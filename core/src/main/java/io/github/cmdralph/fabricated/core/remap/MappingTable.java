@@ -117,6 +117,26 @@ public final class MappingTable {
 		return name;
 	}
 
+	/**
+	 * The runtime name the owner itself gives a member whose intermediary name the runtime gives apart per owner, or null:
+	 * the owner's own entry alone, which Intermediary lists for each field at its class and for each method where it is
+	 * first declared.
+	 *
+	 * @param owner intermediary internal name of the owner
+	 * @param desc  intermediary descriptor
+	 */
+	public String ownQualifiedMember(String owner, String name, String desc) {
+		return owner == null || desc == null ? null : qualifiedMembers.get(owner + "." + name + desc);
+	}
+
+	/**
+	 * Whether some owner's entry keys a member of this name and descriptor (intermediary), which the runtime names apart
+	 * per owner: only then can an owner have it as {@link #ownQualifiedMember} gives it.
+	 */
+	public boolean isQualifiedMember(String name, String desc) {
+		return desc != null && byNameAndDesc().containsKey(name + desc);
+	}
+
 	private Map<String, String> byNameAndDesc() {
 		Map<String, String> index = byNameAndDesc;
 		if (index == null) {
