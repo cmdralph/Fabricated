@@ -2067,9 +2067,9 @@ by the server runs (the colours, screens, key mappings and config screens by the
   `NoSuchFieldError` as it was made. What the bridge reads is the set the game reads, an End source's custom biomes too,
   which Fabric API's biome module puts into that set itself at each read where it lacks them, so a change in place and
   a set written read back as on Fabric, a set written before the game first reads it is the one the game reads, and a
-  later read leaves the set as it is; a mod's override of
-  `possibleBiomes()`, or a hook of it, reading the set reads it without calling the method again (server run). A mixin's `@Shadow` of the set reads and
-  writes it through the bridge as well: TerraBlender 2.0 appends its regions' biomes so (CORPUS-123).
+  later read leaves the set as it is; a mod's override of `possibleBiomes()`, or a hook of it, reading the set reads it
+  without calling the method again (server run). A mixin's `@Shadow` of the set reads and writes it through the bridge
+  as well: TerraBlender 2.0 appends its regions' biomes so (CORPUS-123).
 - **The data pack registries (Forge 43):** a Fabric mod's mixin replacing vanilla's map of the data pack registries with
   a copy, as BCLib 2.1's does to add its surface rules' registry, keeps the data pack registries Forge and Forge mods
   add to that map later: Forge's own map gets the mod's entries, and the field keeps Forge's view of it (server run;
