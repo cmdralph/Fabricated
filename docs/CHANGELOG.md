@@ -20,16 +20,19 @@ What changed, and how it was verified, newest first. What is open and what comes
   that the platform's names give to more than one member applies to the line's member. Such lines were left out, the
   report saying the member didn't exist: on NeoForge 1.21.1, 16 such members, among them `ServerLevel.sleepStatus` and
   `ServerPlayer.textFilteringEnabled`; on Forge 1.19.2 and 1.20.1, 89 and 101, among them the records' fields and
-  their accessors. No mod is known to have hit it; UNVERIFIED in game.
-- **Verified:** core's tests, the pipeline test failing without each change, CI's script tests and the mixin
-  inventory on `main` and `forge-legacy`; Forge 43's server part, whose check of the test mod's widener opening a field
-  failed without the change (`IllegalAccessError`) and passes with it; Forge 43's and 47's, whose check of the test
-  mod's class overriding the method its widener makes extendable failed without the change
-  (`IncompatibleClassChangeError`) and passes with it; their reports otherwise as before; NeoForge 1.21.1's server
-  part, its checks and report as before (local runs). No member line of Fabric API 0.77's or 0.92's access wideners
-  names a member Forge renames from its official name. In MCPConfig's 1.19.2 jar of the client's and the server's
-  classes in Forge 43's names, every member a widener line can name, by its official or its Intermediary name, takes
-  the name that jar declares; ImmediatelyFast 1.4's lines all name members of that jar.
+  their accessors. A line naming such a method on a class overriding it applies to the override, and a line naming a
+  member its class hasn't got is still left out, also where the class has a member of the name another class gives
+  it. No mod is known to have hit it; a line naming a method is UNVERIFIED in game.
+- **Verified:** core's tests, the pipeline test failing without each change, CI's script tests and the mixin inventory
+  on `main` and `forge-legacy`; Forge 43's server part, whose check of the test mod's widener opening a field failed
+  without the change (`IllegalAccessError`) and passes with it; Forge 43's and 47's, whose check of the test mod's
+  class overriding the method its widener makes extendable failed without the change (`IncompatibleClassChangeError`)
+  and passes with it; NeoForge 1.21.1's, Forge 43's and 47's, whose check of the test mod's widener opening a field by
+  an Intermediary name the platform gives apart per owner failed without the change (`IllegalAccessError`) and passes
+  with it; their reports otherwise as before (local runs). No member line of Fabric API 0.77's or 0.92's access
+  wideners names a member Forge renames from its official name. In MCPConfig's 1.19.2 jar of the client's and the
+  server's classes in Forge 43's names, every member a widener line can name, by its official or its Intermediary
+  name, takes the name that jar declares; ImmediatelyFast 1.4's lines all name members of that jar.
 
 ## 2026-12-01: BCLib's worlds on Forge 43, MoreCulling's known limit, and the stop naming whose code registered Forge's entry (CORPUS-121, CORPUS-128, CORPUS-129)
 
