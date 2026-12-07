@@ -1,5 +1,8 @@
 package io.github.cmdralph.fabricated.forgetest;
 
+import java.lang.reflect.Field;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.Set;
 
 import net.fabricmc.api.ModInitializer;
@@ -41,6 +44,28 @@ public final class ForgePossibleBiomesTest implements ModInitializer {
 		}
 	}
 
+	/** A set counting the calls that may change it, for a set a mod writes as an End source's possible biomes. */
+	static final class Counting extends LinkedHashSet<Holder<Biome>> {
+		int writes;
+
+		Counting(Collection<Holder<Biome>> biomes) {
+			super(biomes);
+			writes = 0;
+		}
+
+		@Override
+		public boolean add(Holder<Biome> biome) {
+			writes++;
+			return super.add(biome);
+		}
+
+		@Override
+		public boolean addAll(Collection<? extends Holder<Biome>> biomes) {
+			writes++;
+			return super.addAll(biomes);
+		}
+	}
+
 	@Override
 	public void onInitialize() {
 		ForgeTestMod.run("possible biomes as vanilla's set", () -> {
@@ -58,7 +83,7 @@ public final class ForgePossibleBiomesTest implements ModInitializer {
 			}
 		});
 		// A mod's override of possibleBiomes() reading vanilla's set, and a hook at its start reading the set through a shadow:
-		// the bridge reads Forge's supplier, never possibleBiomes() again (H1).
+		// the bridge reads Forge's supplier, never possibleBiomes() again (CORPUS-125).
 		ForgeTestMod.run("possible biomes read where possibleBiomes() is overridden or hooked", () -> {
 			Holder<Biome> plains = BuiltinRegistries.BIOME.getHolderOrThrow(Biomes.PLAINS);
 			Set<Holder<Biome>> overridden = null;
@@ -102,6 +127,67 @@ public final class ForgePossibleBiomesTest implements ModInitializer {
 			} else {
 				ForgeTestMod.LOGGER.warn("FABRICATED-TEST possible biomes of an End source FAILED: read {}, where the source gives {}; added in place: {},"
 						+ " read back as written: {}", read, game, added, same);
+			}
+		});
+		// A set written into an End source before the game first reads it, as a mod making the source would: the game reads
+		// that set, the custom End biomes added to it (the one the check above adds among them), and the field still holds
+		// it, as on Fabric, where Fabric API's biome module adds them to the field's own set at each read.
+		ForgeTestMod.run("possible biomes of an End source written first", () -> {
+			ResourceKey<Biome> custom = ResourceKey.create(Registry.BIOME_REGISTRY, new ResourceLocation("fabricated-forge-testmod", "builtin_biome"));
+			TheEndBiomeSource end = new TheEndBiomeSource(BuiltinRegistries.BIOME);
+			Set<Holder<Biome>> written = new LinkedHashSet<>(Set.of(BuiltinRegistries.BIOME.getHolderOrThrow(Biomes.DESERT)));
+			((class_1966) (Object) end).field_20643 = written;
+			Set<Holder<Biome>> game = end.possibleBiomes();
+			Object field = ((class_1966) (Object) end).field_20643;
+			boolean added = written.contains(BuiltinRegistries.BIOME.getHolderOrThrow(custom));
+			if (game == written && field == written && added) {
+				ForgeTestMod.LOGGER.info("FABRICATED-TEST possible biomes of an End source written first OK");
+			} else {
+				ForgeTestMod.LOGGER.warn("FABRICATED-TEST possible biomes of an End source written first FAILED: the game reads the set written: {}, the field"
+						+ " holds it: {}, the custom biomes added to it: {} (the game reads {})", game == written, field == written, added, game);
+			}
+		});
+		// An End source's possible biomes read again by the game, once its first read has put the custom End biomes in: Forge's
+		// own set keeps its table (fastutil's addAll of biomes it holds already grows it), and a set written gets no call that
+		// could change it.
+		ForgeTestMod.run("possible biomes of an End source read again", () -> {
+			ResourceKey<Biome> custom = ResourceKey.create(Registry.BIOME_REGISTRY, new ResourceLocation("fabricated-forge-testmod", "builtin_biome"));
+			TheEndBiomeSource end = new TheEndBiomeSource(BuiltinRegistries.BIOME);
+			Set<Holder<Biome>> first = end.possibleBiomes();
+			int size = first.size();
+			Object table;
+			Field key;
+			try {
+				key = first.getClass().getDeclaredField("key");
+				key.setAccessible(true);
+				table = key.get(first);
+			} catch (ReflectiveOperationException e) {
+				throw new IllegalStateException("the table of Forge's set (" + first.getClass().getName() + ") can't be read", e);
+			}
+			Set<Holder<Biome>> second = end.possibleBiomes();
+			Set<Holder<Biome>> third = end.possibleBiomes();
+			Object after;
+			try {
+				after = key.get(first);
+			} catch (ReflectiveOperationException e) {
+				throw new IllegalStateException(e);
+			}
+			boolean kept = second == first && third == first && first.size() == size && after == table
+					&& first.contains(BuiltinRegistries.BIOME.getHolderOrThrow(custom));
+			TheEndBiomeSource writtenTo = new TheEndBiomeSource(BuiltinRegistries.BIOME);
+			Counting written = new Counting(Set.of(BuiltinRegistries.BIOME.getHolderOrThrow(Biomes.DESERT)));
+			((class_1966) (Object) writtenTo).field_20643 = written;
+			writtenTo.possibleBiomes();
+			int writes = written.writes;
+			writtenTo.possibleBiomes();
+			writtenTo.possibleBiomes();
+			boolean untouched = written.writes == writes && written.contains(BuiltinRegistries.BIOME.getHolderOrThrow(custom));
+			if (kept && untouched) {
+				ForgeTestMod.LOGGER.info("FABRICATED-TEST possible biomes of an End source read again OK");
+			} else {
+				ForgeTestMod.LOGGER.warn("FABRICATED-TEST possible biomes of an End source read again FAILED: Forge's set kept as it was: {} ({} biomes,"
+						+ " then {}; its table replaced: {}), the set written given no call after the first read: {} ({} calls, then {})", kept, size,
+						first.size(), after != table, untouched, writes, written.writes);
 			}
 		});
 	}
