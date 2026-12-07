@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 
@@ -419,6 +420,32 @@ class TranslateHelpersTest {
 		AccessWidenerFile renamed = ModTranslator.withOwnersMembers(file, file, table, game);
 		assertEquals(List.of("randomizeReinforcementsChance", "randomizeAttributes", "randomizeReinforcementsChance", "count"),
 				renamed.entries().stream().map(AccessWidenerFile.Entry::name).toList());
+	}
+
+	@Test
+	void anAccessWidenersRepeatedLineWalksItsOwnersSupertypesOnce() throws Exception {
+		// A widener naming the same override, or the same method on a class that doesn't have it, a thousand times walks the
+		// owner's supertypes once for each such line, not once a line.
+		MappingTable table = MappingTable.fromMembers(Map.of(), Map.of(
+				"method_6001", Map.of("net/minecraft/class_1642.method_6001()V", "randomizeReinforcementsChance",
+						"net/minecraft/class_1496.method_6001(Lnet/minecraft/class_5819;)V", "randomizeAttributes")));
+		Map<String, List<String>> supertypes = Map.of("net/minecraft/class_1590", List.of("net/minecraft/class_1642"),
+				"net/minecraft/class_1642", List.of("net/minecraft/class_1588"));
+		AtomicInteger asked = new AtomicInteger();
+		Supertypes game = name -> {
+			asked.incrementAndGet();
+			return supertypes.get(name);
+		};
+		String override = "accessible method net/minecraft/class_1590 method_6001 ()V\n";
+		String missing = "accessible method net/minecraft/class_1590 method_6001 (Lnet/minecraft/class_5819;)V\n";
+		AccessWidenerFile file = AccessWidenerParser.parse("accessWidener v2 intermediary\n" + (override + missing).repeat(1000));
+		AccessWidenerFile renamed = ModTranslator.withOwnersMembers(file, file, table, game);
+		for (int i = 0; i < 2000; i += 2) {
+			assertEquals("randomizeReinforcementsChance", renamed.entries().get(i).name());
+			assertEquals("method_6001", renamed.entries().get(i + 1).name());
+		}
+		// The override's walk asks for ZombifiedPiglin's supertypes; the other's, for theirs too, up to the root.
+		assertEquals(4, asked.get(), "the classes whose supertypes the walks asked for");
 	}
 
 	@Test
