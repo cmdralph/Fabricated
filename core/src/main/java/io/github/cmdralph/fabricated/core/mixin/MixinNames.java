@@ -116,6 +116,9 @@ final class MixinNames {
 	static final String BRIDGE_GETTER = "fabricated$get$";
 	static final String BRIDGE_SETTER = "fabricated$set$";
 
+	/** The mark of a bridge getter giving a stand-in for the platform's value ({@link StandInBridge}). */
+	static final String STAND_IN_BRIDGE = "Lio/github/cmdralph/fabricated/core/mixin/StandInBridge;";
+
 	/**
 	 * The prefix of a method Fabricated's in-game mod adds to a game class for a method of it the platform gave other
 	 * parameters, or the class declares as it loads where the platform only gave it one it passes on to its extensions'
