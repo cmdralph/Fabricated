@@ -275,8 +275,10 @@ Candidates outside the steps above, each waiting for a mod or a report that need
   CTOR-7 on Forge 61 and 64 to 65, ImmediatelyFast's client hook (checked on a local Forge 66 server), CORPUS-130
   with ImmediatelyFast 1.4 on a Forge 43 client (checked by core's tests and on a local Forge 43 server, whose test mod
   writes a field its access widener opens by its official name, and on local Forge 43 and 47 servers, whose test mod
-  overrides a method its widener makes extendable by its official name), and REMAP-7 with a mod's widener line naming
-  a member the platform names apart (checked by core's tests; no mod is known to have one).
+  overrides a method its widener makes extendable by its official name), and REMAP-7 on NeoForge 1.21.1 and Forge 43
+  and 47 (checked on local servers, whose test mods' wideners open a field by an Intermediary name the platform gives
+  apart per owner: `widener-owner-keyed-field`; no run checks it on NeoForge 1.21.11 or Forge 52, nor a method's line,
+  which core's tests check).
 - STRUCT-1 with real mods: YUNG's and Friends and Foes' processors on a structure that carries their entities (the
   hooks apply, and the test mod's own run, a gate on every loader and version: `structure-entity-hooks`); Carpet's
   hopper counters and FrozenLib's ejection guard on Forge 47's `ejectItems` in play (they apply; no check moves items
