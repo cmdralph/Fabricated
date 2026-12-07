@@ -337,8 +337,12 @@ breaking overlay) through Fabric's renderer. On NeoForge that would drop level-a
    module sits in a nested holder class. Mixins that name them go in their own config, registered in the in-game mod's
    `neoforge.mods.toml` with `requiredMods` set to the module's NeoForge id (`fabricated-renderer.mixins.json`).
 7. **New hot-path code needs an allocation assertion.** For Minecraft-independent code, a `core` unit test measures
-   `com.sun.management.ThreadMXBean#getThreadAllocatedBytes` around a warmed-up loop and asserts zero. For code that
-   only runs in the game, the CI client run is the test, and the allocation argument goes in the commit message
+   `com.sun.management.ThreadMXBean#getThreadAllocatedBytes` around a warmed-up loop and asserts zero. Where the zero
+   is the compiled code's (C2's escape analysis takes out an iterator or a box the interpreter and C1's code make), the
+   loop is a method of its own, warmed up by calls of it and measured in one call, and the test is tagged `allocation`:
+   core's `allocationTest` task (part of `check`) runs those alone with `-Xbatch`, which makes each compile as its
+   method's calls reach the threshold, so the warm-up leaves the method compiled however loaded the machine is. For code
+   that only runs in the game, the CI client run is the test, and the allocation argument goes in the commit message
    (which call allocates nothing, and why).
 
 ## Mixin conventions
