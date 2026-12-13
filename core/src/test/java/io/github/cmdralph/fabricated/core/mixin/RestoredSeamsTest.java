@@ -503,6 +503,82 @@ class RestoredSeamsTest {
 		}
 	}
 
+	/**
+	 * SEAM-8: a hook in vanilla's getPlaceSound of a sound set, which NeoForge 26.4's BlockItem keeps and never calls, applies and
+	 * never runs: pre-flight's note says so, which the known limits read on NeoForge.
+	 */
+	@Test
+	void aHookInVanillasGetPlaceSoundNeoForgeNeverCallsIsNamed(@TempDir Path dir) throws Exception {
+		Map<String, String> game = new HashMap<>(io.github.cmdralph.fabricated.core.bytecode.ExtensionCallsTest.neoForge264Sources());
+		game.put("net/minecraft/server/level/ServerLevel.java", "package net.minecraft.server.level; public class ServerLevel { }");
+		String inject = " @Inject(method = \"getPlaceSound(Lnet/minecraft/world/level/block/sounds/BlockSoundSet;)Ljava/lang/Object;\", at = @At(\"HEAD\"))"
+				+ " private void place(CallbackInfoReturnable<Object> cir) { }";
+		List<PreflightFinding> findings = new java.util.ArrayList<>();
+		MixinPreflight preflight = checked(dir, game, "net.minecraft.world.item.BlockItem", inject, null, true, Set.of(), findings, new HashMap<>());
+		assertTrue(findings.stream().noneMatch(f -> f.severity() == Severity.LEFT_OUT || f.severity() == Severity.FAIL), findings.toString());
+		assertTrue(preflight.restoredSeams().isEmpty(), "nothing is put back for it");
+		PreflightFinding note = findings.stream().filter(f -> f.message().contains("never calls")).findFirst().orElseThrow(() -> new AssertionError(findings));
+		assertEquals(Severity.INFO, note.severity());
+		assertTrue(note.message().contains("vanilla's method, which NeoForge's BlockItem never calls") && note.message().endsWith("(SEAM-8)"), note.message());
+		assertEquals("Known limit: NeoForge places a block with the sound of an overload of getPlaceSound of its own, so hooks in vanilla's getPlaceSound apply there"
+				+ " but never run (SEAM-8)", KnownLimits.ofFinding("NeoForge", note));
+		assertNull(KnownLimits.ofFinding("Forge", note));
+	}
+
+	/**
+	 * SEAM-8: a wrapper of vanilla's sound set of a level in the step or the fall sound, which NeoForge 26.4 has the block state
+	 * play instead, stays out, the hint saying why, which the known limits read on NeoForge.
+	 */
+	@Test
+	void aHookOfVanillasSoundSetInTheStepAndFallSoundsIsNamed(@TempDir Path dir) throws Exception {
+		Map<String, String> game = new HashMap<>(io.github.cmdralph.fabricated.core.bytecode.ExtensionCallsTest.neoForge264Sources());
+		game.put("net/minecraft/server/level/ServerLevel.java", "package net.minecraft.server.level; public class ServerLevel { }");
+		String wrap = " @WrapOperation(method = \"%s\", at = @At(value = \"INVOKE\", target = \"Lnet/minecraft/world/level/block/state/BlockState;getSounds("
+				+ "Lnet/minecraft/world/level/LevelReader;)Lnet/minecraft/world/level/block/sounds/BlockSoundSet;\")) private Object sounds(Object state, Object level,"
+				+ " Operation<Object> original) { return original.call(state, level); }";
+		for (String[] site : new String[][] {{"net.minecraft.world.entity.Entity", "playStepSound", "NeoForge's Entity has the block state play the step sound,"
+				+ " through its playStepSound (a block may play its own), where vanilla gets the sound set and plays its sound, so Fabricated doesn't put vanilla's"
+				+ " call back there (SEAM-8)."}, {"net.minecraft.world.entity.LivingEntity", "playBlockFallSound", "NeoForge's LivingEntity has the block state play the"
+						+ " fall sound, through its playFallSound (a block may play its own), where vanilla gets the sound set and plays its sound, so Fabricated doesn't"
+						+ " put vanilla's call back there (SEAM-8)."}}) {
+			List<PreflightFinding> findings = new java.util.ArrayList<>();
+			MixinPreflight preflight = checked(dir.resolve(site[1]), game, site[0], String.format(wrap, site[1]), null, true, Set.of(), findings, new HashMap<>());
+			assertTrue(preflight.restoredSeams().isEmpty(), "nothing is put back for it");
+			PreflightFinding out = findings.stream().filter(f -> f.severity() == Severity.LEFT_OUT).findFirst().orElseThrow(() -> new AssertionError(findings));
+			assertEquals(site[2], out.suggestion(), findings.toString());
+			String limit = io.github.cmdralph.fabricated.core.report.KnownLimits.ofFinding("NeoForge", out);
+			assertTrue(limit != null && limit.endsWith("(SEAM-8)"), String.valueOf(limit));
+			assertNull(io.github.cmdralph.fabricated.core.report.KnownLimits.ofFinding("Forge", out));
+		}
+	}
+
+	/**
+	 * SEAM-8: NeoForge 26.4's sheep keeps vanilla's check of a tag (the dyes) in mobInteract, which a hook applies to and runs
+	 * for as it does on Fabric: it gets no hint of the shears check, which the descriptor of the hooked call tells it from.
+	 */
+	@Test
+	void aHookOfASheepsCheckOfATagGetsNoHintOfTheShears(@TempDir Path dir) throws Exception {
+		Map<String, String> game = itemGame(io.github.cmdralph.fabricated.core.bytecode.ItemChecksTest.neoForgeSources());
+		game.put("net/minecraft/tags/TagKey.java", "package net.minecraft.tags; public class TagKey { }");
+		game.put("net/minecraft/world/entity/animal/sheep/Sheep.java", "package net.minecraft.world.entity.animal.sheep; public class Sheep {"
+				+ " public boolean mobInteract(net.minecraft.world.entity.player.Player player) { return player.getMainHandItem().isEmpty(); } }");
+		String hook = " @com.llamalad7.mixinextras.injector.ModifyExpressionValue(method = \"mobInteract\", at = @At(value = \"INVOKE\", target ="
+				+ " \"Lnet/minecraft/world/item/ItemStack;%s\")) private boolean check(boolean original) { return original; }";
+		// The call by its descriptor, of an item or of a tag, and by its name alone, as some mods write it, taken as the check of an item.
+		Map<String, Boolean> targets = new java.util.LinkedHashMap<>();
+		targets.put("is(Lnet/minecraft/world/item/Item;)Z", true);
+		targets.put("is(Lnet/minecraft/tags/TagKey;)Z", false);
+		targets.put("is", true);
+		int n = 0;
+		for (Map.Entry<String, Boolean> target : targets.entrySet()) {
+			List<PreflightFinding> findings = new java.util.ArrayList<>();
+			checked(dir.resolve("case" + n++), game, "net.minecraft.world.entity.animal.sheep.Sheep", String.format(hook, target.getKey()), null, true,
+					Set.of(), findings, new HashMap<>());
+			boolean told = findings.stream().anyMatch(f -> f.severity() == Severity.LEFT_OUT && f.suggestion() != null && f.suggestion().contains("asks for no shears"));
+			assertEquals(target.getValue(), told, target.getKey() + " " + findings);
+		}
+	}
+
 	/** SEAM-6: a hook of the shear call vanilla's shears check guards in a mob's mobInteract (Ledger's) stays out the same way. */
 	@Test
 	void aHookOfAMobsShearCallThePlatformDoesntMakeStaysOutSayingWhy(@TempDir Path dir) throws Exception {

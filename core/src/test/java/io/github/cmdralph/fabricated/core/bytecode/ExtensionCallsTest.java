@@ -716,6 +716,279 @@ public class ExtensionCallsTest {
 		}
 	}
 
+	private static final String SOUND_SET = "net/minecraft/world/level/block/sounds/BlockSoundSet";
+	private static final String STATE_CLASS = "net/minecraft/world/level/block/state/BlockState";
+	private static final String SNIFFER = "net/minecraft/world/entity/animal/sniffer/Sniffer";
+	private static final String HORSE = "net/minecraft/world/entity/animal/equine/AbstractHorse";
+	private static final String CLIENT_LEVEL = "net/minecraft/client/multiplayer/ClientLevel";
+	private static final String LEVEL_EVENTS = "net/minecraft/client/renderer/LevelEventHandler";
+	private static final String HONEY = "net/minecraft/world/level/block/HoneyBlock";
+	private static final String SCULK = "net/minecraft/world/level/block/SculkBlock";
+
+	/** The sites of NeoForge 26.4's sound sets and how many places of each a run passes. */
+	private static final Map<String, Integer> SOUND_SET_SITES = Map.of(BLOCK_ITEM, 1, SNIFFER, 1, HORSE, 2, CLIENT_LEVEL, 1, LEVEL_EVENTS, 1, HONEY, 1, SCULK, 1);
+
+	/**
+	 * NeoForge 26.4's classes: the sound sets replace the sound types, the state's extension asks the block's through the
+	 * position and the entity, and the block's default asks the state's vanilla getter again (read in IBlockStateExtension and
+	 * IBlockExtension of 26.4.0.31); the game's methods that make the platform's calls where vanilla asks the state's getters of
+	 * the level. The game keeps no SoundType in these classes, as 26.4's.
+	 */
+	private static Map<String, String> soundSetSources() {
+		Map<String, String> s = new HashMap<>();
+		String ext = "net.neoforged.neoforge.common.extensions";
+		String state = "net.minecraft.world.level.block.state.BlockState", block = "net.minecraft.world.level.block.Block", set = SOUND_SET.replace('/', '.');
+		String params = "net.minecraft.world.level.LevelReader level, net.minecraft.core.BlockPos pos, net.minecraft.world.entity.Entity entity";
+		String hook = "com.example.Hook.LOG.add(";
+		s.put("net/minecraft/core/BlockPos.java", "package net.minecraft.core; public final class BlockPos { public final int y; public BlockPos(int y) { this.y = y; }"
+				+ " public String toString() { return \"pos\" + y; } }");
+		s.put("net/minecraft/world/level/LevelReader.java", "package net.minecraft.world.level; public interface LevelReader { }");
+		s.put("net/minecraft/world/level/LevelAccessor.java", "package net.minecraft.world.level; public interface LevelAccessor extends LevelReader { }");
+		s.put("net/minecraft/world/level/Level.java", "package net.minecraft.world.level; public class Level implements LevelAccessor { public final java.util.Map<Integer, "
+				+ state + "> blocks = new java.util.HashMap<>(); public " + state + " getBlockState(net.minecraft.core.BlockPos pos) { return blocks.get(pos.y); }"
+				+ " public String toString() { return \"level\"; } }");
+		s.put("net/minecraft/world/entity/Entity.java", "package net.minecraft.world.entity; public class Entity { final String name; public net.minecraft.world.level.Level level;"
+				+ " public Entity(String name) { this.name = name; } public net.minecraft.world.level.Level level() { " + hook + "\"level\"); return level; }"
+				+ " public void playStepSound(net.minecraft.core.BlockPos pos, " + state + " state) { state.playStepSound(level, pos, this, 0.15F, 1F); }"
+				+ " public String toString() { return name; } }");
+		// The fall sound, of a living entity, played by the state too.
+		s.put(LIVING + ".java", "package net.minecraft.world.entity; public class LivingEntity extends Entity { public LivingEntity() { super(\"living\"); }"
+				+ " public void playBlockFallSound() { " + state + " state = level.getBlockState(new net.minecraft.core.BlockPos(0));"
+				+ " state.playFallSound(level, new net.minecraft.core.BlockPos(0), this); } }");
+		s.put(SOUND_SET + ".java", "package net.minecraft.world.level.block.sounds; public final class BlockSoundSet { final String name; public BlockSoundSet(String name) {"
+				+ " this.name = name; } public String toString() { return name; } }");
+		// Vanilla's state: its sound set of a level asks the holder, which asks the block (BlockStateBase's, as vanilla's does).
+		s.put("net/minecraft/world/level/block/state/BlockBehaviour.java", "package net.minecraft.world.level.block.state; public abstract class BlockBehaviour {"
+				+ " public abstract static class BlockStateBase { public abstract " + block + " getBlock(); protected abstract BlockState asState();"
+				+ " public java.util.Optional<String> getSounds() { return getBlock().getSounds(asState()); }"
+				+ " public java.util.Optional<String> getSoundsAsHolder(net.minecraft.world.level.LevelReader level) { return getSounds(); }"
+				+ " public " + set + " getSounds(net.minecraft.world.level.LevelReader level) { return new " + set + "(getSoundsAsHolder(level).orElse(\"none\")); } } }");
+		s.put("net/minecraft/world/level/block/state/BlockState.java", "package net.minecraft.world.level.block.state; public class BlockState extends"
+				+ " BlockBehaviour.BlockStateBase implements " + ext + ".IBlockStateExtension { final " + block + " block; public BlockState(" + block + " block) {"
+				+ " this.block = block; } public " + block + " getBlock() { return block; } protected BlockState asState() { return this; }"
+				+ " public String toString() { return \"state of \" + block; } }");
+		s.put("net/minecraft/world/level/block/Block.java", "package net.minecraft.world.level.block; public class Block implements " + ext + ".IBlockExtension {"
+				+ " final String name, sound; public Block(String name, String sound) { this.name = name; this.sound = sound; }"
+				+ " public java.util.Optional<String> getSounds(" + state + " state) { return java.util.Optional.of(sound); } public String toString() { return name; } }");
+		s.put("net/neoforged/neoforge/common/extensions/IBlockStateExtension.java", "package " + ext + "; public interface IBlockStateExtension {"
+				+ " default java.util.Optional<String> getSoundsKey(" + params + ") { " + state + " self = (" + state + ") this; return self.getBlock().getSounds(self, level,"
+				+ " pos, entity); } default java.util.Optional<String> getSoundsAsHolder(" + params + ") { return getSoundsKey(level, pos, entity); }"
+				+ " default " + set + " getSounds(" + params + ") { return new " + set + "(getSoundsAsHolder(level, pos, entity).orElse(\"none\")); }"
+				+ " default void playStepSound(" + params + ", float volume, float pitch) { com.example.Hook.LOG.add(\"played step\"); }"
+				+ " default void playFallSound(" + params + ") { com.example.Hook.LOG.add(\"played fall\"); } }");
+		s.put("net/neoforged/neoforge/common/extensions/IBlockExtension.java", "package " + ext + "; public interface IBlockExtension {"
+				+ " default java.util.Optional<String> getSounds(" + state + " state, " + params + ") { return state.getSounds(); } }");
+		// The platform's mods: a block overriding the extension's getter, one overriding vanilla's (a pot's own sounds), states
+		// whose class declares each of the state's getters again.
+		s.put("com/example/Slippery.java", "package com.example; public class Slippery extends " + block + " { public Slippery() { super(\"slippery\", \"stone\"); }"
+				+ " @Override public java.util.Optional<String> getSounds(" + state + " state, " + params + ") { Hook.LOG.add(\"mod asked \" + level + \" \" + pos + \" \" + entity);"
+				+ " return java.util.Optional.of(\"mod\"); } }");
+		s.put("com/example/Pot.java", "package com.example; public class Pot extends " + block + " { public Pot() { super(\"pot\", \"stone\"); }"
+				+ " @Override public java.util.Optional<String> getSounds(" + state + " state) { return java.util.Optional.of(\"pot\"); } }");
+		for (String[] odd : new String[][] {{"OddState", "java.util.Optional<String> getSounds()", "java.util.Optional.of(\"odd\")"},
+				{"OddHolder", "java.util.Optional<String> getSoundsAsHolder(net.minecraft.world.level.LevelReader level)", "java.util.Optional.of(\"odd\")"},
+				{"OddSet", "" + set + " getSounds(net.minecraft.world.level.LevelReader level)", "new " + set + "(\"odd\")"},
+				{"OddExt", set + " getSounds(" + params + ")", "new " + set + "(\"odd\")"},
+				{"OddExtHolder", "java.util.Optional<String> getSoundsAsHolder(" + params + ")", "java.util.Optional.of(\"odd\")"},
+				{"OddExtKey", "java.util.Optional<String> getSoundsKey(" + params + ")", "java.util.Optional.of(\"odd\")"}}) {
+			s.put("com/example/" + odd[0] + ".java", "package com.example; public class " + odd[0] + " extends " + state + " { public " + odd[0] + "(" + block + " block) {"
+					+ " super(block); } @Override public " + odd[1] + " { Hook.LOG.add(\"odd asked\"); return " + odd[2] + "; } }");
+		}
+		// The game's sites: the platform's call, where vanilla asks the sound set of the level.
+		s.put("net/minecraft/world/item/context/BlockPlaceContext.java", "package net.minecraft.world.item.context; public class BlockPlaceContext {"
+				+ " public net.minecraft.world.entity.Entity getPlayer() { com.example.Hook.LOG.add(\"player\"); return new net.minecraft.world.entity.Entity(\"player\"); } }");
+		s.put(BLOCK_ITEM + ".java", "package net.minecraft.world.item; public class BlockItem { public void place(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos, "
+				+ state + " placed, net.minecraft.world.item.context.BlockPlaceContext context) { " + set + " sound = placed.getSounds(level, pos, context.getPlayer()); "
+				+ hook + "\"played \" + sound); getPlaceSound(placed, level, pos, null); }"
+				// NeoForge 26.4's overload, which vanilla's getPlaceSound of a sound set (kept, and never called) has behind it.
+				+ " protected Object getPlaceSound(" + state + " state, net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos, net.minecraft.world.entity.Entity player) {"
+				+ " return state.getSounds(level, pos, player); } @Deprecated protected Object getPlaceSound(" + set + " set) { return set; } }");
+		s.put(SNIFFER + ".java", "package net.minecraft.world.entity.animal.sniffer; public class Sniffer extends net.minecraft.world.entity.Entity { public Sniffer() { super(\"sniffer\"); }"
+				+ " public Sniffer emitDiggingParticles(Object animation, net.minecraft.core.BlockPos pos, " + state + " state) { " + hook + "\"played \" + state.getSounds("
+				+ "this.level(), pos, this)); return this; } }");
+		s.put(HORSE + ".java", "package net.minecraft.world.entity.animal.equine; public class AbstractHorse extends net.minecraft.world.entity.Entity { public AbstractHorse() {"
+				+ " super(\"horse\"); } public void playStepSound(net.minecraft.core.BlockPos pos, " + state + " state) { java.util.Optional<String> sound ="
+				+ " state.getSoundsAsHolder(this.level(), pos, this); " + state + " above = level.getBlockState(new net.minecraft.core.BlockPos(pos.y + 1));"
+				+ " if (above != null) { sound = above.getSoundsAsHolder(this.level(), pos, this); } " + hook + "\"played \" + sound); } }");
+		s.put(CLIENT_LEVEL + ".java", "package net.minecraft.client.multiplayer; public class ClientLevel extends net.minecraft.world.level.Level { public void playBreakingSound("
+				+ "net.minecraft.core.BlockPos pos, " + state + " state) { " + hook + "\"played \" + state.getSounds(this, pos, null)); } }");
+		s.put(LEVEL_EVENTS + ".java", "package net.minecraft.client.renderer; public class LevelEventHandler { public net.minecraft.world.level.Level level; public void levelEvent("
+				+ "int type, net.minecraft.core.BlockPos pos, int data) { " + state + " state = level.getBlockState(pos); " + hook + "\"played \" + state.getSounds(this.level, pos,"
+				+ " null)); } }");
+		s.put(HONEY + ".java", "package net.minecraft.world.level.block; public class HoneyBlock extends Block { public HoneyBlock() { super(\"honey\", \"honey\"); }"
+				+ " public void fallOn(net.minecraft.world.level.Level level, " + state + " state, net.minecraft.core.BlockPos pos, net.minecraft.world.entity.Entity entity,"
+				+ " double distance) { " + hook + "\"played \" + state.getSounds(level, pos, entity)); } }");
+		s.put(SCULK + ".java", "package net.minecraft.world.level.block; public class SculkBlock extends Block { public SculkBlock() { super(\"sculk\", \"sculk\"); }"
+				+ " public int attemptUseCharge(net.minecraft.world.level.LevelAccessor level, net.minecraft.core.BlockPos pos, " + state + " state) { " + hook
+				+ "\"played \" + state.getSounds(level, pos, null)); return 1; } }");
+		// What a hook of vanilla's call stands for: it logs the value, and while answering, changes it.
+		s.put("com/example/Hook.java", "package com.example; public class Hook { public static final java.util.List<String> LOG = new java.util.ArrayList<>(); public static boolean answer;"
+				+ " public static " + set + " sound(" + set + " s) { LOG.add(\"hooked \" + s); return answer ? new " + set + "(\"snow\") : s; }"
+				+ " public static java.util.Optional<String> holder(java.util.Optional<String> o) { LOG.add(\"hooked \" + o); return answer ? java.util.Optional.of(\"snow\") : o; } }");
+		return s;
+	}
+
+	private static Map<String, byte[]> soundSetRestored(Map<String, byte[]> platform, boolean hooked) {
+		Map<String, byte[]> classes = new HashMap<>(platform);
+		for (String name : SOUND_SET_SITES.keySet()) {
+			ClassNode node = node(platform.get(name));
+			VanillaSeams.Restoring done = VanillaSeams.restoreWhole(node);
+			assertNull(done.failure(), name);
+			assertTrue(!done.restored().isEmpty(), name);
+			if (hooked) {
+				for (MethodNode method : node.methods) {
+					if (method.name.startsWith("fabricated$")) continue;
+					for (AbstractInsnNode insn : method.instructions) {
+						if (!(insn instanceof MethodInsnNode call) || !call.owner.equals(STATE_CLASS) || !call.name.startsWith("getSounds") || !call.desc.startsWith("(Lnet/minecraft/world/level/LevelReader;)")) continue;
+						String type = org.objectweb.asm.Type.getReturnType(call.desc).getDescriptor();
+						method.instructions.insert(call, new MethodInsnNode(Opcodes.INVOKESTATIC, "com/example/Hook", type.contains("Optional") ? "holder" : "sound", "(" + type + ")" + type,
+								false));
+					}
+				}
+			}
+			classes.put(name, write(node));
+		}
+		return classes;
+	}
+
+	/** The block kinds: those whose class and state keep the platform's defaults, and those that don't. */
+	private static final List<String> SOUND_BLOCKS = List.of("plain", "pot", "slippery", "OddState", "OddHolder", "OddSet", "OddExt", "OddExtHolder", "OddExtKey");
+
+	private static boolean keepsSounds(String block) {
+		return block.equals("plain") || block.equals("pot");
+	}
+
+	/** One run of a site of the sound sets: what it played and the log, the state at positions 0 and 1 of a level. */
+	private static Run runSounds(Map<String, byte[]> classes, String site, String block, boolean answer) throws Exception {
+		ClassLoader loader = loader(classes);
+		loader.loadClass("com.example.Hook").getField("answer").set(null, answer);
+		Class<?> blockClass = loader.loadClass("net.minecraft.world.level.block.Block"), stateClass = loader.loadClass("net.minecraft.world.level.block.state.BlockState");
+		Object b = switch (block) {
+			case "slippery" -> loader.loadClass("com.example.Slippery").getConstructor().newInstance();
+			case "pot" -> loader.loadClass("com.example.Pot").getConstructor().newInstance();
+			default -> blockClass.getConstructor(String.class, String.class).newInstance("plain", "stone");
+		};
+		Object state = block.startsWith("Odd") ? loader.loadClass("com.example." + block).getConstructor(blockClass).newInstance(b) : stateClass.getConstructor(blockClass).newInstance(b);
+		Class<?> levelClass = loader.loadClass("net.minecraft.world.level.Level"), posClass = loader.loadClass("net.minecraft.core.BlockPos");
+		Class<?> entityClass = loader.loadClass("net.minecraft.world.entity.Entity");
+		Object level = site.equals(CLIENT_LEVEL) ? loader.loadClass(CLIENT_LEVEL.replace('/', '.')).getConstructor().newInstance() : levelClass.getConstructor().newInstance();
+		@SuppressWarnings("unchecked") Map<Integer, Object> blocks = (Map<Integer, Object>) levelClass.getField("blocks").get(level);
+		blocks.put(0, state);
+		blocks.put(1, state);
+		Object pos = posClass.getConstructor(int.class).newInstance(0);
+		Object entity = entityClass.getConstructor(String.class).newInstance("someone");
+		Class<?> siteClass = loader.loadClass(site.replace('/', '.'));
+		Object target = site.equals(CLIENT_LEVEL) ? level : siteClass.getConstructor().newInstance();
+		if (site.equals(SNIFFER) || site.equals(HORSE)) entityClass.getField("level").set(target, level);
+		if (site.equals(LEVEL_EVENTS)) siteClass.getField("level").set(target, level);
+		switch (site) {
+			case BLOCK_ITEM -> invoke(target, 4, "place", level, pos, state, loader.loadClass("net.minecraft.world.item.context.BlockPlaceContext").getConstructor().newInstance());
+			case SNIFFER -> invoke(target, 3, "emitDiggingParticles", new Object(), pos, state);
+			case HORSE -> invoke(target, 2, "playStepSound", pos, state);
+			case CLIENT_LEVEL -> invoke(target, 2, "playBreakingSound", pos, state);
+			case LEVEL_EVENTS -> invoke(target, 3, "levelEvent", 0, pos, 0);
+			case HONEY -> invoke(target, 5, "fallOn", level, state, pos, entity, 1.0);
+			default -> invoke(target, 3, "attemptUseCharge", level, pos, state);
+		}
+		List<String> log = log(loader);
+		return new Run(log.stream().filter(l -> l.startsWith("played ") || l.startsWith("mod asked ")).toList().toString(), log);
+	}
+
+	/**
+	 * SEAM-8, NeoForge 26.4: vanilla's sound set of a level (and, in a horse's steps, its holder), put back where the block and
+	 * the state's class keep the platform's defaults. A hook runs for those alone; a block overriding the extension's getter, or a
+	 * state class declaring again any getter the sound set is asked through, is asked as the platform has it, of the level, the
+	 * position and the entity the platform's call had; and what no hook touches is what the platform's code did.
+	 */
+	@Test
+	void vanillasSoundSetOfTheBlockStateIsPutBackWhereTheBlockKeepsTheDefaults(@TempDir Path dir) throws Exception {
+		Map<String, byte[]> platform = TestSources.compileWithLocals(dir, soundSetSources());
+		Map<String, byte[]> restored = soundSetRestored(platform, false), hooked = soundSetRestored(platform, true);
+		for (Map.Entry<String, Integer> site : SOUND_SET_SITES.entrySet()) {
+			for (String block : SOUND_BLOCKS) {
+				String what = site.getKey() + " " + block;
+				boolean keeps = keepsSounds(block);
+				Run before = runSounds(platform, site.getKey(), block, false), after = runSounds(restored, site.getKey(), block, false);
+				assertEquals(before.answer(), after.answer(), what);
+				// Vanilla's branch evaluates the level operand once, as the platform's does, and the platform's other operands (the context's
+				// player) for the platform's call alone.
+				assertEquals(before.plain(), after.plain(), what);
+				if (site.getKey().equals(BLOCK_ITEM)) assertEquals(keeps ? 0 : 1, after.log().stream().filter("player"::equals).count(), what + " " + after.log());
+				Run hook = runSounds(hooked, site.getKey(), block, true);
+				assertEquals(keeps ? site.getValue() : 0, hook.hooked(), what + " " + hook.log());
+				if (keeps) assertTrue(hook.answer().contains("snow"), what + " " + hook);
+				else assertEquals(before.answer(), hook.answer(), what);
+			}
+		}
+		// The block's own getter is asked of what the platform's call had: the level, the position and the entity.
+		assertEquals("[mod asked level pos0 someone, played mod]", runSounds(restored, HONEY, "slippery", false).answer());
+		assertEquals("[mod asked level pos0 null, played mod]", runSounds(restored, CLIENT_LEVEL, "slippery", false).answer());
+		assertEquals("[mod asked level pos0 horse, mod asked level pos0 horse, played Optional[mod]]", runSounds(restored, HORSE, "slippery", false).answer());
+		// Pre-flight reads what was put back: vanilla's call, the platform's it stands in for.
+		VanillaSeams.Restored seam = VanillaSeams.restoredIn(node(restored.get(HONEY))).get(0);
+		assertEquals("net/minecraft/world/level/block/state/BlockState;getSounds(Lnet/minecraft/world/level/LevelReader;)L" + SOUND_SET + "; SEAM-8",
+				seam.owner() + ";" + seam.name() + seam.desc() + " " + seam.finding());
+		assertEquals("the block state's getSounds(level, pos, entity)", seam.through());
+		assertTrue(seam.note().contains("declares again any method the sound set is asked through"), seam.note());
+		assertEquals(2, VanillaSeams.putBackPlaces(method(node(restored.get(HORSE)), "playStepSound"), STATE_CLASS, "getSoundsAsHolder",
+				"(Lnet/minecraft/world/level/LevelReader;)Ljava/util/Optional;"));
+		// The other class' calls are left as they are: nothing of the platform's call is left in a class whose block keeps it all, but the check.
+		VanillaSeams.Rewrite rewrite = VanillaSeams.rewriteOf(node(platform.get(SNIFFER)));
+		assertEquals(Set.of("getSounds", "getSoundsAsHolder", "getSoundsKey"), rewrite.others().get("net/neoforged/neoforge/common/extensions/IBlockStateExtension"));
+		assertEquals(Set.of("getSounds"), rewrite.others().get("net/neoforged/neoforge/common/extensions/IBlockExtension"));
+	}
+
+	/**
+	 * SEAM-8, NeoForge 26.4: its entities have the block state play the step and the fall sound, which its block may play
+	 * its own, so a hook of vanilla's call of the sound set there stays out, saying so; the older versions' sound type isn't
+	 * the call that hint is for.
+	 */
+	@Test
+	void theStepAndTheFallSoundsOfNeoForge264AreNotPutBackSayingWhy(@TempDir Path dir) throws Exception {
+		Map<String, byte[]> classes = TestSources.compileWithLocals(dir, soundSetSources());
+		String level = "(Lnet/minecraft/world/level/LevelReader;)L" + SOUND_SET + ";";
+		String why = "NeoForge's Entity has the block state play the step sound, through its playStepSound (a block may play its own), where vanilla gets the sound set"
+				+ " and plays its sound, so Fabricated doesn't put vanilla's call back there (SEAM-8).";
+		String step = "(Lnet/minecraft/core/BlockPos;L" + STATE_CLASS + ";)V";
+		ClassNode entity = node(classes.get(ENTITY));
+		assertEquals(why, VanillaSeams.callNotPutBack(entity, "playStepSound", step, STATE_CLASS, "getSounds", level));
+		assertEquals(why, VanillaSeams.callNotPutBack(entity, "playStepSound", step, STATE_CLASS, "getSounds", null));
+		// Nothing of vanilla's is put back there, and a hook of the older versions' call, which isn't 26.4's, has no hint.
+		assertNull(VanillaSeams.callNotPutBack(entity, "playStepSound", step, STATE_CLASS, "getSoundType", "()Lnet/minecraft/world/level/block/SoundType;"));
+		assertTrue(VanillaSeams.restore(entity).isEmpty());
+		ClassNode living = node(classes.get(LIVING));
+		assertEquals("NeoForge's LivingEntity has the block state play the fall sound, through its playFallSound (a block may play its own), where vanilla gets the sound set"
+				+ " and plays its sound, so Fabricated doesn't put vanilla's call back there (SEAM-8).",
+				VanillaSeams.callNotPutBack(living, "playBlockFallSound", "()V", STATE_CLASS, "getSounds", level));
+		assertTrue(VanillaSeams.restore(living).isEmpty());
+	}
+
+	/**
+	 * SEAM-8, NeoForge 26.4: vanilla's getPlaceSound of a sound set, which its BlockItem keeps and calls nowhere (it places with
+	 * the overload taking the state, the level, the position and the player), is named for a hook that applies there and
+	 * never runs; the overload and a class that calls the vanilla one aren't.
+	 */
+	@Test
+	void vanillasGetPlaceSoundOfNeoForge264IsNamedAsNeverCalled(@TempDir Path dir) throws Exception {
+		Map<String, byte[]> classes = TestSources.compileWithLocals(dir, soundSetSources());
+		ClassNode item = node(classes.get(BLOCK_ITEM));
+		String vanilla = "(L" + SOUND_SET + ";)Ljava/lang/Object;";
+		String why = VanillaSeams.methodNeverCalled(item, "getPlaceSound", vanilla);
+		assertTrue(why != null && why.endsWith("(SEAM-8)"), why);
+		assertNull(VanillaSeams.methodNeverCalled(item, "getPlaceSound", "(L" + STATE_CLASS + ";Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;"
+				+ "Lnet/minecraft/world/entity/Entity;)Ljava/lang/Object;"));
+		// A class calling vanilla's method, as vanilla's own does, isn't told.
+		Map<String, String> calling = soundSetSources();
+		calling.put(BLOCK_ITEM + ".java", "package net.minecraft.world.item; public class BlockItem { public void place(" + SOUND_SET.replace('/', '.') + " set) { getPlaceSound(set); }"
+				+ " protected Object getPlaceSound(" + SOUND_SET.replace('/', '.') + " set) { return set; } }");
+		assertNull(VanillaSeams.methodNeverCalled(node(TestSources.compileWithLocals(dir.resolve("calling"), calling).get(BLOCK_ITEM)), "getPlaceSound", vanilla));
+	}
+
+	/** NeoForge 26.4's classes, as the fixtures have them, for pre-flight's tests. */
+	public static Map<String, String> neoForge264Sources() {
+		return soundSetSources();
+	}
+
 	/** Leashable's friction, an interface's, isn't put back: an interface can't keep the answers; a hook of it is told why. */
 	@Test
 	void leashablesFrictionIsNotPutBack(@TempDir Path dir) throws Exception {
@@ -725,7 +998,7 @@ public class ExtensionCallsTest {
 		Map<String, byte[]> classes = TestSources.compile(dir, sources);
 		ClassNode leashable = node(classes.get("net/minecraft/world/entity/Leashable"));
 		assertTrue(VanillaSeams.restore(leashable).isEmpty());
-		String why = VanillaSeams.callNotPutBack(leashable, "angularFriction", "(Lnet/minecraft/world/entity/Entity;)F", "net/minecraft/world/level/block/Block", "getFriction");
+		String why = VanillaSeams.callNotPutBack(leashable, "angularFriction", "(Lnet/minecraft/world/entity/Entity;)F", "net/minecraft/world/level/block/Block", "getFriction", "()F");
 		assertTrue(why != null && why.endsWith("(SEAM-8)."), why);
 	}
 

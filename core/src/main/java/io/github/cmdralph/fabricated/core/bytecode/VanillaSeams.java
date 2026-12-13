@@ -36,14 +36,14 @@ import org.objectweb.asm.tree.VarInsnNode;
  * Vanilla's methods a platform took out of a game class, asking its own extension methods where vanilla called them, put
  * back so that Fabric mods' hooks of them apply (SEAM-1); and vanilla's calls a platform makes through its block state's
  * or its item stack's extension or a hook of its own, put back where the platform's code then does what vanilla's does
- * (SEAM-3's block breaking, SEAM-4's harvest checks, SEAM-6's item checks, SEAM-8's friction, sound type, piglin, sweep and
+ * (SEAM-3's block breaking, SEAM-4's harvest checks, SEAM-6's item checks, SEAM-8's friction, sound type and sound set, piglin, sweep and
  * enchantment level calls, SEAM-13's shovel paths, {@link VanillaCalls}, the table's second
  * shape). Each {@link Seam} is a row: the
  * vanilla method, and the
  * platform's code at the places vanilla calls it, calls of the method's parameters joined by {@code &&}. Where a class
  * lacks the method and has that code, the method is declared again with the platform's code as its body, and each place
  * calls it instead, so every check answers as the platform's code did. A method the class still declares is left alone
- * (NeoForge 26.2 and 26.3 keep the stickiness ones, their bodies asking the extensions).
+ * (NeoForge 26.2 to 26.4 keep the stickiness ones, their bodies asking the extensions).
  *
  * <p>Piston stickiness: vanilla's {@code PistonStructureResolver} asks its private static {@code isSticky(state)} and
  * {@code canStickToEachOther(state1, state2)}; NeoForge 21.1, 21.11 and 26.1.2 and Forge 47 to 66 ask
@@ -135,10 +135,12 @@ public final class VanillaSeams {
 	 * the call back, as pre-flight's hint for a hook of it says it, its finding named (SEAM-3: Forge's server's
 	 * {@code playerWillDestroy}; SEAM-4: the held item's {@code canAttackBlock} or {@code canDestroyBlock}, which the
 	 * platforms ask inside their block break event; SEAM-6: a mob's shears check, which the platforms leave to the shears
-	 * item, and the client's map and crossbow checks, which they ask of the item's class); null for any other.
+	 * item, and the client's map and crossbow checks, which they ask of the item's class); null for any other. The call's
+	 * descriptor {@code callDesc}, where the hook gave one (else null), tells the stack's check of an item from its check of a tag,
+	 * which NeoForge 26.4's sheep makes as vanilla's does.
 	 */
-	public static String callNotPutBack(ClassNode target, String method, String desc, String owner, String name) {
-		return VanillaCalls.notPutBack(target, method, desc, owner, name);
+	public static String callNotPutBack(ClassNode target, String method, String desc, String owner, String name, String callDesc) {
+		return VanillaCalls.notPutBack(target, method, desc, owner, name, callDesc);
 	}
 
 	/**

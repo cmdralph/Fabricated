@@ -221,7 +221,7 @@ public final class KnownLimits {
 			// A hook of vanilla's map or crossbow check in the client's held item or item frame renderer, where the platforms ask
 			// whether the item is of the item's class, which other mods' items are too: pre-flight's hint says so.
 			new Limit(Set.of("NeoForge", "Forge"), null,
-					Pattern.compile("expects @At\\(\"INVOKE\", target=\"Lnet/minecraft/world/item/ItemStack;(?:is|m_150930_)\\(.*(?:ItemInHandRenderer|ItemFrameRenderer)"
+					Pattern.compile("expects @At\\(\"INVOKE\", target=\"Lnet/minecraft/world/item/ItemStack;(?:is|m_150930_)\\(.*(?:ItemInHandRenderer|FirstPersonHandsAndItemsRenderer|ItemFrameRenderer)"
 							+ " asks whether the (?:held|framed) item is a MapItem", Pattern.DOTALL),
 					"NeoForge and Forge ask whether the item is a map (or crossbow) item there, which other mods' items are too, so hooks of vanilla's"
 							+ " check of the vanilla item can't apply there (SEAM-6)"),
@@ -232,12 +232,25 @@ public final class KnownLimits {
 							Pattern.DOTALL),
 					"NeoForge and Forge ask the block state's friction extension in Leashable's angularFriction, an interface's method, where Fabricated"
 							+ " can't put vanilla's call back, so hooks of vanilla's friction there can't apply (SEAM-8)"),
+			// A hook of vanilla's call of the state's sound set in a step or fall sound, which NeoForge 26.4 has the block state play
+			// (its block may play its own), and Fabricated doesn't put back there: pre-flight's hint says so.
+			new Limit(Set.of("NeoForge"), null,
+					Pattern.compile("expects @At\\(\"INVOKE\", target=\"Lnet/minecraft/world/level/block/state/BlockState;getSounds\\(.*has the block state play the"
+							+ " (?:step|fall) sound, through its (?:playStepSound|playFallSound)", Pattern.DOTALL),
+					"NeoForge plays a step or fall sound through the block state's playStepSound or playFallSound, which its block may override to play"
+							+ " its own, so hooks of vanilla's call of the state's sound set there can't apply (SEAM-8)"),
 			// A hook in vanilla's doSweepAttack, which NeoForge 21.11 on keeps and never calls, making the sweep attack's box in
 			// attack for an overload of its own: the hook applies and never runs, as pre-flight's note says.
 			new Limit(Set.of("NeoForge"), null,
 					Pattern.compile("applies in doSweepAttack\\([^)]*\\)\\S*, vanilla's method, which NeoForge's Player never calls"),
 					"NeoForge makes the sweep attack's box in attack, for an overload of doSweepAttack of its own, so hooks in vanilla's doSweepAttack"
 							+ " apply there but never run (SEAM-8)", true),
+			// A hook in vanilla's getPlaceSound of a sound set, which NeoForge 26.4's BlockItem keeps and never calls, placing a block
+			// with the sound of its level-sensitive overload: the hook applies and never runs, as pre-flight's note says.
+			new Limit(Set.of("NeoForge"), null,
+					Pattern.compile("applies in getPlaceSound\\([^)]*\\)\\S*, vanilla's method, which NeoForge's BlockItem never calls"),
+					"NeoForge places a block with the sound of an overload of getPlaceSound of its own, so hooks in vanilla's getPlaceSound apply there but"
+							+ " never run (SEAM-8)", true),
 			// An invoker of a vanilla method of the game's the platform gave a parameter vanilla's never had, or replaced with a
 			// method taking one (Forge 43's and 47's FireBlock.tryCatchFire), where Fabricated gives it no fixed value of it (the
 			// platform's method or one it passes it to reads it, which method stands in for vanilla's or runs can't be told,

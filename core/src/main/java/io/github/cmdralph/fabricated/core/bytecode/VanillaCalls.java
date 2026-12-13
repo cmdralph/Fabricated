@@ -55,7 +55,7 @@ import org.objectweb.asm.tree.VarInsnNode;
  *
  * <p>Block breaking (SEAM-3): vanilla's {@code destroyBlock} (the server's and the client's) removes the block with
  * {@code level.removeBlock(pos, false)} (the server's, then {@code block.destroy}) or
- * {@code level.setBlock(pos, fluid.createLegacyBlock(), 11)} (the client's); NeoForge 21.1 to 26.3 and Forge 47 to 66 call
+ * {@code level.setBlock(pos, fluid.createLegacyBlock(), 11)} (the client's); NeoForge 21.1 to 26.4 and Forge 47 to 66 call
  * the state's {@code onDestroyedByPlayer} there (the server through a private {@code removeBlock} of theirs), whose
  * default makes those calls (NeoForge's) or {@code playerWillDestroy} and the {@code setBlock} (Forge's). What vanilla
  * doesn't call there (the block's {@code getBlock}, Forge's server reading the state and its {@code playerWillDestroy},
@@ -80,7 +80,14 @@ import org.objectweb.asm.tree.VarInsnNode;
  * ask the item's, which answers no for these actions (a sword's sweep and dig and a pickaxe's dig, or a campfire's
  * dousing on NeoForge 26.3, are the only ones it says yes to), and vanilla's shears, rod and shield override it, answering
  * yes; so for an item keeping the default vanilla's check answers no too: it goes back for the stacks whose class and item
- * keep the default ({@link KeepsDefault}), and an item overriding it is asked as the platform has it. The stack the
+ * keep the default ({@link KeepsDefault}), and an item overriding it is asked as the platform has it. NeoForge 26.4's
+ * default answers by the item's class instead ({@code switch (stack.typeHolder().value())}: a shears' actions for a {@code
+ * ShearsItem}, a rod's cast for a {@code FishingRodItem}, likewise for the brush, fire charge, flint and steel, spyglass and
+ * trident classes, and vanilla's items no longer override it), so an item of those classes, vanilla's, a second instance or
+ * a mod's subclass, keeps the default and the platform answers yes where
+ * vanilla's check answers no: NeoForge 26.x's rows then also ask the platform's call once, in a helper ({@link
+ * #DEFAULT_DENIES}), and go back only where it answers no, as the class of an item overriding it is asked as the platform
+ * has it. The stack the
  * platform's code pushes is kept and asked first, so its code runs once; vanilla's check is {@code is(Item)}, or from
  * Minecraft 26.1 on, whose classes are Java 25's, {@code TypedInstance.is(T)} as {@code is(Object)}. The client's elytra
  * layer asks {@code this.shouldRender(stack, entity)} where vanilla asks {@code stack.is(Items.ELYTRA)} (NeoForge 21.1,
@@ -91,7 +98,13 @@ import org.objectweb.asm.tree.VarInsnNode;
  * block's friction ({@code state.getBlock().getFriction()}, the state's {@code getFriction(level, pos, entity)}) in the
  * movement of living entities, items, experience orbs, boats and flying mobs; the state's sound type ({@code
  * getSoundType()}, its {@code getSoundType(level, pos, entity)}) in a block's placing, an entity's step and fall sounds, a
- * horse's steps, a sniffer's digging and, on the client, a block's hit and break sounds; the piglin's check of gold or
+ * horse's steps, a sniffer's digging and, on the client, a block's hit and break sounds (NeoForge 26.4's sound sets, which
+ * replace the sound types: the state's {@code getSounds(level)} and {@code getSoundsAsHolder(level)}, its {@code
+ * getSounds(level, pos, entity)} and {@code getSoundsAsHolder(level, pos, entity)}, which lead through the state's
+ * {@code getSoundsKey} to the block's {@code getSounds(state, level, pos, entity)} and back to vanilla's; the call keeps
+ * its level operand, so there the check is made after it, and the state's class and the block's must keep every getter
+ * between; its entities' step and fall sounds, which the state plays through its {@code playStepSound} and {@code
+ * playFallSound}, aren't put back, their classes not telling whether vanilla's call names the sound set); the piglin's check of gold or
  * safe armour (the stack's {@code makesPiglinsNeutral(entity)}); the sweep attack's box (the stack's {@code
  * getSweepHitBox(player, target)}); and on NeoForge an item's enchantment level ({@code getEnchantmentLevel(enchantment)},
  * whose default posts NeoForge's level event with the item's level). The object the platform's code pushes is kept and
@@ -112,6 +125,13 @@ import org.objectweb.asm.tree.VarInsnNode;
  * as vanilla's does, so a hook having set the answer before keeps it. Forge asks the level's {@code isEmptyBlock} where
  * vanilla asks whether the block above the path is air: {@code LevelReader}'s default, which every level of the game keeps,
  * goes back for the levels whose class keeps it ({@link Code#LEVEL}).
+ *
+ * <p>An entity's eyes in water (SEAM-9): where vanilla's {@code Player.getDestroySpeed} and the HUD's air bubbles ask {@code
+ * entity.isEyeInFluid(FluidTags.WATER)}, NeoForge 26.1.2 to 26.3 ask the entity's fluid interaction {@code
+ * isEyeInFluidMatching(entity, predicate)} of the fluid types at its eyes, and 26.4 the entity's own {@code
+ * isEyeInFluidMatching(entity, predicate)} of the fluids at its eyes (its trackers are of fluids, vanilla's water and lava one
+ * each). Vanilla's call goes back where the eyes are in vanilla's water, lava or no fluid and it answers what the platform's
+ * check does ({@link Code#EYES}, {@link Code#ENTITY_EYES}).
  */
 final class VanillaCalls {
 	private static final String STATE = "net/minecraft/world/level/block/state/BlockState";
@@ -190,31 +210,46 @@ final class VanillaCalls {
 	 * reaches past it ({@code stateKeeps}: Forge's sound type asks the block, vanilla's the state), else null; and Forge's
 	 * interfaces of the same methods, where a class's code can't tell its platform (SEAM-8's: NeoForge's FlyingMob names
 	 * nothing of NeoForge's), which the class then finds as it runs, NeoForge's first ({@code altState} and
-	 * {@code altBlock}, else null).
+	 * {@code altBlock}, else null). Where the platform's default leads through several methods of the state and of its block
+	 * (NeoForge 26.4's sound sets), the object's class is asked of those alone, as one answer for the class: {@code stateKept}
+	 * and {@code blockKept}, each a member whose owner is the class or interface declaring it, which the object's class must not
+	 * declare again; else both are empty.
 	 */
 	record Extension(String stateInterface, String blockInterface, String name, String desc, String entry, String field, Holder holder, String first,
-			Member stateKeeps, String altState, String altBlock) {
+			Member stateKeeps, String altState, String altBlock, List<Member> stateKept, List<Member> blockKept) {
 		Extension(String stateInterface, String blockInterface, String name, String desc, String entry, String field) {
 			this(stateInterface, blockInterface, name, desc, entry, field, BLOCK_OF_STATE, STATE);
 		}
 
 		Extension(String stateInterface, String blockInterface, String name, String desc, String entry, String field, Holder holder, String first) {
-			this(stateInterface, blockInterface, name, desc, entry, field, holder, first, null, null, null);
+			this(stateInterface, blockInterface, name, desc, entry, field, holder, first, null, null, null, List.of(), List.of());
 		}
 
 		Extension(String stateInterface, String blockInterface, String name, String desc, String entry, String field, Holder holder, String first,
 				Member stateKeeps) {
-			this(stateInterface, blockInterface, name, desc, entry, field, holder, first, stateKeeps, null, null);
+			this(stateInterface, blockInterface, name, desc, entry, field, holder, first, stateKeeps, null, null, List.of(), List.of());
+		}
+
+		/** An extension whose default leads through the methods {@code stateKept} of the state and {@code blockKept} of the block. */
+		Extension(String stateInterface, String blockInterface, String name, String desc, String entry, String field, List<Member> stateKept,
+				List<Member> blockKept) {
+			this(stateInterface, blockInterface, name, desc, entry, field, BLOCK_OF_STATE, STATE, null, null, null, stateKept, blockKept);
 		}
 
 		/** This extension (NeoForge's), or where the class's platform can't be told, Forge's: {@code forge}'s interfaces. */
 		Extension or(Extension forge) {
-			return new Extension(stateInterface, blockInterface, name, desc, entry, field, holder, first, stateKeeps, forge.stateInterface(), forge.blockInterface());
+			return new Extension(stateInterface, blockInterface, name, desc, entry, field, holder, first, stateKeeps, forge.stateInterface(), forge.blockInterface(),
+					stateKept, blockKept);
 		}
 
 		/** Forge's form alone, named outright where the class's platform is known (Forge 47's, by SRG's names); this where it has no other. */
 		Extension forge() {
-			return altState == null ? this : new Extension(altState, altBlock, name, desc, entry, field, holder, first, stateKeeps, null, null);
+			return altState == null ? this : new Extension(altState, altBlock, name, desc, entry, field, holder, first, stateKeeps, null, null, stateKept, blockKept);
+		}
+
+		/** Whether the class is asked of several methods ({@link #stateKept}), not of the one {@link #name}. */
+		boolean leadsThrough() {
+			return !stateKept.isEmpty();
 		}
 
 		String blockDesc() {
@@ -255,7 +290,10 @@ final class VanillaCalls {
 		PROGRESS,
 		/** Forge's {@code getDestroyProgress}: {@code ForgeHooks.isCorrectToolForDrops(state, player)}'s place gets {@code player.hasCorrectToolForDrops(state)}. */
 		FORGE_PROGRESS,
-		/** NeoForge's item checks: the stack's {@code canPerformAction(ability)}'s place gets {@code stack.is(item)}, for the stacks keeping the default. */
+		/**
+		 * NeoForge's item checks: the stack's {@code canPerformAction(ability)}'s place gets {@code stack.is(item)}, for the stacks
+		 * keeping the default; from 26.x on also where that default answers no for the stack ({@link #DEFAULT_DENIES}).
+		 */
 		ACTION,
 		/** Forge's: the same, of its {@code ToolAction}. */
 		FORGE_ACTION,
@@ -273,11 +311,17 @@ final class VanillaCalls {
 		 */
 		LEVEL,
 		/**
-		 * NeoForge 26.x's check of an entity's fluid types at its eyes (SEAM-9): {@code entity.getFluidInteraction()
+		 * NeoForge 26.1.2 to 26.3's check of an entity's fluid types at its eyes (SEAM-9): {@code entity.getFluidInteraction()
 		 * .isEyeInFluidMatching(entity, predicate)}'s place gets vanilla's {@code entity.isEyeInFluid(FluidTags.WATER)} where
 		 * the entity's eyes are in vanilla's water, lava or no fluid and the two answer alike ({@link #VANILLA_EYES}).
 		 */
-		EYES;
+		EYES,
+		/**
+		 * NeoForge 26.4's: {@code entity.isEyeInFluidMatching(entity, predicate)}, the entity's own extension method whose default
+		 * asks its fluid interaction, whose trackers are of fluids, not fluid types: the place gets vanilla's {@code
+		 * entity.isEyeInFluid(FluidTags.WATER)} where the eyes are in vanilla's water, lava or no fluid and the two answer alike.
+		 */
+		ENTITY_EYES;
 
 		boolean forge() {
 			return this == FORGE_SERVER || this == FORGE_CLIENT || this == FORGE_HARVEST || this == FORGE_PROGRESS || this == FORGE_ACTION || this == LEVEL;
@@ -288,7 +332,7 @@ final class VanillaCalls {
 		 * extension's call of its object, SEAM-8, or the shovel's (its row's, {@link PutBack#finding}); Forge's empty block check, SEAM-13.
 		 */
 		String finding() {
-			return this == EYES ? "SEAM-9" : this == LEVEL ? "SEAM-13" : receiver() ? "SEAM-8" : item() ? "SEAM-6" : ordinal() < HARVEST.ordinal() ? "SEAM-3" : "SEAM-4";
+			return this == EYES || this == ENTITY_EYES ? "SEAM-9" : this == LEVEL ? "SEAM-13" : receiver() ? "SEAM-8" : item() ? "SEAM-6" : ordinal() < HARVEST.ordinal() ? "SEAM-3" : "SEAM-4";
 		}
 
 		boolean harvest() {
@@ -298,6 +342,11 @@ final class VanillaCalls {
 		/** Whether it puts back vanilla's code on the object the platform's extension call is made of (SEAM-8). */
 		boolean receiver() {
 			return this == RECEIVER;
+		}
+
+		/** Whether it puts back a check of the fluids at an entity's eyes (SEAM-9). */
+		boolean eyes() {
+			return this == EYES || this == ENTITY_EYES;
 		}
 
 		/** Whether it puts back an item check (SEAM-6). */
@@ -330,6 +379,13 @@ final class VanillaCalls {
 		FRICTION("blocks", "block", "the block state's getFriction(level, pos, entity)"),
 		/** The state's {@code getSoundType()}, as vanilla's step, fall, placing and hit sounds read it. */
 		SOUND("blocks", "block", "the block state's getSoundType(level, pos, entity)"),
+		/**
+		 * NeoForge 26.4's {@code state.getSounds(level, pos, entity)} (sound types are data-driven sound sets there): the place gets
+		 * vanilla's {@code state.getSounds(level)}, the level, which the platform's call takes first, kept.
+		 */
+		SOUNDS("blocks", "block", "the block state's getSounds(level, pos, entity)", 1),
+		/** NeoForge 26.4's {@code state.getSoundsAsHolder(level, pos, entity)}: vanilla's {@code state.getSoundsAsHolder(level)}. */
+		SOUNDS_HOLDER("blocks", "block", "the block state's getSoundsAsHolder(level, pos, entity)", 1),
 		/** 1.20.1's gold check of the stack's item: an {@code ArmorItem} whose {@code getMaterial() == ArmorMaterials.GOLD}. */
 		GOLD("items", "item", "the stack's makesPiglinsNeutral(entity)"),
 		/** 1.21.1's: {@code getMaterial().is(ArmorMaterials.GOLD)}, the holders compared as {@code Holder.is} compares them. */
@@ -378,16 +434,32 @@ final class VanillaCalls {
 		final String nouns, noun, call;
 		/** The tool action the platform's call takes, by its field's name (the shovel's, SEAM-13); null for the others. */
 		final String action;
+		/** How many of the platform's call's operands after the object vanilla's call takes too, kept as the platform's code pushes them. */
+		final int kept;
 
 		OnReceiver(String nouns, String noun, String call) {
-			this(nouns, noun, call, null);
+			this(nouns, noun, call, null, 0);
+		}
+
+		OnReceiver(String nouns, String noun, String call, int kept) {
+			this(nouns, noun, call, null, kept);
 		}
 
 		OnReceiver(String nouns, String noun, String call, String action) {
+			this(nouns, noun, call, action, 0);
+		}
+
+		OnReceiver(String nouns, String noun, String call, String action, int kept) {
 			this.nouns = nouns;
 			this.noun = noun;
 			this.call = call;
 			this.action = action;
+			this.kept = kept;
+		}
+
+		/** Whether it is NeoForge 26.4's call of a block state's sound set. */
+		boolean sounds() {
+			return this == SOUNDS || this == SOUNDS_HOLDER;
 		}
 
 		/**
@@ -450,7 +522,7 @@ final class VanillaCalls {
 		 * SEAM-8's, either platform's, nor SEAM-9's, whose call takes NeoForge's predicate: only NeoForge's classes make it).
 		 */
 		String platformPackage() {
-			return code == Code.LAYER || code.receiver() || code == Code.EYES ? null : code.forge() ? FORGE : NEOFORGE;
+			return code == Code.LAYER || code.receiver() || code.eyes() ? null : code.forge() ? FORGE : NEOFORGE;
 		}
 
 		String loader() {
@@ -492,6 +564,8 @@ final class VanillaCalls {
 	// The item checks: the stack's extension and the item's (on NeoForge 26.x the stack's is ItemInstance's, and the item's
 	// takes an ItemInstance), and vanilla's items, by Mojang's names and SRG's.
 	private static final String KEEPS_ACTION = "fabricated$keepsActionDefault";
+	/** The helper asking whether the platform's check of the action answers no for a stack whose item keeps its default ({@link #asksDefault}). */
+	private static final String DEFAULT_DENIES = "fabricated$defaultDenies";
 	private static final String KNOWN_ACTION = "fabricated$overridingAction";
 	private static final Extension NEOFORGE_ACTION = new Extension(NEOFORGE_EXT + "IItemStackExtension", NEOFORGE_EXT + "IItemExtension", "canPerformAction",
 			"(L" + ABILITY + ";)Z", KEEPS_ACTION, KNOWN_ACTION, ITEM_OF_STACK, STACK_CLASS);
@@ -609,8 +683,40 @@ final class VanillaCalls {
 	/** NeoForge 26.x: the stack's is {@code ItemInstanceExtension}'s, the item's taking an {@code ItemInstance}. */
 	private static final Extension NEOFORGE_ENCHANTMENT_26 = new Extension(NEOFORGE_EXT + "ItemInstanceExtension", NEOFORGE_EXT + "IItemExtension",
 			"getEnchantmentLevel", ENCHANTMENT_DESC, KEEPS_ENCHANTMENT, KNOWN_ENCHANTMENT, ITEM_OF_STACK, ITEM_INSTANCE);
+	// NeoForge 26.4 replaced SoundType with the data-driven BlockSoundSet: vanilla's state.getSounds(level) and
+	// getSoundsAsHolder(level), which lead through the state's getSounds() to the block's getSounds(state), are asked as the state's
+	// extension methods taking the position and the entity, which lead through its getSoundsAsHolder and getSoundsKey to the block's
+	// extension getSounds(state, level, pos, entity), whose default asks the state's getSounds() again (read in IBlockStateExtension
+	// and IBlockExtension of NeoForge 26.4.0.31). Both ends meet at vanilla's getSounds(state), so for a block keeping the extension's
+	// defaults the answers are equal, whatever it does to vanilla's.
+	private static final String BLOCK_SOUND_SET = "net/minecraft/world/level/block/sounds/BlockSoundSet";
+	private static final String STATE_EXT = NEOFORGE_EXT + "IBlockStateExtension";
+	private static final String BLOCK_EXT = NEOFORGE_EXT + "IBlockExtension";
+	private static final String OPTIONAL_DESC = "Ljava/util/Optional;";
+	private static final String SOUNDS_DESC = "(" + LEVEL_READER + POS + ENTITY + ")L" + BLOCK_SOUND_SET + ";";
+	private static final String SOUNDS_HOLDER_DESC = "(" + LEVEL_READER + POS + ENTITY + ")" + OPTIONAL_DESC;
+	private static final String KEEPS_SOUNDS = "fabricated$keepsSoundsDefault";
+	private static final String KNOWN_SOUNDS = "fabricated$overridingSounds";
+	/** What the state's class must keep for the sound sets' defaults to answer vanilla's: the extension's three and vanilla's three. */
+	private static final List<Member> SOUNDS_STATE_KEPT = List.of(
+			new Member(STATE_EXT, "getSounds", null, SOUNDS_DESC),
+			new Member(STATE_EXT, "getSoundsAsHolder", null, SOUNDS_HOLDER_DESC),
+			new Member(STATE_EXT, "getSoundsKey", null, SOUNDS_HOLDER_DESC),
+			new Member(STATE_BASE, "getSounds", null, "()" + OPTIONAL_DESC),
+			new Member(STATE_BASE, "getSoundsAsHolder", null, "(" + LEVEL_READER + ")" + OPTIONAL_DESC),
+			new Member(STATE_BASE, "getSounds", null, "(" + LEVEL_READER + ")L" + BLOCK_SOUND_SET + ";"));
+	/** What the block's class must keep: the extension's key of the sound set the default of the state's asks. */
+	private static final List<Member> SOUNDS_BLOCK_KEPT = List.of(new Member(BLOCK_EXT, "getSounds", null, "(L" + STATE + ";" + LEVEL_READER + POS + ENTITY + ")"
+			+ OPTIONAL_DESC));
+	private static final Extension SOUNDS_26_4 = new Extension(STATE_EXT, BLOCK_EXT, "getSounds", SOUNDS_DESC, KEEPS_SOUNDS, KNOWN_SOUNDS, SOUNDS_STATE_KEPT,
+			SOUNDS_BLOCK_KEPT);
 	private static final Member STATE_FRICTION = new Member(STATE, "getFriction", null, FRICTION_DESC);
 	private static final Member STATE_SOUND_TYPE = new Member(STATE, "getSoundType", null, SOUND_DESC);
+	private static final Member STATE_SOUNDS = new Member(STATE, "getSounds", null, SOUNDS_DESC);
+	private static final Member STATE_SOUNDS_HOLDER = new Member(STATE, "getSoundsAsHolder", null, SOUNDS_HOLDER_DESC);
+	/** Vanilla's getters of the sound set, of the level. */
+	private static final Member VANILLA_SOUNDS = new Member(STATE, "getSounds", null, "(" + LEVEL_READER + ")L" + BLOCK_SOUND_SET + ";");
+	private static final Member VANILLA_SOUNDS_HOLDER = new Member(STATE, "getSoundsAsHolder", null, "(" + LEVEL_READER + ")" + OPTIONAL_DESC);
 	private static final Member PIGLIN_NEUTRAL = new Member(STACK_CLASS, "makesPiglinsNeutral", null, PIGLIN_DESC);
 	private static final Member SWEEP_BOX = new Member(STACK_CLASS, "getSweepHitBox", null, SWEEP_DESC);
 	private static final Member ENCHANTMENT_LEVEL = new Member(STACK_CLASS, "getEnchantmentLevel", null, ENCHANTMENT_DESC);
@@ -628,11 +734,21 @@ final class VanillaCalls {
 		return onReceiver(owner, method, srgMethod, desc, STATE_SOUND_TYPE, SOUND, OnReceiver.SOUND);
 	}
 
+	/** NeoForge 26.4's: the state's sound set of the platform's call {@code platform}, as {@code form} puts it back. */
+	private static PutBack sounds(String owner, String method, String desc, Member platform, Extension extension, OnReceiver form) {
+		return onReceiver(owner, method, null, desc, platform, extension, form);
+	}
+
+	private static PutBack sounds(String owner, String method) {
+		return sounds(owner, method, null, STATE_SOUNDS, SOUNDS_26_4, OnReceiver.SOUNDS);
+	}
+
 	/**
 	 * SEAM-8's rows, read in the platforms' classes against vanilla's: where vanilla asks the block's friction (its movement
 	 * of living entities, items, experience orbs, boats and, up to 1.21.1, flying mobs), the block state's sound type (a
 	 * block's placing, an entity's step and fall sounds, a horse's steps, a sniffer's digging; on the client the hit sound
-	 * of a block being broken and the level event's break sound), whether a piglin's target wears gold (1.20.1, 1.21.1) or
+	 * of a block being broken and the level event's break sound; NeoForge 26.4's sound sets of the same places, and of a honey
+	 * block's landing and a sculk block's charge), whether a piglin's target wears gold (1.20.1, 1.21.1) or
 	 * safe armour (1.21.11 on), the sweep attack's box (in {@code attack} up to 1.21.1, in {@code doSweepAttack} from
 	 * 1.21.11 on Forge) and, on NeoForge, an item's enchantment level. A row stands for both platforms, whose calls are
 	 * the same.
@@ -655,6 +771,14 @@ final class VanillaCalls {
 			sound(CLIENT_GAME_MODE, "continueDestroyBlock", "m_105283_", null),
 			sound("net/minecraft/client/renderer/LevelRenderer", "levelEvent", "m_234304_", null),
 			sound("net/minecraft/client/renderer/LevelEventHandler", "levelEvent", null, null),
+			// NeoForge 26.4: the sound sets, the level-sensitive getters asked where vanilla asks the state itself.
+			sounds("net/minecraft/world/item/BlockItem", "place"),
+			sounds(ENTITIES + "animal/sniffer/Sniffer", "emitDiggingParticles"),
+			sounds("net/minecraft/client/renderer/LevelEventHandler", "levelEvent"),
+			sounds("net/minecraft/client/multiplayer/ClientLevel", "playBreakingSound"),
+			sounds(BLOCKS + "HoneyBlock", "fallOn"),
+			sounds(BLOCKS + "SculkBlock", "attemptUseCharge"),
+			sounds(ENTITIES + "animal/equine/AbstractHorse", "playStepSound", null, STATE_SOUNDS_HOLDER, SOUNDS_26_4, OnReceiver.SOUNDS_HOLDER),
 			onReceiver(PIGLIN_AI, "isWearingGold", "m_34808_", null, PIGLIN_NEUTRAL, PIGLIN, OnReceiver.GOLD_HOLDER),
 			onReceiver(PIGLIN_AI, "isWearingSafeArmor", null, null, PIGLIN_NEUTRAL, PIGLIN, OnReceiver.SAFE_ARMOR),
 			onReceiver(PLAYER_CLASS, "attack", "m_5706_", null, SWEEP_BOX, SWEEP, OnReceiver.SWEEP),
@@ -693,7 +817,7 @@ final class VanillaCalls {
 	// SEAM-12: a crop's growth speed, CropBlock.getGrowthSpeed. Vanilla checks each of the nine soil blocks below the crop
 	// for farmland (1.19.2 to 1.21.11: soil.is(Blocks.FARMLAND); 26.1 on: soil.is(BlockTags.GROWS_CROPS)) and, on farmland,
 	// its moisture (soil.getValue(FarmBlock.MOISTURE) > 0; 26.1 on: soil.getValueOrElse(FarmlandBlock.MOISTURE, 0) > 0).
-	// Read in the platforms' classes (NeoForge 21.1.265, 21.11.45, 26.1.2.116, 26.2.0.90 and 26.3.0.95; Forge 43.5.2 and
+	// Read in the platforms' classes (NeoForge 21.1.265, 21.11.45, 26.1.2.116, 26.2.0.90, 26.3.0.95 and 26.4.0.31; Forge 43.5.2 and
 	// 47.4.28 under SRG's names, 52.1.21, 61.2.4, 64.1.5, 65.1.5 and 66.1.0):
 	// - NeoForge asks the soil state's canSustainPlant(level, pos, UP, plant), a TriState (NeoForge's on 21.1, Minecraft's from
 	//   21.11, which NeoForge gives isDefault and isTrue) whose default (IBlockExtension's)
@@ -758,7 +882,11 @@ final class VanillaCalls {
 			onReceiver(CROP, "getGrowthSpeed", "m_52272_", null, new Member(STATE, FERTILE.name(), null, FERTILE_DESC), FERTILE, OnReceiver.MOISTURE));
 
 	// SEAM-9: an entity's eyes in water. Where vanilla asks entity.isEyeInFluid(FluidTags.WATER) in Player.getDestroySpeed (the
-	// slower mining underwater) and in the HUD's air bubbles (Gui.extractAirBubbles, 26.2's and 26.3's Hud), NeoForge
+	// slower mining underwater) and in the HUD's air bubbles (Gui.extractAirBubbles, 26.2's and 26.3's and 26.4's Hud), NeoForge
+	// 26.4.0.31 asks entity.isEyeInFluidMatching(entity, predicate), IEntityExtension's default of its fluid interaction's check,
+	// whose trackers are of fluids (Holder<Fluid>; vanilla's water and lava one each, as source and flowing are states of one
+	// fluid) and whose predicate takes the fluid: fluid.value().isReducedMiningSpeed(player) for the mining, !e.canBreatheUnderFluid(
+	// fluid.value()) for the bubbles; Code.ENTITY_EYES. NeoForge
 	// 26.1.2.116, 26.2.0.90 and 26.3.0.95 ask entity.getFluidInteraction().isEyeInFluidMatching(entity, predicate) of the fluid
 	// types at its eyes (read in their classes: type.getIsWaterLike() for the mining, e.canDrownInFluidType(type) for the
 	// bubbles), which answers true where a tracker of the eyes' fluids has its predicate true. Where water or lava at the eyes
@@ -782,13 +910,21 @@ final class VanillaCalls {
 	private static final String NOT_WATER = "fabricated$notWater";
 	/** The helper asking whether an entity's class keeps Entity's isEyeInFluid, which vanilla's call put back makes, and its answers' field. */
 	private static final String KEEPS_EYES = "fabricated$keepsEyesDefault";
+	/** NeoForge 26.4's predicate takes the fluid ({@code Holder<Fluid>}) where 26.3's took its fluid type; its entity check is the entity's own extension method. */
+	private static final String ENTITY_PREDICATE_DESC = "(" + ENTITY + "L" + HOLDER + ";D)Z";
+	private static final Member ENTITY_EYES_MATCHING = new Member(PLAYER_CLASS, "isEyeInFluidMatching", null, "(" + ENTITY + "L" + IN_FLUID_PREDICATE + ";)Z");
+	private static final String FLUIDS = "net/minecraft/world/level/material/Fluids";
+	private static final String FLOWING_FLUID = "net/minecraft/world/level/material/FlowingFluid";
 	private static final String KNOWN_EYES = "fabricated$overridingEyes";
 
-	/** The eye checks' rows, read in NeoForge 26.x's classes: the mining speed, the air bubbles (26.3's HUD is Hud). */
+	/** The eye checks' rows, read in NeoForge 26.1.2 to 26.4's classes: the mining speed, the air bubbles (from 26.2 the HUD is Hud). */
 	private static final List<PutBack> EYES = List.of(
 			new PutBack(PLAYER_CLASS, "getDestroySpeed", null, null, EYES_MATCHING, null, Code.EYES),
 			new PutBack("net/minecraft/client/gui/Gui", "extractAirBubbles", null, null, EYES_MATCHING, null, Code.EYES),
-			new PutBack("net/minecraft/client/gui/Hud", "extractAirBubbles", null, null, EYES_MATCHING, null, Code.EYES));
+			new PutBack("net/minecraft/client/gui/Hud", "extractAirBubbles", null, null, EYES_MATCHING, null, Code.EYES),
+			// NeoForge 26.4's: the entity's own call, as its Player and its Hud make it.
+			new PutBack(PLAYER_CLASS, "getDestroySpeed", null, null, ENTITY_EYES_MATCHING, null, Code.ENTITY_EYES),
+			new PutBack("net/minecraft/client/gui/Hud", "extractAirBubbles", null, null, ENTITY_EYES_MATCHING, null, Code.ENTITY_EYES));
 
 	/**
 	 * The table: the platforms' forms of the server's and the client's {@code destroyBlock} and of {@code getDestroyProgress},
@@ -972,7 +1108,7 @@ final class VanillaCalls {
 		boolean named = false;
 		for (PutBack row : PUT_BACKS) {
 			if (!row.owner().equals(owner)) continue;
-			if (!row.code().item() && !row.code().receiver() && row.code() != Code.EYES) return true;
+			if (!row.code().item() && !row.code().receiver() && !row.code().eyes()) return true;
 			named = true;
 			// An extension's call by its descriptor too: NeoForge 26.x's Entity names vanilla's getSoundType() alone.
 			if (contains(data, row.platform().name()) && (row.check() == null || row.check().action() == null || contains(data, row.check().action()))
@@ -1088,7 +1224,7 @@ final class VanillaCalls {
 
 	/** Whether the row's put-back asks of an object's class (the block's, the item's, the player's, the layer's) first. */
 	private static boolean checks(PutBack row) {
-		return row.extension() != null || row.code().keepingPlayer() >= 0 || row.code() == Code.LAYER || row.code() == Code.LEVEL || row.code() == Code.EYES;
+		return row.extension() != null || row.code().keepingPlayer() >= 0 || row.code() == Code.LAYER || row.code() == Code.LEVEL || row.code().eyes();
 	}
 
 	/**
@@ -1098,7 +1234,7 @@ final class VanillaCalls {
 	private static String keeps(PutBack row, ClassNode node) {
 		if (row.extension() != null) return row.extension().blockInterface() + "." + row.extension().name();
 		if (row.code() == Code.LEVEL) return LEVEL_READER_CLASS + "." + IS_EMPTY_BLOCK.name();
-		if (row.code() == Code.EYES) return ENTITY_CLASS + ".isEyeInFluid";
+		if (row.code().eyes()) return ENTITY_CLASS + ".isEyeInFluid";
 		return (row.code() == Code.LAYER ? layerBase(node, row) : row.platform().owner()) + "." + row.platform().name();
 	}
 
@@ -1108,6 +1244,7 @@ final class VanillaCalls {
 		if (row.code().receiver()) return row.form().call;
 		String keeps = keeps(row, node);
 		if (row.code() == Code.EYES) return "the entity's fluid interaction's isEyeInFluidMatching(entity, predicate) of the fluid types at its eyes";
+		if (row.code() == Code.ENTITY_EYES) return "the entity's isEyeInFluidMatching(entity, predicate) of the fluids at its eyes";
 		String whose = row.extension() != null ? "the " + row.extension().holder().noun() + "'s " : row.code() == Code.LAYER ? "the layer's "
 				: row.code() == Code.LEVEL ? "the level's " : "";
 		return whose + keeps.substring(keeps.lastIndexOf('/') + 1);
@@ -1128,7 +1265,10 @@ final class VanillaCalls {
 			case FORGE_PROGRESS -> "Fabricated puts it back there for a player whose class keeps Player.hasCorrectToolForDrops, which fires Forge's harvest"
 					+ " check event, so the hook applies to their mining; other players' is checked as Forge has it, without the hook";
 			case ACTION, FORGE_ACTION -> "Fabricated puts it back there for the items keeping that method's default, so the hook applies to their check, and"
-					+ " an item overriding it (vanilla's " + row.check().noun() + " among them) is checked as " + loader + " has it, without the hook";
+					+ " an item overriding it (vanilla's " + row.check().noun() + " among them" + (asksDefault(row) && !row.check().item().equals(SHIELD)
+							? ", up to NeoForge 26.3), or one NeoForge's default answers yes for from NeoForge 26.4 on, by the item's class (a mod's "
+									+ row.check().noun() + " of vanilla's class too), is checked as " : ") is checked as ")
+					+ loader + " has it, without the hook";
 			case LAYER -> "Fabricated puts it back there for the layers keeping that method, so the hook applies to them, and a layer overriding it draws as"
 					+ " the platform has it, without the hook";
 			case RECEIVER -> onReceiverNote(row);
@@ -1137,6 +1277,9 @@ final class VanillaCalls {
 			case EYES -> "Fabricated puts it back there for the entities whose eyes are in vanilla's water, lava or no fluid, where it answers what"
 					+ " NeoForge's check of those fluid types does, so the hook applies to them; an entity whose eyes are in another fluid, or that"
 					+ " overrides Entity.isEyeInFluid, is asked as NeoForge has it, without the hook";
+			case ENTITY_EYES -> "Fabricated puts it back there for the entities whose eyes are in vanilla's water, lava or no fluid, where it answers what"
+					+ " NeoForge's check of those fluids does, so the hook applies to them; an entity whose eyes are in another fluid, or whose class"
+					+ " overrides Entity.isEyeInFluid or isEyeInFluidMatching, is asked as NeoForge has it, without the hook";
 		};
 	}
 
@@ -1146,7 +1289,10 @@ final class VanillaCalls {
 		String event = row.form() == OnReceiver.ENCHANTMENT ? ", NeoForge's enchantment level event following it as that default posts it"
 				: row.form().action != null ? ", after " + row.loader() + "'s tool modification event and the held item's check of the action, as that"
 						+ " default makes them" : "";
-		String also = row.extension().stateKeeps() != null ? ", as is one whose state's class declares vanilla's getSoundType again"
+		String also = row.form().sounds() ? ", as is one whose state's class declares again any method the sound set is asked through (the state's"
+						+ " getSounds, getSoundsAsHolder or getSoundsKey with the level, position and entity, vanilla's getSounds or getSoundsAsHolder"
+						+ " with the level, or vanilla's getSounds())"
+				: row.extension().stateKeeps() != null ? ", as is one whose state's class declares vanilla's getSoundType again"
 				: row.form() == OnReceiver.GOLD_HOLDER ? ", as is armour whose material the platform's check, by identity, and vanilla's Holder.is answer"
 						+ " differently for (gold's under another holder)"
 				: row.form() == OnReceiver.FARMLAND ? ", as is a farm block that isn't vanilla's farmland, which NeoForge counts as farmland"
@@ -1176,7 +1322,7 @@ final class VanillaCalls {
 		if (row.code().action()) return actions(owner, method, row, srg, places, frames);
 		if (row.code().receiver()) return receivers(owner, method, row, srg, places, frames);
 		if (row.code() == Code.LEVEL) return levels(owner, method, srg, places, frames);
-		if (row.code() == Code.EYES) return eyes(owner, whole, method, places, frames);
+		if (row.code().eyes()) return eyes(owner, whole, method, places, frames, row.code() == Code.ENTITY_EYES);
 		List<Site> sites = new ArrayList<>();
 		for (MethodInsnNode place : places) {
 			Site site = site(method, place, frames);
@@ -1240,6 +1386,13 @@ final class VanillaCalls {
 			code.add(new InsnNode(Opcodes.DUP));
 			code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, owner.name, row.extension().entry(), row.extension().entryDesc(), false));
 			code.add(new JumpInsnNode(Opcodes.IFEQ, platform));
+			if (asksDefault(row)) {
+				// The default answers yes for some items (NeoForge 26.4's, by their class): then it is the platform's check, as for an overriding item.
+				code.add(new InsnNode(Opcodes.DUP));
+				code.add(previousReal(call).clone(Map.of()));
+				code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, owner.name, DEFAULT_DENIES, defaultDeniesDesc(row), false));
+				code.add(new JumpInsnNode(Opcodes.IFEQ, platform));
+			}
 			itemCheck(code, owner.version, row, srg, putBack);
 			code.add(new JumpInsnNode(Opcodes.GOTO, end));
 			code.add(platform);
@@ -1248,8 +1401,50 @@ final class VanillaCalls {
 			method.instructions.insert(call, frame(before.locals(), -1, before.stack().subList(0, before.stack().size() - 1), true));
 			method.instructions.insert(call, end);
 		}
-		method.maxStack = Math.max(method.maxStack, befores.stream().mapToInt(b -> slots(b.stack())).max().orElse(0) + 1);
+		method.maxStack = Math.max(method.maxStack, befores.stream().mapToInt(b -> slots(b.stack())).max().orElse(0) + (asksDefault(row) ? 3 : 1));
 		return new Rewritten(List.copyOf(putBack), places.size());
+	}
+
+	/**
+	 * Whether the row's put-back asks the platform's default for its answer ({@link #DEFAULT_DENIES}) after the item's class
+	 * keeps it: the rows of NeoForge 26.x, whose default answers by the item's class from 26.4 on (a shears or a fishing rod
+	 * item, vanilla's or a mod's, answers yes for the actions it has) and no from the earlier 26.x on. Older NeoForge's and
+	 * Forge's defaults answer no for every item but a sword, a pickaxe, an axe, a shovel or a hoe: their rows ask no more.
+	 */
+	private static boolean asksDefault(PutBack row) {
+		return row.extension() == NEOFORGE_ACTION_26;
+	}
+
+	/** The descriptor of {@link #DEFAULT_DENIES}: the stack and the action the platform's call takes. */
+	private static String defaultDeniesDesc(PutBack row) {
+		return "(L" + STACK_CLASS + ";" + row.platform().desc().substring(1, row.platform().desc().indexOf(')')) + ")Z";
+	}
+
+	/**
+	 * {@code private static boolean fabricated$defaultDenies(ItemStack stack, ItemAbility action)}: whether the stack's
+	 * {@code canPerformAction(action)} answers no. Asked of a stack whose item keeps the platform's default, the answer is
+	 * the default's: vanilla's check ({@code stack.is(item)}) answers no there too, so it goes back where the default says no
+	 * (26.4's, of an item that isn't a shears or a fishing rod for their actions, whatever a mod's item extends) and the
+	 * platform's call is made where it says yes. The call is the platform's, as the place makes it.
+	 */
+	private static MethodNode defaultDenies(PutBack row) {
+		Member ask = row.platform();
+		MethodNode method = new MethodNode(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC, DEFAULT_DENIES, defaultDeniesDesc(row), null, null);
+		InsnList code = method.instructions;
+		LabelNode yes = new LabelNode();
+		code.add(new VarInsnNode(Opcodes.ALOAD, 0));
+		code.add(new VarInsnNode(Opcodes.ALOAD, 1));
+		code.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, ask.owner(), ask.name(), ask.desc(), false));
+		code.add(new JumpInsnNode(Opcodes.IFNE, yes));
+		code.add(new InsnNode(Opcodes.ICONST_1));
+		code.add(new InsnNode(Opcodes.IRETURN));
+		code.add(yes);
+		code.add(new FrameNode(Opcodes.F_NEW, 2, new Object[] {STACK_CLASS, Type.getArgumentTypes(ask.desc())[0].getInternalName()}, 0, new Object[0]));
+		code.add(new InsnNode(Opcodes.ICONST_0));
+		code.add(new InsnNode(Opcodes.IRETURN));
+		method.maxStack = 2;
+		method.maxLocals = 2;
+		return method;
 	}
 
 	/**
@@ -1299,14 +1494,16 @@ final class VanillaCalls {
 	private static Rewritten receivers(ClassNode owner, MethodNode method, PutBack row, boolean srg, List<MethodInsnNode> places,
 			Map<AbstractInsnNode, State> frames) {
 		Type result = Type.getReturnType(row.platform().desc());
+		int kept = row.form().kept;
 		Set<LabelNode> targets = targets(method);
 		List<ObjectPlace> found = new ArrayList<>();
 		for (MethodInsnNode call : places) {
 			Site site = site(method, call, frames);
-			if (site == null || site.operands().size() < 2 || !site.plain(row.form().reloads())) return null;
-			AbstractInsnNode split = site.operands().get(1).get(0);
+			if (site == null || site.operands().size() < 2 + kept || !site.plain(row.form().reloads())) return null;
+			// The place of the check: after the object and the operands kept (the level), before the others.
+			AbstractInsnNode split = site.operands().get(1 + kept).get(0);
 			State mid = frames.get(split);
-			if (mid == null || mid.stack().size() != site.under().size() + 1) return null;
+			if (mid == null || mid.stack().size() != site.under().size() + 1 + kept) return null;
 			AbstractInsnNode next = call.getNext();
 			while (next != null && next.getOpcode() < 0) {
 				if (next instanceof FrameNode || next instanceof LabelNode label && targets.contains(label)) break;
@@ -1344,7 +1541,13 @@ final class VanillaCalls {
 			Site site = place.site();
 			LabelNode platform = new LabelNode(), end = place.join() != null ? place.join() : new LabelNode();
 			InsnList code = new InsnList();
-			code.add(new InsnNode(Opcodes.DUP));
+			if (kept == 0) {
+				code.add(new InsnNode(Opcodes.DUP));
+			} else {
+				// The object under the level kept: asked of a copy, the two left as they were.
+				code.add(new InsnNode(Opcodes.SWAP));
+				code.add(new InsnNode(Opcodes.DUP_X1));
+			}
 			if (instance) {
 				code.add(new TypeInsnNode(Opcodes.INSTANCEOF, STACK_CLASS));
 				code.add(new JumpInsnNode(Opcodes.IFEQ, platform));
@@ -1484,6 +1687,9 @@ final class VanillaCalls {
 				invoke(code, BLOCK_FRICTION, srg, false, putBack);
 			}
 			case SOUND -> invoke(code, SOUND_OF_STATE, srg, false, putBack);
+			// With the level kept on the stack under the state's: vanilla's getter of the sound set takes just it.
+			case SOUNDS -> invoke(code, VANILLA_SOUNDS, srg, false, putBack);
+			case SOUNDS_HOLDER -> invoke(code, VANILLA_SOUNDS_HOLDER, srg, false, putBack);
 			case SAFE_ARMOR -> {
 				code.add(new FieldInsnNode(Opcodes.GETSTATIC, SAFE_ARMOR_TAG.owner(), SAFE_ARMOR_TAG.name(srg), SAFE_ARMOR_TAG.desc(srg)));
 				invoke(code, IS_TAG, srg, false, putBack);
@@ -1657,7 +1863,7 @@ final class VanillaCalls {
 	}
 
 	/**
-	 * NeoForge 26.x's checks of an entity's fluid types at its eyes (SEAM-9), each {@code x.getFluidInteraction()
+	 * NeoForge 26.1.2 to 26.3's checks of an entity's fluid types at its eyes (SEAM-9), each {@code x.getFluidInteraction()
 	 * .isEyeInFluidMatching(x, predicate)} of a local {@code x}, the predicate a lambda of the class capturing nothing whose
 	 * code never reads its height (javac's {@code (e, type, _) -> ...}): first the entity and the predicate go to
 	 * {@link #VANILLA_EYES}, which answers whether vanilla's call answers what that check does for the entity; then the
@@ -1665,20 +1871,30 @@ final class VanillaCalls {
 	 * before. The entity is loaded again and the predicate made again (a constant: it captures nothing), the method gets no
 	 * local. The lambda is read in the class as a whole ({@code whole}: {@code owner} holds the rows' methods alone). Null
 	 * where a place isn't so.
+	 *
+	 * <p>NeoForge 26.4's ({@code ofEntity}): {@code x.isEyeInFluidMatching(x, predicate)} of a local {@code x}, the entity's own
+	 * extension method, the predicate a lambda capturing nothing. {@link #vanillaEntityEyes} asks the predicate only through the
+	 * platform's own check, with the heights it gives, so whatever the lambda reads, its code needs no reading here.
 	 */
-	private static Rewritten eyes(ClassNode owner, ClassNode whole, MethodNode method, List<MethodInsnNode> places, Map<AbstractInsnNode, State> frames) {
+	private static Rewritten eyes(ClassNode owner, ClassNode whole, MethodNode method, List<MethodInsnNode> places, Map<AbstractInsnNode, State> frames,
+			boolean ofEntity) {
 		List<Site> sites = new ArrayList<>();
 		List<InvokeDynamicInsnNode> predicates = new ArrayList<>();
 		List<Integer> entities = new ArrayList<>();
 		for (MethodInsnNode call : places) {
 			Site site = site(method, call, frames);
 			if (site == null || site.operands().size() != 3) return null;
-			List<AbstractInsnNode> interaction = real(site.operands().get(0)), entity = real(site.operands().get(1)), predicate = real(site.operands().get(2));
-			if (interaction.size() != 2 || !(interaction.get(0) instanceof VarInsnNode from) || from.getOpcode() != Opcodes.ALOAD
-					|| !(interaction.get(1) instanceof MethodInsnNode getter) || !getter.name.equals(FLUID_INTERACTION_OF.name()) || !getter.desc.equals(FLUID_INTERACTION_OF.desc())
-					|| entity.size() != 1 || !(entity.get(0) instanceof VarInsnNode same) || same.getOpcode() != Opcodes.ALOAD || same.var != from.var
-					|| predicate.size() != 1 || !(predicate.get(0) instanceof InvokeDynamicInsnNode lambda) || !heightBlind(whole, lambda)
-					|| !(site.locals().get(from.var) instanceof String type)) return null;
+			List<AbstractInsnNode> receiver = real(site.operands().get(0)), entity = real(site.operands().get(1)), predicate = real(site.operands().get(2));
+			boolean shaped = receiver.size() == (ofEntity ? 1 : 2) && receiver.get(0) instanceof VarInsnNode from && from.getOpcode() == Opcodes.ALOAD
+					&& (ofEntity || receiver.get(1) instanceof MethodInsnNode getter && getter.name.equals(FLUID_INTERACTION_OF.name())
+							&& getter.desc.equals(FLUID_INTERACTION_OF.desc()))
+					&& entity.size() == 1 && entity.get(0) instanceof VarInsnNode same && same.getOpcode() == Opcodes.ALOAD && same.var == from.var
+					&& predicate.size() == 1 && predicate.get(0) instanceof InvokeDynamicInsnNode lambda
+					&& (ofEntity ? lambda.desc.equals("()L" + IN_FLUID_PREDICATE + ";") : heightBlind(whole, lambda))
+					&& site.locals().get(from.var) instanceof String;
+			if (!shaped) return null;
+			VarInsnNode from = (VarInsnNode) receiver.get(0);
+			InvokeDynamicInsnNode lambda = (InvokeDynamicInsnNode) predicate.get(0);
 			sites.add(site);
 			predicates.add(lambda);
 			entities.add(from.var);
@@ -1839,11 +2055,15 @@ final class VanillaCalls {
 	 * class's static predicate {@code name}, which captures nothing.
 	 */
 	private static void matching(InsnList code, String owner, String name) {
+		matching(code, owner, name, PREDICATE_DESC);
+	}
+
+	/** {@link #matching(InsnList, String, String)} of a predicate whose method has the descriptor (26.4's takes the fluid, a {@code Holder}). */
+	private static void matching(InsnList code, String owner, String name, String desc) {
 		code.add(new InvokeDynamicInsnNode("test", "()L" + IN_FLUID_PREDICATE + ";", new org.objectweb.asm.Handle(Opcodes.H_INVOKESTATIC,
 				"java/lang/invoke/LambdaMetafactory", "metafactory", "(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;"
 						+ "Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodHandle;Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/CallSite;", false),
-				Type.getMethodType(PREDICATE_DESC), new org.objectweb.asm.Handle(Opcodes.H_INVOKESTATIC, owner, name, PREDICATE_DESC, false),
-				Type.getMethodType(PREDICATE_DESC)));
+				Type.getMethodType(desc), new org.objectweb.asm.Handle(Opcodes.H_INVOKESTATIC, owner, name, desc, false), Type.getMethodType(desc)));
 		code.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, FLUID_INTERACTION, EYES_MATCHING.name(), EYES_MATCHING.desc(), false));
 	}
 
@@ -1861,6 +2081,86 @@ final class VanillaCalls {
 		code.add(new VarInsnNode(Opcodes.ALOAD, slot));
 		code.add(new InsnNode(Opcodes.DCONST_0));
 		code.add(new MethodInsnNode(Opcodes.INVOKEINTERFACE, IN_FLUID_PREDICATE, "test", PREDICATE_DESC, true));
+	}
+
+	/**
+	 * {@code private static boolean fabricated$vanillaEyes(Entity entity, InFluidPredicate predicate)} of NeoForge 26.4
+	 * (SEAM-9): whether vanilla's {@code entity.isEyeInFluid(FluidTags.WATER)} answers what the platform's
+	 * {@code isEyeInFluidMatching(entity, predicate)} does, where the entity's class keeps Entity's {@code isEyeInFluid} of a
+	 * tag and {@code isEyeInFluidMatching}, whose default asks the fluid interaction. Its trackers are of fluids, vanilla's
+	 * water and lava one each (source and flowing are states of one fluid), so a fluid at the eyes is vanilla's or a
+	 * mod's: with any fluid but those two at the eyes the answers stay the platform's. Else the platform's own check is
+	 * asked, the predicate with the heights it gives, as its code would, and vanilla's call goes back where it answers the same
+	 * (the eyes in no fluid; in water that the predicate passes, as mining under water is slower; in lava the predicate
+	 * fails; not in water the predicate fails for, as an entity breathing under water's bubbles; the entity's call is then
+	 * made in the platform's way). That is three passes over the trackers (a list, each through its iterator, as the
+	 * platform's own check makes it) before vanilla's call goes back, which makes a fourth: the platform's is one pass. Made
+	 * of constants and the entity's own state: the predicates capture nothing.
+	 */
+	private static MethodNode vanillaEntityEyes(String owner) {
+		MethodNode method = new MethodNode(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC, VANILLA_EYES, VANILLA_EYES_DESC, null, null);
+		InsnList code = method.instructions;
+		LabelNode no = new LabelNode(), platform = new LabelNode();
+		Object[] two = {ENTITY_CLASS, IN_FLUID_PREDICATE};
+		Object[] all = {ENTITY_CLASS, IN_FLUID_PREDICATE, FLUID_INTERACTION};
+		code.add(new VarInsnNode(Opcodes.ALOAD, 0));
+		code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, owner, KEEPS_EYES, "(Ljava/lang/Object;)Z", false));
+		code.add(new JumpInsnNode(Opcodes.IFEQ, no));
+		code.add(new VarInsnNode(Opcodes.ALOAD, 0));
+		code.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, ENTITY_CLASS, FLUID_INTERACTION_OF.name(), FLUID_INTERACTION_OF.desc(), false));
+		code.add(new VarInsnNode(Opcodes.ASTORE, 2));
+		// Another fluid than vanilla's at the eyes: the platform's check.
+		code.add(new VarInsnNode(Opcodes.ALOAD, 2));
+		code.add(new VarInsnNode(Opcodes.ALOAD, 0));
+		matching(code, owner, OTHER_FLUID, ENTITY_PREDICATE_DESC);
+		code.add(new JumpInsnNode(Opcodes.IFNE, platform));
+		// The platform's answer, then vanilla's: equal, vanilla's call goes back.
+		code.add(new VarInsnNode(Opcodes.ALOAD, 2));
+		code.add(new VarInsnNode(Opcodes.ALOAD, 0));
+		code.add(new VarInsnNode(Opcodes.ALOAD, 1));
+		code.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, FLUID_INTERACTION, EYES_MATCHING.name(), EYES_MATCHING.desc(), false));
+		vanillasAnswer(code);
+		code.add(new JumpInsnNode(Opcodes.IF_ICMPNE, platform));
+		code.add(new InsnNode(Opcodes.ICONST_1));
+		code.add(new InsnNode(Opcodes.IRETURN));
+		code.add(platform);
+		code.add(new FrameNode(Opcodes.F_NEW, all.length, all, 0, new Object[0]));
+		code.add(new InsnNode(Opcodes.ICONST_0));
+		code.add(new InsnNode(Opcodes.IRETURN));
+		code.add(no);
+		code.add(new FrameNode(Opcodes.F_NEW, two.length, two, 0, new Object[0]));
+		code.add(new InsnNode(Opcodes.ICONST_0));
+		code.add(new InsnNode(Opcodes.IRETURN));
+		method.maxStack = 4;
+		method.maxLocals = 3;
+		return method;
+	}
+
+	/**
+	 * {@code private static boolean fabricated$otherFluid(Entity entity, Holder fluid, double height)} of NeoForge 26.4: whether
+	 * the fluid is neither vanilla's water nor its lava.
+	 */
+	private static MethodNode otherFluids() {
+		MethodNode method = new MethodNode(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC, OTHER_FLUID, ENTITY_PREDICATE_DESC, null, null);
+		InsnList code = method.instructions;
+		LabelNode vanilla = new LabelNode();
+		code.add(new VarInsnNode(Opcodes.ALOAD, 1));
+		code.add(new MethodInsnNode(Opcodes.INVOKEINTERFACE, HOLDER, "value", "()Ljava/lang/Object;", true));
+		code.add(new VarInsnNode(Opcodes.ASTORE, 4));
+		for (String field : List.of("WATER", "LAVA")) {
+			code.add(new VarInsnNode(Opcodes.ALOAD, 4));
+			code.add(new FieldInsnNode(Opcodes.GETSTATIC, FLUIDS, field, "L" + FLOWING_FLUID + ";"));
+			code.add(new JumpInsnNode(Opcodes.IF_ACMPEQ, vanilla));
+		}
+		code.add(new InsnNode(Opcodes.ICONST_1));
+		code.add(new InsnNode(Opcodes.IRETURN));
+		code.add(vanilla);
+		code.add(new FrameNode(Opcodes.F_NEW, 4, new Object[] {ENTITY_CLASS, HOLDER, Opcodes.DOUBLE, "java/lang/Object"}, 0, new Object[0]));
+		code.add(new InsnNode(Opcodes.ICONST_0));
+		code.add(new InsnNode(Opcodes.IRETURN));
+		method.maxStack = 2;
+		method.maxLocals = 5;
+		return method;
 	}
 
 	/**
@@ -1892,13 +2192,15 @@ final class VanillaCalls {
 	 * entity for Entity's {@code isEyeInFluid} of a tag and of a fluid type, which vanilla's call put back makes; one answer
 	 * for the class, kept as {@link #keepsDefault}'s are.
 	 */
-	private static MethodNode keepsEyes(String owner) {
+	private static MethodNode keepsEyes(String owner, boolean ofEntity) {
 		MethodNode method = new MethodNode(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC, KEEPS_EYES, "(Ljava/lang/Object;)Z", null, null);
 		InsnList code = method.instructions;
 		known(code, owner, KNOWN_EYES, "java/lang/Object");
 		askedFirst(code, owner, "java/lang/Object", parameter(), ASKED_ONE);
 		code.add(new VarInsnNode(Opcodes.ALOAD, 0));
-		List<String> params = List.of(TAG_KEY, "L" + FLUID_TYPE + ";");
+		// 26.4's: the tag's, and the entity's extension method (a default of IEntityExtension) the platform's call makes.
+		List<Type[]> params = ofEntity ? List.of(new Type[] {Type.getType(TAG_KEY)}, Type.getArgumentTypes(ENTITY_EYES_MATCHING.desc()))
+				: List.of(new Type[] {Type.getType(TAG_KEY)}, new Type[] {Type.getType("L" + FLUID_TYPE + ";")});
 		code.add(new IntInsnNode(Opcodes.BIPUSH, params.size()));
 		code.add(new TypeInsnNode(Opcodes.ANEWARRAY, "java/lang/Class"));
 		for (int i = 0; i < params.size(); i++) {
@@ -1912,7 +2214,7 @@ final class VanillaCalls {
 		for (int i = 0; i < params.size(); i++) {
 			code.add(new InsnNode(Opcodes.DUP));
 			code.add(new IntInsnNode(Opcodes.BIPUSH, i));
-			code.add(new LdcInsnNode("isEyeInFluid"));
+			code.add(new LdcInsnNode(ofEntity && i == 1 ? ENTITY_EYES_MATCHING.name() : "isEyeInFluid"));
 			code.add(new InsnNode(Opcodes.AASTORE));
 		}
 		code.add(new IntInsnNode(Opcodes.BIPUSH, params.size()));
@@ -1920,7 +2222,7 @@ final class VanillaCalls {
 		for (int i = 0; i < params.size(); i++) {
 			code.add(new InsnNode(Opcodes.DUP));
 			code.add(new IntInsnNode(Opcodes.BIPUSH, i));
-			classes(code, new Type[] {Type.getType(params.get(i))});
+			classes(code, params.get(i));
 			code.add(new InsnNode(Opcodes.AASTORE));
 		}
 		code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, owner, "fabricated$keepsMethods", KEEPS_METHODS, false));
@@ -2040,7 +2342,7 @@ final class VanillaCalls {
 			case ACTION, FORGE_ACTION -> new int[0];
 			case RECEIVER -> row.form().reloads();
 			// The level and the position are kept, not loaded again (levels); the entity is loaded again (eyes).
-			case LEVEL, EYES -> new int[0];
+			case LEVEL, EYES, ENTITY_EYES -> new int[0];
 		};
 	}
 
@@ -2260,16 +2562,23 @@ final class VanillaCalls {
 		Extension extension = row.extension();
 		if (extension != null && indexOf(node, extension.entry(), extension.entryDesc()) < 0) {
 			node.fields.add(new FieldNode(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC, extension.field(), "Ljava/lang/ClassValue;", null, null));
-			node.methods.add(keepsDefault(extension, node.name, srg));
+			node.methods.add(extension.leadsThrough() ? keepsThrough(extension, node.name, srg) : keepsDefault(extension, node.name, srg));
 		}
+		if (row.code().action() && asksDefault(row) && indexOf(node, DEFAULT_DENIES, defaultDeniesDesc(row)) < 0) node.methods.add(defaultDenies(row));
 		if (row.form() == OnReceiver.GOLD_HOLDER && indexOf(node, GOLD_AGREES, "(" + ITEM + ")Z") < 0) node.methods.add(goldAgrees());
 		if (row.form() != null && row.form().soil()) addSoilHelpers(node, row, srg);
-		if (row.code() == Code.EYES && indexOf(node, VANILLA_EYES, VANILLA_EYES_DESC) < 0) {
+		if (row.code().eyes() && indexOf(node, VANILLA_EYES, VANILLA_EYES_DESC) < 0) {
+			boolean ofEntity = row.code() == Code.ENTITY_EYES;
 			node.fields.add(new FieldNode(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC, KNOWN_EYES, "Ljava/lang/ClassValue;", null, null));
-			node.methods.add(keepsEyes(node.name));
-			node.methods.add(vanillaEyes(node.name));
-			node.methods.add(fluidOtherThan(OTHER_FLUID, List.of("WATER_TYPE", "LAVA_TYPE")));
-			node.methods.add(fluidOtherThan(NOT_WATER, List.of("WATER_TYPE")));
+			node.methods.add(keepsEyes(node.name, ofEntity));
+			if (ofEntity) {
+				node.methods.add(vanillaEntityEyes(node.name));
+				node.methods.add(otherFluids());
+			} else {
+				node.methods.add(vanillaEyes(node.name));
+				node.methods.add(fluidOtherThan(OTHER_FLUID, List.of("WATER_TYPE", "LAVA_TYPE")));
+				node.methods.add(fluidOtherThan(NOT_WATER, List.of("WATER_TYPE")));
+			}
 		}
 		if (row.form() != null && row.form().action != null && indexOf(node, TOOL_USE, toolUseDesc(row)) < 0) node.methods.add(toolUse(row, srg));
 		if (row.code() == Code.LEVEL && indexOf(node, KEEPS_LEVEL, "(Ljava/lang/Object;)Z") < 0) {
@@ -2508,6 +2817,67 @@ final class VanillaCalls {
 	}
 
 	/**
+	 * {@code private static boolean <entry>(BlockState state)}: {@link KeepsDefault#keepsMethods} of the state for the methods
+	 * {@link Extension#stateKept} and of its block for {@link Extension#blockKept}, for an extension whose default leads through
+	 * several methods of each (NeoForge 26.4's sound sets): neither class declares any of them again over its base. The state's
+	 * class and the block's keep one answer each in the extension's field, which the classes asked of first return with nothing
+	 * made, as {@link #keepsDefault}'s are.
+	 */
+	private static MethodNode keepsThrough(Extension extension, String owner, boolean srg) {
+		Holder holder = extension.holder();
+		MethodNode method = new MethodNode(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC, extension.entry(), extension.entryDesc(), null, null);
+		InsnList code = method.instructions;
+		LabelNode no = new LabelNode();
+		known(code, owner, extension.field(), holder.type());
+		askedFirst(code, owner, holder.type(), objectAndHolder(owner, holder), ASKED_BOTH);
+		code.add(new VarInsnNode(Opcodes.ALOAD, 0));
+		kept(code, extension.stateKept(), srg);
+		code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, owner, "fabricated$keepsMethods", KEEPS_METHODS, false));
+		code.add(new JumpInsnNode(Opcodes.IFEQ, no));
+		code.add(new VarInsnNode(Opcodes.ALOAD, 1));
+		code.add(new VarInsnNode(Opcodes.ALOAD, 0));
+		code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, owner, holder.helper(), holder.helperDesc(), false));
+		kept(code, extension.blockKept(), srg);
+		code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, owner, "fabricated$keepsMethods", KEEPS_METHODS, false));
+		code.add(new InsnNode(Opcodes.IRETURN));
+		code.add(no);
+		code.add(new FrameNode(Opcodes.F_NEW, 2, new Object[] {holder.type(), "java/lang/ClassValue"}, 0, new Object[0]));
+		code.add(new InsnNode(Opcodes.ICONST_0));
+		code.add(new InsnNode(Opcodes.IRETURN));
+		method.maxStack = 14;
+		method.maxLocals = 2;
+		return method;
+	}
+
+	/** Pushes the arrays {@link KeepsDefault#keepsMethods} takes of the members: the classes declaring them, their names and their parameters' types. */
+	private static void kept(InsnList code, List<Member> members, boolean srg) {
+		code.add(new IntInsnNode(Opcodes.BIPUSH, members.size()));
+		code.add(new TypeInsnNode(Opcodes.ANEWARRAY, "java/lang/Class"));
+		for (int i = 0; i < members.size(); i++) {
+			code.add(new InsnNode(Opcodes.DUP));
+			code.add(new IntInsnNode(Opcodes.BIPUSH, i));
+			code.add(new LdcInsnNode(Type.getObjectType(members.get(i).owner())));
+			code.add(new InsnNode(Opcodes.AASTORE));
+		}
+		code.add(new IntInsnNode(Opcodes.BIPUSH, members.size()));
+		code.add(new TypeInsnNode(Opcodes.ANEWARRAY, "java/lang/String"));
+		for (int i = 0; i < members.size(); i++) {
+			code.add(new InsnNode(Opcodes.DUP));
+			code.add(new IntInsnNode(Opcodes.BIPUSH, i));
+			code.add(new LdcInsnNode(members.get(i).name(srg)));
+			code.add(new InsnNode(Opcodes.AASTORE));
+		}
+		code.add(new IntInsnNode(Opcodes.BIPUSH, members.size()));
+		code.add(new TypeInsnNode(Opcodes.ANEWARRAY, "[Ljava/lang/Class;"));
+		for (int i = 0; i < members.size(); i++) {
+			code.add(new InsnNode(Opcodes.DUP));
+			code.add(new IntInsnNode(Opcodes.BIPUSH, i));
+			classes(code, Type.getArgumentTypes(members.get(i).desc(srg)));
+			code.add(new InsnNode(Opcodes.AASTORE));
+		}
+	}
+
+	/**
 	 * Pushes the extension's interface: the class, or where Forge's has another name ({@code alt}), the one the class's
 	 * loader finds, NeoForge's first ({@link KeepsDefault#type}): only the first ask of a class's objects makes it.
 	 */
@@ -2570,7 +2940,7 @@ final class VanillaCalls {
 	 * {@code private static int fabricated$enchantmentLevel(ItemStack stack, int level, Holder enchantment)} (an
 	 * {@code ItemInstance} on NeoForge 26.x): NeoForge's enchantment level event, posted with vanilla's level as the stack's
 	 * default posts it with the item's, {@code EventHooks.getEnchantmentLevelSpecific(level, stack, enchantment)}, the
-	 * platform's own hook, compiled the same in NeoForge 21.1.265, 21.11.45, 26.1.2.116, 26.2.0.90 and 26.3.0.95.
+	 * platform's own hook, compiled the same in NeoForge 21.1.265, 21.11.45, 26.1.2.116, 26.2.0.90, 26.3.0.95 and 26.4.0.31.
 	 */
 	private static MethodNode enchantmentEvent(boolean instance) {
 		String desc = enchantmentEventDesc(instance);
@@ -2783,7 +3153,7 @@ final class VanillaCalls {
 	/**
 	 * {@code private static boolean fabricated$harvestCheck(boolean vanilla, Player player, BlockState state, BlockGetter
 	 * level, BlockPos pos)}: NeoForge's {@code EventHooks.doPlayerHarvestCheck} past vanilla's call, compiled the same in
-	 * NeoForge 21.1.265, 21.11.45, 26.1.2.116, 26.2.0.90 and 26.3.0.95:
+	 * NeoForge 21.1.265, 21.11.45, 26.1.2.116, 26.2.0.90, 26.3.0.95 and 26.4.0.31:
 	 * {@code NeoForge.EVENT_BUS.post(new PlayerEvent.HarvestCheck(player, state, level, pos, vanilla)).canHarvest()}.
 	 */
 	private static MethodNode harvestEvent() {
@@ -3033,9 +3403,20 @@ final class VanillaCalls {
 	 * name where {@code desc} is null), vanilla's call (its owner, its names), what shows the platform's code is there,
 	 * and why, as pre-flight's hint for a hook of the call says it.
 	 */
-	private record NotPutBack(String owner, String method, String srgMethod, String desc, String callOwner, Set<String> names,
+	private record NotPutBack(String owner, String method, String srgMethod, String desc, String callOwner, Set<String> names, Set<String> callDescs,
 			BiPredicate<ClassNode, MethodNode> evidence, String why) {
+		/** A call of the names by any descriptor. */
+		NotPutBack(String owner, String method, String srgMethod, String desc, String callOwner, Set<String> names, BiPredicate<ClassNode, MethodNode> evidence,
+				String why) {
+			this(owner, method, srgMethod, desc, callOwner, names, null, evidence, why);
+		}
 	}
+
+	/**
+	 * The descriptors of the stack's check of an item, {@code is(Item)}, and from Minecraft 26.1 on, whose {@code TypedInstance.is(T)}
+	 * is erased, {@code is(Object)}: not its checks of a tag, a holder or a key, which the platforms' code makes as vanilla's does.
+	 */
+	private static final Set<String> IS_ITEM_DESCS = Set.of(IS_ITEM.desc(), IS_OBJECT.desc());
 
 	/** The evidence of a method making a call of the class's method of that name. */
 	private static BiPredicate<ClassNode, MethodNode> making(String owner, String name) {
@@ -3051,6 +3432,8 @@ final class VanillaCalls {
 
 	private static final String COMMON_HOOKS = "net/neoforged/neoforge/common/CommonHooks";
 	private static final String MAP_ITEM = "net/minecraft/world/item/MapItem";
+	private static final String HELD_ITEM_RENDERER = "net/minecraft/client/renderer/ItemInHandRenderer";
+	private static final String FIRST_PERSON_RENDERER = "net/minecraft/client/renderer/FirstPersonHandsAndItemsRenderer";
 	private static final String CROSSBOW_ITEM = "net/minecraft/world/item/CrossbowItem";
 	private static final String IS = "is";
 
@@ -3059,11 +3442,11 @@ final class VanillaCalls {
 	 * where vanilla makes it before the creative check: only the removal goes back there (SEAM-3). Both platforms' servers
 	 * ask the held item's {@code canAttackBlock} (1.21.11 on: the stack's {@code canDestroyBlock}) inside their block break
 	 * event's hook, which pre-cancels the event where the item says no and lets a listener overrule it, where vanilla returns
-	 * before anything else; NeoForge 26.1.2 to 26.3's client too (SEAM-4). NeoForge and Forge 47 to 64 make a sheep's, a
+	 * before anything else; NeoForge 26.1.2 to 26.4's client too (SEAM-4). NeoForge and Forge 47 to 64 make a sheep's, a
 	 * snow golem's, a bogged's and (NeoForge 21.1, Forge) a mooshroom's {@code mobInteract} ask for no shears, nor make the
 	 * mob's {@code shear} call there: the shears item shears a mob through their shearable extension, which posts their
-	 * events and drops what their loot says. The client's held item renderer (NeoForge 21.1 to 26.1.2's, and Forge's
-	 * crossbow) and item frame renderer ask whether the item is a {@code MapItem} or a {@code CrossbowItem}, which other
+	 * events and drops what their loot says. The client's held item renderer (NeoForge 21.1 to 26.2's, 26.3 on
+	 * the first person hands and items renderer's, and Forge's crossbow) and item frame renderer ask whether the item is a {@code MapItem} or a {@code CrossbowItem}, which other
 	 * mods' items are too, where vanilla asks whether it is the vanilla item (SEAM-6).
 	 */
 	private static final List<NotPutBack> NOT_PUT_BACK = Stream.concat(Stream.of(
@@ -3080,11 +3463,19 @@ final class VanillaCalls {
 					breakEvent("NeoForge", "ServerPlayerGameMode", "canDestroyBlock", "CommonHooks.fireBlockBreak")),
 			new NotPutBack(CLIENT_GAME_MODE, "destroyBlock", "m_105267_", DESTROY_BLOCK, STACK_CLASS, Set.of("canDestroyBlock"), making(COMMON_HOOKS, "fireBlockBreak"),
 					breakEvent("NeoForge", "MultiPlayerGameMode", "canDestroyBlock", "CommonHooks.fireBlockBreak")),
-			heldItems(NEOFORGE, "NeoForge", "a MapItem or a CrossbowItem", "map and crossbow items"), heldItems(FORGE, "Forge", "a CrossbowItem", "crossbow items"),
+			heldItems(HELD_ITEM_RENDERER, "renderArmWithItem", "m_109371_", NEOFORGE, "NeoForge", "a MapItem or a CrossbowItem", "map and crossbow items"),
+			heldItems(HELD_ITEM_RENDERER, "renderArmWithItem", "m_109371_", FORGE, "Forge", "a CrossbowItem", "crossbow items"),
+			// NeoForge 26.2: the method renamed; 26.3 on: the renderer too.
+			heldItems(HELD_ITEM_RENDERER, "submitArmWithItem", null, NEOFORGE, "NeoForge", "a MapItem or a CrossbowItem", "map and crossbow items"),
+			heldItems(FIRST_PERSON_RENDERER, "submitArmWithItem", null, NEOFORGE, "NeoForge", "a MapItem or a CrossbowItem", "map and crossbow items"),
 			new NotPutBack("net/minecraft/client/renderer/entity/ItemFrameRenderer", "getFrameModelResourceLoc", "m_174212_", null, STACK_CLASS,
-					Set.of(IS, IS_ITEM.srgName()), asking(NEOFORGE, MAP_ITEM), mapItem("NeoForge")),
+					Set.of(IS, IS_ITEM.srgName()), IS_ITEM_DESCS, asking(NEOFORGE, MAP_ITEM), mapItem("NeoForge")),
 			new NotPutBack("net/minecraft/client/renderer/entity/ItemFrameRenderer", "getFrameModelResourceLoc", "m_174212_", null, STACK_CLASS,
-					Set.of(IS, IS_ITEM.srgName()), asking(FORGE, MAP_ITEM), mapItem("Forge")),
+					Set.of(IS, IS_ITEM.srgName()), IS_ITEM_DESCS, asking(FORGE, MAP_ITEM), mapItem("Forge")),
+			// NeoForge 26.4: the step sound and the fall sound, which its Entity and LivingEntity have the block state play. Only the
+			// sound set's getter is vanilla's call there (SoundType's getter is the older versions'), so only hooks of it are told.
+			soundPlayed(ENTITY_CLASS, "playStepSound", "(" + POS + "L" + STATE + ";)V", "playStepSound", "step"),
+			soundPlayed(ENTITIES + "LivingEntity", "playBlockFallSound", "()V", "playFallSound", "fall"),
 			// 1.21.11 on: a leashed entity's friction, an interface's static method, whose class can't keep its answers.
 			new NotPutBack(ENTITIES + "Leashable", "angularFriction", "angularFriction", null, BLOCK, Set.of(BLOCK_FRICTION.name()),
 					making(STATE, STATE_FRICTION.name()), "Leashable's angularFriction asks the block state's getFriction(level, pos, entity) instead, and"
@@ -3098,6 +3489,21 @@ final class VanillaCalls {
 							sheared(mob, mob, Set.of("shear", "m_5851_"), "check and its shear call"))))
 			.toList();
 
+	/**
+	 * NeoForge 26.4's {@code method}, which has the block state play its {@code kind} sound, through the state's {@code played}
+	 * (the block's, which a block may override to play its own), where vanilla gets the state's sound set, {@code getSounds(level)},
+	 * and plays its sound. The call isn't put back: where vanilla's code is the sound set's, which the class can't tell (the
+	 * platform's call is the same where it is the sound type's, in the versions before, and nothing else in {@code Entity} or
+	 * {@code LivingEntity} names either), the put-back could name a class the game hasn't. Only a hook of the sound set's getter
+	 * is told, which is 26.4's alone.
+	 */
+	private static NotPutBack soundPlayed(String owner, String method, String desc, String played, String kind) {
+		return new NotPutBack(owner, method, method, desc, STATE, Set.of(VANILLA_SOUNDS.name()), Set.of(VANILLA_SOUNDS.desc()), making(STATE, played),
+				"NeoForge's " + owner.substring(owner.lastIndexOf('/') + 1) + " has the block state play the " + kind + " sound, through its " + played
+						+ " (a block may play its own), where vanilla gets the sound set and plays its sound, so Fabricated doesn't put vanilla's call back there"
+						+ " (SEAM-8).");
+	}
+
 	private static String breakEvent(String loader, String gameMode, String check, String hook) {
 		return loader + "'s " + gameMode + " asks the held item's " + check + " inside its block break event (" + hook + "), which can overrule the answer,"
 				+ " so Fabricated doesn't put that check back there (SEAM-4).";
@@ -3105,17 +3511,19 @@ final class VanillaCalls {
 
 	/** A mob's call in its {@code mobInteract} of vanilla's shearing, {@code what} the hint says isn't put back. */
 	private static NotPutBack sheared(String mob, String callOwner, Set<String> names, String what) {
-		return new NotPutBack(mob, "mobInteract", "m_6071_", null, callOwner, names, (node, method) -> calls(method, STACK_CLASS, CAN_PERFORM.name()).isEmpty(),
+		// The shears check is the stack's check of an item; the tag check NeoForge 26.4's sheep keeps (dyes) is not.
+		return new NotPutBack(mob, "mobInteract", "m_6071_", null, callOwner, names, callOwner.equals(STACK_CLASS) ? IS_ITEM_DESCS : null,
+				(node, method) -> calls(method, STACK_CLASS, CAN_PERFORM.name()).isEmpty(),
 				mob.substring(mob.lastIndexOf('/') + 1) + "'s mobInteract asks for no shears here: the platform shears it from the shears item, through its"
 						+ " shearable extension (NeoForge's IShearable, Forge's IForgeShearable), which posts its events and drops what its loot says, so"
 						+ " Fabricated doesn't put vanilla's " + what + " back there (SEAM-6).");
 	}
 
 	/** The held item renderer's checks, which the platform asks of the item's class: NeoForge the map's and the crossbow's, Forge the crossbow's. */
-	private static NotPutBack heldItems(String platform, String loader, String asked, String items) {
-		return new NotPutBack("net/minecraft/client/renderer/ItemInHandRenderer", "renderArmWithItem", "m_109371_", null, STACK_CLASS, Set.of(IS, IS_ITEM.srgName()),
-				asking(platform, MAP_ITEM, CROSSBOW_ITEM), loader + "'s ItemInHandRenderer asks whether the held item is " + asked + " instead, which other mods' "
-						+ items + " are too, so Fabricated doesn't put vanilla's check back there (SEAM-6).");
+	private static NotPutBack heldItems(String owner, String method, String srgMethod, String platform, String loader, String asked, String items) {
+		return new NotPutBack(owner, method, srgMethod == null ? method : srgMethod, null, STACK_CLASS, Set.of(IS, IS_ITEM.srgName()), IS_ITEM_DESCS,
+				asking(platform, MAP_ITEM, CROSSBOW_ITEM), loader + "'s " + owner.substring(owner.lastIndexOf('/') + 1) + " asks whether the held item is " + asked
+						+ " instead, which other mods' " + items + " are too, so Fabricated doesn't put vanilla's check back there (SEAM-6).");
 	}
 
 	private static String mapItem(String loader) {
@@ -3126,13 +3534,16 @@ final class VanillaCalls {
 	/**
 	 * Why the class's platform makes vanilla's call {@code owner;name} in its method otherwise, where Fabricated doesn't put
 	 * that call back, as pre-flight's hint says it ({@code Forge's ServerPlayerGameMode makes that call through the block's
-	 * IForgeBlock.onDestroyedByPlayer instead, which Fabricated doesn't put back there (SEAM-3).}); null for any other.
+	 * IForgeBlock.onDestroyedByPlayer instead, which Fabricated doesn't put back there (SEAM-3).}); null for any other. The
+	 * call's descriptor {@code callDesc} tells the stack's check of an item from its check of a tag where the hook gave it
+	 * (null where it didn't: the call is taken by its name alone).
 	 */
-	static String notPutBack(ClassNode node, String method, String desc, String owner, String name) {
+	static String notPutBack(ClassNode node, String method, String desc, String owner, String name, String callDesc) {
 		boolean srg = VanillaSeams.srg(node);
 		for (NotPutBack row : NOT_PUT_BACK) {
 			if (!row.owner().equals(node.name) || !(srg ? row.srgMethod() : row.method()).equals(method) || row.desc() != null && !row.desc().equals(desc)
-					|| !owner.equals(row.callOwner()) || !row.names().contains(name)) continue;
+					|| !owner.equals(row.callOwner()) || !row.names().contains(name)
+					|| callDesc != null && row.callDescs() != null && !row.callDescs().contains(callDesc)) continue;
 			int at = indexOf(node, method, desc);
 			if (at >= 0 && node.methods.get(at).instructions != null && row.evidence().test(node, node.methods.get(at))) return row.why();
 		}
@@ -3162,7 +3573,14 @@ final class VanillaCalls {
 					&& node.methods.stream().anyMatch(m -> m.name.equals("doSweepAttack") && takesBox(m))
 					&& node.methods.stream().anyMatch(m -> m.name.equals("attack") && m.instructions != null && !calls(m, STACK_CLASS, SWEEP_BOX.name()).isEmpty()),
 					"it makes the sweep attack's box in attack through the stack's getSweepHitBox(player, target) and hands it to an overload of"
-							+ " doSweepAttack of its own, so the hook never runs; Fabricated doesn't put vanilla's call back there (SEAM-8)"));
+							+ " doSweepAttack of its own, so the hook never runs; Fabricated doesn't put vanilla's call back there (SEAM-8)"),
+			// NeoForge 26.4's BlockItem asks its overload taking the state, the level, the position and the player for the sound to place
+			// with, which asks the state's sound set itself; vanilla's, taking the sound set, is kept and called by no method of the class.
+			new NeverCalled("net/minecraft/world/item/BlockItem", "getPlaceSound", (node, method) -> method.desc.startsWith("(L" + BLOCK_SOUND_SET + ";)")
+					&& node.methods.stream().anyMatch(m -> m.name.equals(method.name) && !m.desc.equals(method.desc) && Type.getArgumentTypes(m.desc).length == 4)
+					&& node.methods.stream().noneMatch(m -> m.instructions != null && calls(m, node.name, method.name).stream().anyMatch(call -> call.desc.equals(method.desc))),
+					"it places a block with the sound of its overload getPlaceSound(state, level, pos, player), which asks the state's getSounds(level, pos, entity),"
+							+ " so the hook never runs; Fabricated doesn't put vanilla's call back there (SEAM-8)"));
 
 	/**
 	 * Why the class's platform never calls its vanilla method {@code method(desc)}, which it keeps, so a hook applying there
@@ -3250,6 +3668,10 @@ final class VanillaCalls {
 			for (String type : java.util.Arrays.asList(extension.stateInterface(), extension.blockInterface(), extension.altState(), extension.altBlock())) {
 				if (type != null) others.computeIfAbsent(type, k -> new TreeSet<>()).add(extension.name());
 			}
+			// The methods a sound set's defaults lead through: the extensions', no longer called, and vanilla's, called in their place.
+			for (Member kept : Stream.concat(extension.stateKept().stream(), extension.blockKept().stream()).toList()) {
+				others.computeIfAbsent(kept.owner(), k -> new TreeSet<>()).add(kept.name());
+			}
 		}
 		if (row.code().item()) {
 			others.computeIfAbsent(STACK_CLASS, k -> new TreeSet<>()).addAll(List.of(IS_ITEM.name(), IS_ITEM.srgName()));
@@ -3305,6 +3727,12 @@ final class VanillaCalls {
 			case EYES -> {
 				others.computeIfAbsent(ENTITY_CLASS, k -> new TreeSet<>()).add("isEyeInFluid");
 				others.computeIfAbsent(FLUID_INTERACTION, k -> new TreeSet<>()).addAll(List.of("isEyeInFluid", EYES_MATCHING.name(), "getFluidTypeByTag"));
+			}
+			// 26.4's: Entity's isEyeInFluid of a tag, the entity extension's default the call goes through, and the fluid interaction's checks.
+			case ENTITY_EYES -> {
+				others.computeIfAbsent(ENTITY_CLASS, k -> new TreeSet<>()).add("isEyeInFluid");
+				others.computeIfAbsent(NEOFORGE_EXT + "IEntityExtension", k -> new TreeSet<>()).add(ENTITY_EYES_MATCHING.name());
+				others.computeIfAbsent(FLUID_INTERACTION, k -> new TreeSet<>()).addAll(List.of("isEyeInFluid", EYES_MATCHING.name()));
 			}
 			case LAYER -> {
 				others.computeIfAbsent(row.platform().owner(), k -> new TreeSet<>()).add(row.platform().name());

@@ -20,6 +20,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -42,7 +43,9 @@ import io.github.cmdralph.fabricated.core.testutil.TestSources;
  * against stand-ins of the game whose calls log what they do. The class rewritten does what the platform's did for an
  * empty hand, an item keeping the default, vanilla's shears, rod and shield, which override it, and items of the
  * platform's kind overriding it either way; a hook of the check put back runs where the item keeps the default, and only
- * there.
+ * there. NeoForge 26.4's default answers by the item's class instead (a shears or a rod item answers yes for its actions,
+ * and vanilla's shears and rod no longer override it): its form has a mod's shears and rod keeping it, which the platform
+ * asks as it has them, and vanilla's check goes back only where that default answers no.
  */
 public class ItemChecksTest {
 	private static final String TRIPWIRE = "net/minecraft/world/level/block/TripWireBlock";
@@ -54,14 +57,17 @@ public class ItemChecksTest {
 
 	/** A platform's form: its extensions and actions, its stack's, and the names its game runs with. */
 	enum Form {
-		NEOFORGE(false, false, false), NEOFORGE_26(false, true, false), FORGE(true, false, false), FORGE_47(true, false, true);
+		NEOFORGE(false, false, false, false), NEOFORGE_26(false, true, false, false), NEOFORGE_26_4(false, true, false, true), FORGE(true, false, false, false),
+		FORGE_47(true, false, true, false);
 
-		final boolean forge, typed, srg;
+		/** {@code byClass}: the default answers by the item's class (NeoForge 26.4's), vanilla's shears and rod not overriding it. */
+		final boolean forge, typed, srg, byClass;
 
-		Form(boolean forge, boolean typed, boolean srg) {
+		Form(boolean forge, boolean typed, boolean srg, boolean byClass) {
 			this.forge = forge;
 			this.typed = typed;
 			this.srg = srg;
+			this.byClass = byClass;
 		}
 
 		String ext() {
@@ -114,9 +120,12 @@ public class ItemChecksTest {
 				+ " final String name; public Item(String name) { this.name = name; } public String toString() { return name; } }");
 		// The item's default answers no but for a sword's sweep, as Forge 61 on and NeoForge 21.11 on have it; a method naming a
 		// class the game lacks as it runs, as Forge 66's extensions name client classes.
+		// NeoForge 26.4's also answers yes by the item's class: a shears' actions and a rod's cast.
+		String byClass = form.byClass ? " if (stack.value() instanceof net.minecraft.world.item.ShearsItem) return " + actions + ".SHEARS.contains(action);"
+				+ " if (stack.value() instanceof net.minecraft.world.item.FishingRodItem) return action == " + actions + ".FISHING_ROD_CAST;" : "";
 		sources.put(ext.replace('.', '/') + "/" + form.itemExt() + ".java", "package " + ext + "; public interface " + form.itemExt() + " {"
-				+ " default boolean canPerformAction(" + form.stackParam() + " stack, " + action + " action) { return action == " + actions + ".SWORD_SWEEP"
-				+ " && stack.toString().equals(\"sword\"); } default void drawn(com.example.ClientOnly client) { } }");
+				+ " default boolean canPerformAction(" + form.stackParam() + " stack, " + action + " action) { if (action == " + actions + ".SWORD_SWEEP)"
+				+ " return stack.toString().equals(\"sword\");" + byClass + " return false; } default void drawn(com.example.ClientOnly client) { } }");
 		sources.put("com/example/ClientOnly.java", "package com.example; public class ClientOnly { }");
 		if (form.typed) {
 			sources.put("net/minecraft/core/TypedInstance.java", "package net.minecraft.core; public interface TypedInstance<T> { T value();"
@@ -141,20 +150,28 @@ public class ItemChecksTest {
 		}
 		String stackType = form.stackParam();
 		// Vanilla's tools, overriding the default with the actions they can do.
+		// NeoForge 26.4's shears and rod keep the default, which answers for them.
 		sources.put("net/minecraft/world/item/ShearsItem.java", "package net.minecraft.world.item; public class ShearsItem extends Item { public ShearsItem(String name) {"
-				+ " super(name); } @Override public boolean canPerformAction(" + stackType + " stack, " + action + " action) { return " + actions + ".SHEARS.contains(action); } }");
+				+ " super(name); }" + (form.byClass ? "" : " @Override public boolean canPerformAction(" + stackType + " stack, " + action + " action) { return " + actions
+				+ ".SHEARS.contains(action); }") + " }");
 		sources.put("net/minecraft/world/item/FishingRodItem.java", "package net.minecraft.world.item; public class FishingRodItem extends Item { public FishingRodItem("
-				+ "String name) { super(name); } @Override public boolean canPerformAction(" + stackType + " stack, " + action + " action) { return action == " + actions
-				+ ".FISHING_ROD_CAST; } }");
+				+ "String name) { super(name); }" + (form.byClass ? "" : " @Override public boolean canPerformAction(" + stackType + " stack, " + action
+				+ " action) { return action == " + actions + ".FISHING_ROD_CAST; }") + " }");
 		sources.put("net/minecraft/world/item/ShieldItem.java", "package net.minecraft.world.item; public class ShieldItem extends Item { public ShieldItem(String name) {"
 				+ " super(name); } @Override public boolean canPerformAction(" + stackType + " stack, " + action + " action) { return action == " + actions + ".SHIELD_BLOCK; } }");
 		sources.put("net/minecraft/world/item/Items.java", "package net.minecraft.world.item; public class Items { public static final Item AIR = new Item(\"air\");"
 				+ " public static final Item STICK = new Item(\"stick\"); public static final Item SWORD = new Item(\"sword\");"
 				+ " public static final Item $SHEARS$ = new ShearsItem(\"shears\"); public static final Item $FISHING_ROD$ = new FishingRodItem(\"rod\");"
+				+ " public static final Item SHEARS_TWO = new ShearsItem(\"shears two\");"
 				+ " public static final Item $SHIELD$ = new ShieldItem(\"shield\"); public static final Item $ELYTRA$ = new Item(\"elytra\"); }");
 		// A platform mod's tools: one doing every action, one of vanilla's shears' class doing none.
 		sources.put("com/example/Multitool.java", "package com.example; public class Multitool extends net.minecraft.world.item.Item { public Multitool() { super(\"multitool\"); }"
 				+ " @Override public boolean canPerformAction(" + stackType + " stack, " + action + " action) { Hook.LOG.add(\"multitool asked \" + action); return true; } }");
+		// A platform mod's own shears and rod, of vanilla's classes, keeping what those classes have (NeoForge 26.4's default answers yes for them).
+		sources.put("com/example/ModShears.java", "package com.example; public class ModShears extends net.minecraft.world.item.ShearsItem { public ModShears() {"
+				+ " super(\"mod shears\"); } }");
+		sources.put("com/example/ModRod.java", "package com.example; public class ModRod extends net.minecraft.world.item.FishingRodItem { public ModRod() {"
+				+ " super(\"mod rod\"); } }");
 		sources.put("com/example/Blunt.java", "package com.example; public class Blunt extends net.minecraft.world.item.ShearsItem { public Blunt() { super(\"blunt\"); }"
 				+ " @Override public boolean canPerformAction(" + stackType + " stack, " + action + " action) { Hook.LOG.add(\"blunt asked \" + action); return false; } }");
 		// Written from many threads at once in the threads test.
@@ -243,6 +260,9 @@ public class ItemChecksTest {
 	}
 
 	private static final List<String> HANDS = List.of("AIR", "STICK", "SWORD", "SHEARS", "FISHING_ROD", "SHIELD", "com.example.Multitool", "com.example.Blunt");
+	/** A second instance of vanilla's shears' class, and a mod's shears and rod of vanilla's classes. */
+	private static final List<String> MODDED = List.of("SHEARS_TWO", "com.example.ModShears", "com.example.ModRod");
+	private static final List<String> SHEARS_CHECKS = List.of("tripwire", "beehive", "carving");
 
 	/** Whether the hand's item keeps the platform's default: a plain item, the empty hand's among them. */
 	private static boolean keeps(String hand) {
@@ -250,11 +270,25 @@ public class ItemChecksTest {
 	}
 
 	/**
-	 * How many times the check asks vanilla's question once put back: of each stack whose item keeps the default (the
-	 * tripwire not of an empty hand, the fishing hook of the empty off hand too).
+	 * Whether the hand's item keeps the platform's default and the default answers no for the check's action: vanilla's check
+	 * is asked of it once put back. NeoForge 26.4's answers yes for a shears' and a rod's classes (vanilla's, a second
+	 * instance, a mod's subclass of either) for their actions: those go to the platform; the older platforms' answer no for them
+	 * because those classes override it, so they are not asked either.
 	 */
-	private static int vanillaChecks(String check, String hand) {
-		int own = keeps(hand) && !(check.equals("tripwire") && hand.equals("AIR")) ? 1 : 0;
+	private static boolean putBack(Form form, String hand, String check) {
+		if (keeps(hand)) return true;
+		if (!form.byClass) return false;
+		boolean shears = hand.equals("SHEARS") || hand.equals("SHEARS_TWO") || hand.equals("com.example.ModShears");
+		boolean rod = hand.equals("FISHING_ROD") || hand.equals("com.example.ModRod");
+		return shears && !SHEARS_CHECKS.contains(check) || rod && !check.equals("fishing");
+	}
+
+	/**
+	 * How many times the check asks vanilla's question once put back: of each stack whose item keeps the default and where it
+	 * says no (the tripwire not of an empty hand, the fishing hook of the empty off hand too).
+	 */
+	private static int vanillaChecks(Form form, String check, String hand) {
+		int own = putBack(form, hand, check) && !(check.equals("tripwire") && hand.equals("AIR")) ? 1 : 0;
 		return check.equals("fishing") ? own + 1 : own;
 	}
 
@@ -273,7 +307,7 @@ public class ItemChecksTest {
 		for (Form form : Form.values()) {
 			Map<String, byte[]> platform = platform(dir.resolve(form.name()), form, false);
 			Map<String, byte[]> restored = restored(platform, form, TRIPWIRE, BEEHIVE, FISHING_HOOK, PLAYER);
-			for (String hand : HANDS) {
+			for (String hand : Stream.concat(HANDS.stream(), MODDED.stream()).toList()) {
 				for (String check : List.of("tripwire", "beehive", "carving", "fishing", "shield")) {
 					String what = form + " " + hand + " " + check;
 					// Every item, unhooked, does what the platform's code made it do; vanilla's check is made of the plain ones alone.
@@ -281,12 +315,12 @@ public class ItemChecksTest {
 					List<String> asked = after.stream().filter(l -> l.startsWith("is ")).toList();
 					after.removeIf(l -> l.startsWith("is "));
 					assertEquals(before, after, what);
-					int vanilla = vanillaChecks(check, hand);
+					int vanilla = vanillaChecks(form, check, hand);
 					assertEquals(vanilla, asked.size(), what + " " + asked);
 					// A hook of the check put back, answering yes, runs for those alone, and decides for them.
 					List<String> hooked = run(restored, check, hand, true);
 					assertEquals(vanilla, hooked.stream().filter(l -> l.startsWith("answered false")).count(), what + " " + hooked);
-					if (keeps(hand) && !hand.equals("AIR")) assertTrue(hooked.contains(success.get(check)), what + " " + hooked);
+					if (putBack(form, hand, check) && !hand.equals("AIR")) assertTrue(hooked.contains(success.get(check)), what + " " + hooked);
 				}
 			}
 			// Pre-flight reads what was put back: vanilla's call, the platform's it stands in for, in each place.
