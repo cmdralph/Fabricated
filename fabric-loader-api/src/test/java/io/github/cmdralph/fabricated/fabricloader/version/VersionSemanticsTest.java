@@ -4,10 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
@@ -46,6 +48,17 @@ class VersionSemanticsTest {
 		assertTrue(v("1.0.0-beta").compareTo(v("1.0.0-alpha")) > 0);
 		assertEquals(0, v("1.0.0+a").compareTo(v("1.0.0+b")), "build metadata is ignored");
 		assertTrue(v("26.1.2").compareTo(v("26.1")) > 0);
+	}
+
+	@Test
+	void fabricLoadersInternalParserReadsTheSamePredicates() throws Exception {
+		// fabric-mod-protocol-api-v1 uses it by name (LOADER-7).
+		assertTrue(net.fabricmc.loader.impl.util.version.VersionPredicateParser.any().test(v("0.0.1")));
+		assertSame(net.fabricmc.loader.impl.util.version.VersionPredicateParser.any(), net.fabricmc.loader.impl.util.version.VersionPredicateParser.getAny());
+		assertEquals(VersionPredicate.parse(">=1.2 <2"), net.fabricmc.loader.impl.util.version.VersionPredicateParser.parse(">=1.2 <2"));
+		assertEquals(Set.of(VersionPredicate.parse("~1.2.3"), VersionPredicate.parse("^3")),
+				net.fabricmc.loader.impl.util.version.VersionPredicateParser.parse(List.of("~1.2.3", "^3", "~1.2.3")));
+		assertThrows(VersionParsingException.class, () -> net.fabricmc.loader.impl.util.version.VersionPredicateParser.parse(">snapshot"), "a bound left out needs a semantic version");
 	}
 
 	@Test
