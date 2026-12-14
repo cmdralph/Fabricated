@@ -14,7 +14,7 @@ Facts about other projects cite their repository, ref and file; what could not b
 | Branch | Platform | Phase | Its CI and documents |
 |---|---|---|---|
 | `main` | NeoForge 1.21.1, 1.21.11, 26.1.2, 26.2, 26.3, 26.4 | active, the primary platform | `ci.yml`, the same workflow on every branch, with `ci/neoforge`; the root `README.md` |
-| `forge` | Minecraft Forge 52 for 1.21.1, 61 for 1.21.11 and 64 to 66 for 26.1.2 to 26.3 | F4: native modules on Forge's events (§7) | `ci.yml`, with `ci/forge`; `COMPATIBILITY.md`'s *Forge* section |
+| `forge` | Minecraft Forge 52 for 1.21.1, 61 for 1.21.11 and 64 to 67 for 26.1.2 to 26.4 | F4: native modules on Forge's events (§7) | `ci.yml`, with `ci/forge`; `COMPATIBILITY.md`'s *Forge* section |
 | `forge-legacy` | Minecraft Forge for 1.20.1 (Forge 47.4, §3.1) and 1.19.2 (Forge 43.5, §3.3) | L4: native modules on Forge 47's events (§7); 1.19.2 in beta | `ci.yml`, with `ci/forge-legacy`; `COMPATIBILITY.md`'s *Forge* section |
 
 NeoForge needs no legacy branch: its 1.20.1 build is a 2024 fork of Forge 47.1 (§3.1), so the legacy line is Forge's.
@@ -174,7 +174,7 @@ bakery finishes, and places an item from the game's frames on the stack.
 
 | Fact | Evidence |
 |---|---|
-| Forge is maintained for the versions `main` targets: branches `1.21.11` (Forge 61, recommended build 61.2), `26.1.2` (64.1 RB), `26.2` (65.1 RB), `26.3` (66.1 RB, 2026-10-21); for 1.21.1 there is branch `1.21.1` (Forge 52). The builds CI pins are on Forge's maven (`maven.minecraftforge.net`), where the build and CI's installs get them. | MinecraftForge/MinecraftForge branches and tags; `ci/forge-shared/platform.sh` |
+| Forge is maintained for the versions `main` targets: branches `1.21.11` (Forge 61, recommended build 61.2), `26.1.2` (64.1 RB), `26.2` (65.1 RB), `26.3` (66.1 RB, 2026-10-21), `26.4` (67.0); for 1.21.1 there is branch `1.21.1` (Forge 52). The builds CI pins are on Forge's maven (`maven.minecraftforge.net`), where the build and CI's installs get them. | MinecraftForge/MinecraftForge branches and tags; `ci/forge-shared/platform.sh` |
 | Discovery is forgespi 8.0: the same `IModLocator`/`IDependencyLocator` list shapes as 1.20.1, `ModFile`s built by `ModFileFactory` over `SecureJar`; `IModLanguageProvider` in the plugin layer. No `ClassProcessor`: `ITransformationService` from `mods/` (called after the mod scan); JS coremods are gone. | MinecraftForge/forgespi `8.0`; Forge `26.3` `ModDiscoverer.java`; ModLauncher `LaunchPluginHandler.java:38-43` |
 | `META-INF/mods.toml` with `mandatory`; no `[[mixins]]` (manifest `MixinConfigs`), no `enumExtensions`; access transformers as a top-level list. | Forge `26.3` `ModFileParser.java:33`, `ModFile.identifyMods` |
 | Mojang names at runtime on 1.21.11 (26.x is unobfuscated); upstream Mixin 0.8.7; MixinExtras 0.5.4 added by Forge when a mod's manifest declares mixin configs (`MixinConfigs`). | Forge `1.21.11` `build.gradle:183-188` ("runtime official mappings") and its `mappings-channel = "official"`; `JarInJarDependencyLocator.java:74,236` |
@@ -502,7 +502,7 @@ sides' own do. Item storages in items have nothing to cross to: Fabric API for 1
 | F4 Bridges | Native Fabric API modules against EventBus 7, old capabilities, `ChannelBuilder` networking, `AddGuiOverlayLayersEvent`. First, from the informational runs with the official Fabric API jars (#108): Forge 61 to 66 run SpongePowered's Mixin 0.8.7, which stopped Forge 64 to 66 on Fabric API's JAVA_25 level (LEVEL-1, fixed in `core`); Forge 61 stopped at bootstrap on the furnace hook, as Forge 47 did (ALLOW-1, fixed in `core`). Pre-flight disables dimensions (`TaggedChoice` is a library class there), tags and datagen (methods Forge's patches add), and on 26.x object builder (Forge changed `AttributeSupplier.Builder`'s field), data attachment (needs it) and content registries (Forge's fluid hooks), so those come first. | Server and client smoke gates on every version. |
 | F5 Corpus | As L5. | Release criteria. |
 
-**Where it stands.** Minecraft Forge 52 and 61 to 66 for the versions `main` covers, built with ForgeGradle. Forge 52
+**Where it stands.** Minecraft Forge 52 and 61 to 67 for the versions `main` covers, built with ForgeGradle. Forge 52
 (Minecraft 1.21.1) builds on `forge` since #463, with Forge 61 to 66's discovery services (`loader/forge-shared`'s
 `src/modern`: securemodules, Mixin 0.8.7 and Mojang's names) and the code it compiles as other Forge versions do in
 `mc/forge-shared`, and its own in-game mod beside that, as it has EventBus 6 and 1.21.1's game
@@ -572,6 +572,13 @@ callbacks need no bridge: upstream's hooks apply to Forge's interaction code, as
 Forge 61's and 64's `hurtServer` drop vanilla's copy of the damage before blocking, which upstream's after-damage hook
 reads (by name on Forge 64, where it was left out, and by position on Forge 61, where it read the damage a shield
 blocked), so the in-game mod fires that event there (DAMAGE-1).
+
+Forge 67 (Minecraft 26.4, Java 25) builds from `mc/forge/26.4`, which compiles the folders `mc/forge` shares with the
+other 26.x versions but not the two that end at 26.3 (`commonto263`, `common26to263`): what they hold, fluids, the
+registry freeze, model data and the screen draw events, changed in Forge 67, and 26.4 has its own half. It is a beta,
+as NeoForge 26.4 is: its server runs pass locally with the test mods alone and with Fabric API's jar (2026-12-13), no CI
+run has covered it, and no client has run in a game. What differs from Forge 66 is in `COMPATIBILITY.md`'s *Minecraft
+26.4 on Forge*.
 
 Order: `main` first, always. L1 serves both branches; after it, L2 to L5 and F2 to F5 can proceed in either order
 or in parallel, as the owner sets priorities. The two branches' adapters share their shape (forgespi 7 and 8 have

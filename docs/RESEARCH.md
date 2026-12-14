@@ -181,7 +181,7 @@ Other loader facts:
 | Item | Choice | Why |
 |---|---|---|
 | Gradle | **9.7.0** wrapper | Matches NeoForge 26.2/26.3. ≥ 9.1 is required for Java 25. |
-| Build plugin | **ModDevGradle 2.0.150** (`net.neoforged.moddev`) for every NeoForge project, and its `legacyforge` plugin for Forge 43 and 47; **ForgeGradle 7.0.40** for Forge 52 and 61 to 66 (§8, D5) | Version-agnostic, and used by both NeoForge and Connector. NeoGradle isn't needed. |
+| Build plugin | **ModDevGradle 2.0.150** (`net.neoforged.moddev`) for every NeoForge project, and its `legacyforge` plugin for Forge 43 and 47; **ForgeGradle 7.0.40** for Forge 52 and 61 to 67 (§8, D5) | Version-agnostic, and used by both NeoForge and Connector. NeoGradle isn't needed. |
 | Java | Toolchain **21** for `core` and the 1.21.1 and 1.21.11 projects, **25** for the 26.x projects, **17** for Forge 43's and 47's (each version project's `java_version`, which its `loader` and in-game mod compile for). `core`, `api` and `fabric-loader-api` compile their main code at **release 17** (tests at 21) | Matches each loader line's requirement. The shared modules' bytecode runs on every line, and on 1.19.2's and 1.20.1's Java 17 (§8, D2). |
 | Runtime dependencies | **None beyond what NeoForge already ships** (ASM, Gson, Mixin, MixinExtras, night-config, SLF4J/log4j) | Lightweight requirement. |
 | Test dependencies | JUnit Jupiter (Maven Central) | |
@@ -219,7 +219,7 @@ The owner's decisions after the platform evaluation. The evidence for each fact 
 |---|---|---|---|---|---|
 | `main` | NeoForge 21.1, 21.11, 26.1, 26.2, 26.3, 26.4 | ModDevGradle 2.0.150 (`net.neoforged.moddev`) | 21 (1.21.1, 1.21.11), 25 (26.x) | Mojang | NeoForge installers, HeadlessMC, mc-runtime-test |
 | `forge-legacy` | Forge 43.5 (1.19.2, in beta), Forge 47.4 (1.20.1) | ModDevGradle `net.neoforged.moddev.legacyforge` (`legacyForge { version = project.forge_version }`: `1.19.2-43.5.2`, `1.20.1-47.4.28`; reobfuscated to SRG, mixin refmaps); on Gradle 9.7 since #71 (R1) | 17 | Mojang classes, SRG members (`f_…_`, `m_…_`) from MCPConfig | Forge installers from `maven.minecraftforge.net`, HeadlessMC, mc-runtime-test's LexForge builds |
-| `forge` | Forge 52 (1.21.1), 61 (1.21.11), 64 to 66 (26.1.2 to 26.3) | ForgeGradle 7.0.40 (D5) | 21 (1.21.1, 1.21.11), 25 (26.x) | Mojang | Forge installers |
+| `forge` | Forge 52 (1.21.1), 61 (1.21.11), 64 to 67 (26.1.2 to 26.4) | ForgeGradle 7.0.40 (D5) | 21 (1.21.1, 1.21.11), 25 (26.x) | Mojang | Forge installers |
 
 **What 1.20.1 changes in the engine** (`PORTING.md` §3.2): discovery on forgespi 7 (`IModLocator`, `IDependencyLocator`,
 `IModLanguageProvider`; the locator jar leaves normal mod loading), a remap target of Mojang class names with SRG

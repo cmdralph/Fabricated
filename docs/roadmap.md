@@ -28,7 +28,7 @@ of the support matrix that isn't supported says why.
 | Branch | Contains |
 |---|---|
 | `main` | The shared code (`core`, `api`, `fabric-loader-api`, `loader/common`, `mc/shared`, the code both Forge platforms share, the shared CI and the documents) and NeoForge for all its versions |
-| `forge` | Modern Forge platform code: Forge 52 (Minecraft 1.21.1) and Forge 61 to 66 (1.21.11 and later) |
+| `forge` | Modern Forge platform code: Forge 52 (Minecraft 1.21.1) and Forge 61 to 67 (1.21.11 and later) |
 | `forge-legacy` | Legacy Forge platform code: Forge 47 (1.20.1) and Forge 43 (1.19.2, in beta) |
 
 - Work happens on `claude/dev` (pull requests into `main`), and for Forge-only changes on `claude/dev-forge` and
@@ -117,7 +117,7 @@ Open with no ID of their own, each left by a fixed finding:
   method as Forge has it, and a hook of that check, which applies, doesn't run for them (the report's note of it names
   them). Next: read Forge's plant types and `mayPlaceOn` of `StemBlock` and `PitcherCropBlock` (47 to 66) and, where
   their checks are vanilla's, put the check back for them too.
-- **What SEAM-9 leaves of vanilla's fluid checks** on NeoForge 21.1 to 26.4 and Forge 47 to 66: the platforms ask
+- **What SEAM-9 leaves of vanilla's fluid checks** on NeoForge 21.1 to 26.4 and Forge 47 to 67: the platforms ask
   their fluid types (NeoForge 26.4 the fluids) where vanilla asks for water or lava (NeoForge 26.x whether a type is water-like, which a mod's
   fluid may be) and push an entity through every fluid type at once in code of their own, so Lithium's fluid pushing
   caches, Wilder Wild's mesoglea, FrozenLib's water-like fluids, Expandability's swimming events and Milk Lib's effect
@@ -126,7 +126,9 @@ Open with no ID of their own, each left by a fixed finding:
   floating) are left out too: Forge keeps vanilla's breathing in `baseTick` in a branch that never runs and breathes
   through `ForgeHooks.onLivingBreathe` and its events, which refill no air in lava, where vanilla does. The report names
   them a known limit; Additional Entity Attributes' water speed stays FLUID-5. Next, for Fabric API's custom fluids on
-  Forge 64 to 66: a bridge of their drowning and swimming into Forge's breathing event and fluid types.
+  Forge 64 to 66: a bridge of their drowning and swimming into Forge's breathing event and fluid types. On Forge 67
+  those hooks are left to the fluid type, which answers from the Fabric fluid (`COMPATIBILITY.md`, *Minecraft 26.4 on
+  Forge*).
 - **What STRUCT-2 doesn't move** into a private method the platform replaced at each of its calls: a hook at vanilla's
   calls of the method; the hooks inside it where another injector may be into the method without pre-flight telling (a
   selector by pattern, by a name vanilla has several methods of, or by `@Desc`) or one is a `@Group`'s alternative; a
@@ -242,8 +244,8 @@ Candidates outside the steps above, each waiting for a mod or a report that need
   `Leashable.angularFriction` (1.21.11 on) is an interface's method, which can't keep the answers of a block's class:
   hooks of vanilla's friction there stay left out (a known limit); a helper class holding the answers could take them.
   NeoForge 26.4 plays an entity's step and fall sounds through the state's `playStepSound` and `playFallSound`, as 26.3's
-  classes do in the same shape, so hooks of vanilla's `getSounds(level)` there stay left out (a known limit); nor does a
-  block item call vanilla's `getPlaceSound(BlockSoundSet)`, whose hooks never run (a known limit).
+  classes do in the same shape, so hooks of vanilla's `getSounds(level)` there stay left out (a known limit; Forge 67's are put back); nor does a
+  block item call vanilla's `getPlaceSound(BlockSoundSet)` on either platform, whose hooks never run (a known limit).
   From 1.21.11 NeoForge's `attack` makes the sweep's box for an overload of its own and doesn't call vanilla's
   `doSweepAttack`, whose hooks apply and never run: pre-flight notes them, a known limit the report names; putting the
   call back would need `attack` to call vanilla's `doSweepAttack` for the stacks keeping NeoForge's default. The
@@ -266,6 +268,11 @@ Candidates outside the steps above, each waiting for a mod or a report that need
 
 ## Unverified
 
+- Minecraft 26.4 on Forge 67 (a beta, no CI run): its server checks were run locally (2026-12-13), with the test mods
+  alone and with Fabric API's jar, and no client has run in a game. The client cells of the support matrix's Forge 26.4
+  column are `UNVERIFIED in game`: key mapping contexts, the registry freeze on a client, the creative inventory's
+  pages, the renderer API's particle hooks, and the plugin hosts and renderer mods CI is set up to run there (Simple
+  Voice Chat, Sodium and Iris). Forge 66's Fabric API 0.169.4 has had the same local server runs, no CI run.
 - The Mixin behaviour version NeoForge 21.1's FML 4 applies a config at (`mixin_lowest=0.16.4` assumes its own Mixin's),
   and the one Forge 47 accepts (`0.8.5`).
 - FC-7 on Windows (junctions), and an in-game allocation baseline for the chunk meshing path (CI has no GPU or

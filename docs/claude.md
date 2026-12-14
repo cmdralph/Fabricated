@@ -15,7 +15,7 @@ verified), [`PORTING.md`](PORTING.md) (the 1.20.1 and Forge evaluation and the p
 - **Branches** (`roadmap.md`, *Branches*): each platform is on its own branch, with the same folder structure. `main`
   holds the shared code (`core`, `api`, `fabric-loader-api`, `loader/common`, `mc/shared`, `mc/mc.gradle`, the code
   both Forge platforms share, the shared CI scripts and the documents) and NeoForge (`loader/neoforge`, `mc/neoforge`,
-  `ci/neoforge`). `forge` adds Minecraft Forge 52 for 1.21.1 and Forge 61 to 66 (`mc/forge`, `ci/forge`),
+  `ci/neoforge`). `forge` adds Minecraft Forge 52 for 1.21.1 and Forge 61 to 67 (`mc/forge`, `ci/forge`),
   `forge-legacy` Forge 43 for 1.19.2 (in beta) and Forge 47 for 1.20.1 (`mc/forge-legacy`, `ci/forge-legacy`); both
   build the discovery services in `main`'s `loader/forge-shared`. Work on `main` goes from `claude/dev`, Forge work from
   `claude/dev-forge` or `claude/dev-forge-legacy` (cut from the platform branch), one pull request per task, its full
@@ -38,7 +38,7 @@ verified), [`PORTING.md`](PORTING.md) (the 1.20.1 and Forge evaluation and the p
 - **Verify, never assume.** A Minecraft, NeoForge, FML or Fabric API class, method or field is used only after
   reading it: in this repository, in the NeoForge sources for that line (`neoforged/NeoForge` branches `1.21.1`,
   `1.21.11`, `26.1.x`, `26.2.x`, `26.3.x`, `26.4.x`; the Minecraft code NeoForge changes is in `patches/`), in Forge's
-  (`MinecraftForge/MinecraftForge` branches `1.19.2`, `1.20.1`, `1.21.1`, `1.21.11`, `26.1.2`, `26.2`, `26.3`), or in
+  (`MinecraftForge/MinecraftForge` branches `1.19.2`, `1.20.1`, `1.21.1`, `1.21.11`, `26.1.2`, `26.2`, `26.3`, `26.4`), or in
   the Fabric API sources at the tag this version's plan names (`fabricApiVersion` in `mc/<platform>/<version>/src/fabricated/resources/META-INF/fabricated/fabric-api-plan.json`).
   Signatures differ between versions (Fabric's renderer API changed between 26.2 and 26.3, for example). Anything
   that can't be checked is marked `UNVERIFIED` in `roadmap.md`.

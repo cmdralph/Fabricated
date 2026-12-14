@@ -806,7 +806,7 @@ Versions: 26.4 · package `net.fabricmc.fabric.mixin.block` · required=true · 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
 | mixins | fluid.EntityFluidInteractionMixin | 26.4 (26.4) | n.m.world.entity.EntityFluidInteraction | @ModifyArg → storeRemovedFluids (a fluid the entity left, whose tracker `update` drops, gets `onExitFluid`) | "update(L…/Entity;L…/Predicate;)Z" | INVOKE `L…/List;removeIf(L…/Predicate;)Z` sugar:@Local(argsOnly = true) | — | default |
-| mixins | fluid.EntityMixin | 26.4 (26.4) | n.m.world.entity.Entity | @Inject → onEnterFluidCustom (the fluid's `onEntityFluidEnter`); implements EntityFluidExtension; adds methods isInFluid (twice), isEyeInFluid, getFluidHeight | "onEnterFluid" | TAIL | — | default |
+| mixins | fluid.EntityMixin | 26.4 (26.4) | n.m.world.entity.Entity | @Inject → onEnterFluidCustom (the fluid's `onEntityFluidEnter`); implements EntityFluidExtension and IEntityExtension; adds methods isInFluid (twice), isEyeInFluid, getFluidHeight, dismountsUnderFluid | "onEnterFluid" | TAIL | — | default |
 | mixins | fluid.FluidMixin | 26.4 (26.4) | n.m.world.level.material.Fluid | @Inject → copyProperties (a fluid's Fabric properties); implements FabricFluid, IFluidExtension; adds methods handleEntityTravelInFluid, getItemEntityMovementMultiplier, canEntityMoveDown, canEntityDrownInFluid, canSupportBoats, canEntitySprintInFluid, move, setItemMovement, canDrownIn, supportsBoating, canExtinguish (twice), canHydrate (twice), getBlockPathType, getAdjacentBlockPathType (each keeps NeoForge's answer for a fluid no Fabric mod registered); @Shadow builtInRegistryHolder; @Unique fields canEntityMoveDown, canEntityDrownIn, supportBoats, canEntitySprintIn, itemEntityMovementMultiplier | "<init>" | TAIL | — | default |
 | mixins | fluid.FluidPropertiesMixin | 26.4 (26.4) | n.m.world.level.material.Fluid$Properties | no injectors; implements FabricFluid.FabricProperties, FabricFluidPropertiesData.Getter; adds methods supportsBoats, allowSprintingIn, canDrownIn, allowMovingDown, itemEntityMovementMultiplier, fabric$properties; @Unique fields fabricData | | | | |
 | mixins | fluid.LivingEntityAccessor | 26.4 (26.4) | n.m.world.entity.LivingEntity | @Invoker → callJumpOutOfFluid | (from name callJumpOutOfFluid) |  | — | default |
@@ -1486,30 +1486,30 @@ Versions: all · package `io.github.cmdralph.fabricated.testmod.broken.plugin` �
 
 ## Forge configs
 
-The Forge branches' configs, the test mods' included: `forge` (Forge 52 and 61 to 66, Minecraft 1.21.1, 1.21.11 and
+The Forge branches' configs, the test mods' included: `forge` (Forge 52 and 61 to 67, Minecraft 1.21.1, 1.21.11 and
 26.x) and `forge-legacy` (Forge 43 and 47, Minecraft 1.19.2 and 1.20.1). Generated from those branches' sources on
-2026-11-08 (task 6), Forge 52's on 2026-11-09 and Forge 43's on 2026-11-17, in the per-config tables' format above; `scripts/check-mixin-inventory.py` checks
+2026-11-08 (task 6), Forge 52's on 2026-11-09 and Forge 43's on 2026-11-17, and the Forge 61 to 67 tables, with 26.4's own configs and the ones that moved to the folders up to 26.3, were checked against the sources on 2026-12-13, in the per-config tables' format above; `scripts/check-mixin-inventory.py` checks
 them on each branch, where the configs are. A version takes a config, and each mixin class, from its own folder
 (`mc/<platform>/<version>`), else from the first folder its `shared_sources` lists that has it, `mc/forge-shared` among
 them, with that folder's version groups that serve the version (`mc/forge-shared/1.21.1+` for 1.21.1 and later). `forge.` = `net.minecraftforge.`;
-"—" in a configs table means the key is unset. Only `fabricated-loot` and the Forge 61 to 66 renderer test mod set
+"—" in a configs table means the key is unset. Only `fabricated-loot` and the Forge 61 to 67 renderer test mod set
 `overwrites.requireAnnotations`, which every NeoForge config sets: in the others, a method a mixin adds that its
 target already declares replaces the target's without an `@Overwrite` (MIX-3).
 
 ### `mc/forge-shared/src/main/resources/fabricated-forge-diagnostics.mixins.json`
 
-Every Forge version's (43, 47, 52, 61 to 66), with its `UtilMixin` from the version group that serves it · package `io.github.cmdralph.fabricated.forge.diagnostics.mixin` · required=true · defaultRequire=1 · plugin=— · overwrites.requireAnnotations=—
+Every Forge version's (43, 47, 52, 61 to 67), with its `UtilMixin` from the version group that serves it · package `io.github.cmdralph.fabricated.forge.diagnostics.mixin` · required=true · defaultRequire=1 · plugin=— · overwrites.requireAnnotations=—
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
-| mixins | CrashReportMixin | mc/forge-shared (1.19.2, 1.20.1, 1.21.1, 1.21.11, 26.1.2, 26.2, 26.3) | n.m.CrashReport | @Inject → fabricated$diagnose (records a Fabric mod's mixin the crash's throwable, or mod loading's errors, say failed as Mixin applied it, for the next launch to leave out, APPLY-3, and logs the diagnostics block for the Fabric mods it involves); @Unique fields fabricated$diagnostics | "<init>(L…/String;L…/Throwable;)V" | TAIL | — | default |
-| mixins | CrashReportMixin | mc/forge-shared (1.19.2, 1.20.1, 1.21.1, 1.21.11, 26.1.2, 26.2, 26.3) | n.m.CrashReport | @Inject → fabricated$addDiagnostics (the report's details start with that block) | "getDetails(L…/StringBuilder;)V" | HEAD | — | default |
-| mixins | CrashReportExtenderMixin | mc/forge-shared (1.19.2, 1.20.1, 1.21.1, 1.21.11, 26.1.2, 26.2, 26.3) | forge.logging.CrashReportExtender (remap=false) | @Inject → fabricated$holdLoadingErrors (holds mod loading's errors for the crash report Forge makes of them, whose exception is a placeholder) | "dumpModLoadingCrashReport(L…/Logger;Lforge/fml/LoadingFailedException;L…/File;)L…/File;" | HEAD | — | default |
-| mixins | ServerMainMixin | mc/forge-shared (1.19.2, 1.20.1, 1.21.1, 1.21.11, 26.1.2, 26.2, 26.3) | n.m.server.Main | @ModifyArg → fabricated$diagnose (index 2, returned as it is: records a Fabric mod's mixin the throwable the dedicated server's start stops on says failed as Mixin applied it, which Forge 61 to 66's `main` catches and only logs, for the next launch to leave out, APPLY-3, and logs the diagnostics block) | "main" | INVOKE Lorg/slf4j/Logger;error(Lorg/slf4j/Marker;Ljava/lang/String;Ljava/lang/Throwable;)V (remap=false; `main`'s one such call, "Failed to start the minecraft server") | — | default |
+| mixins | CrashReportMixin | mc/forge-shared (1.19.2, 1.20.1, 1.21.1, 1.21.11, 26.1.2, 26.2, 26.3, 26.4) | n.m.CrashReport | @Inject → fabricated$diagnose (records a Fabric mod's mixin the crash's throwable, or mod loading's errors, say failed as Mixin applied it, for the next launch to leave out, APPLY-3, and logs the diagnostics block for the Fabric mods it involves); @Unique fields fabricated$diagnostics | "<init>(L…/String;L…/Throwable;)V" | TAIL | — | default |
+| mixins | CrashReportMixin | mc/forge-shared (1.19.2, 1.20.1, 1.21.1, 1.21.11, 26.1.2, 26.2, 26.3, 26.4) | n.m.CrashReport | @Inject → fabricated$addDiagnostics (the report's details start with that block) | "getDetails(L…/StringBuilder;)V" | HEAD | — | default |
+| mixins | CrashReportExtenderMixin | mc/forge-shared (1.19.2, 1.20.1, 1.21.1, 1.21.11, 26.1.2, 26.2, 26.3, 26.4) | forge.logging.CrashReportExtender (remap=false) | @Inject → fabricated$holdLoadingErrors (holds mod loading's errors for the crash report Forge makes of them, whose exception is a placeholder) | "dumpModLoadingCrashReport(L…/Logger;Lforge/fml/LoadingFailedException;L…/File;)L…/File;" | HEAD | — | default |
+| mixins | ServerMainMixin | mc/forge-shared (1.19.2, 1.20.1, 1.21.1, 1.21.11, 26.1.2, 26.2, 26.3, 26.4) | n.m.server.Main | @ModifyArg → fabricated$diagnose (index 2, returned as it is: records a Fabric mod's mixin the throwable the dedicated server's start stops on says failed as Mixin applied it, which Forge 61 to 67's `main` catches and only logs, for the next launch to leave out, APPLY-3, and logs the diagnostics block) | "main" | INVOKE Lorg/slf4j/Logger;error(Lorg/slf4j/Marker;Ljava/lang/String;Ljava/lang/Throwable;)V (remap=false; `main`'s one such call, "Failed to start the minecraft server") | — | default |
 | mixins | UtilMixin | mc/forge-shared/1.19.2-1.21.1 (1.19.2, 1.20.1, 1.21.1) | n.m.Util | @Inject → fabricated$diagnose (records a Fabric mod's mixin the throwable a game worker thread stops on says failed as Mixin applied it, for the next launch to leave out, APPLY-3, and logs the diagnostics block) | "onThreadException(L…/Thread;L…/Throwable;)V" | HEAD | — | require=0 |
-| mixins | UtilMixin | mc/forge-shared/1.21.11+ (1.21.11, 26.1.2, 26.2, 26.3) | n.m.util.Util | @Inject → fabricated$diagnose (the same) | "onThreadException(L…/Thread;L…/Throwable;)V" | HEAD | — | require=0 |
+| mixins | UtilMixin | mc/forge-shared/1.21.11+ (1.21.11, 26.1.2, 26.2, 26.3, 26.4) | n.m.util.Util | @Inject → fabricated$diagnose (the same) | "onThreadException(L…/Thread;L…/Throwable;)V" | HEAD | — | require=0 |
 
-## Forge 61 to 66 (`forge`): 95 mixins in 27 configs
+## Forge 61 to 67 (`forge`): 159 mixins in 41 configs
 
 | Config file | Package | Versions | Sections | defaultRequire | overwrites.requireAnnotations | plugin |
 |---|---|---|---|---|---|---|
@@ -1517,7 +1517,12 @@ Every Forge version's (43, 47, 52, 61 to 66), with its `UtilMixin` from the vers
 | `mc/forge/1.21.11/src/main/resources/fabricated-forge-color.mixins.json` | `io.github.cmdralph.fabricated.forge.color.mixin` | 1.21.11 | client 1 | 1 | — | none |
 | `mc/forge/1.21.11/src/main/resources/fabricated-forge-conditions.mixins.json` | `io.github.cmdralph.fabricated.forge.resource.mixin` | 1.21.11 | mixins 2 | 1 | — | none |
 | `mc/forge/1.21.11/src/main/resources/fabricated-forge-damage.mixins.json` | `io.github.cmdralph.fabricated.forge.damage.mixin` | 1.21.11 | mixins 1 | 1 | — | none |
-| `mc/forge/1.21.11/src/main/resources/fabricated-forge-frapi.mixins.json` | `io.github.cmdralph.fabricated.forge.rendering.mixin` | 1.21.11 | client 11 | 1 | — | `FrapiMixinPlugin` |
+| `mc/forge/1.21.11/src/main/resources/fabricated-forge-item.mixins.json` | `io.github.cmdralph.fabricated.forge.item.mixin` | 1.21.11 | mixins 4 | 1 | — | none |
+| `mc/forge/common26/src/main/resources/fabricated-forge-item.mixins.json` | `io.github.cmdralph.fabricated.forge.item.mixin` | 26.1.2, 26.2, 26.3, 26.4 | mixins 2 | 1 | — | none |
+| `mc/forge-shared/1.21.1+/src/main/resources/fabricated-forge-block.mixins.json` | `io.github.cmdralph.fabricated.forge.block.mixin` | 1.21.11, 26.1.2, 26.2, 26.3, 26.4 | mixins 1 | 1 | — | none |
+| `mc/forge/common26late/src/main/resources/fabricated-forge-block-late.mixins.json` | `io.github.cmdralph.fabricated.forge.block.late.mixin` | 26.2, 26.3, 26.4 | mixins 2 | 1 | — | none |
+| `mc/forge/26.3/src/main/resources/fabricated-forge-biome.mixins.json` | `io.github.cmdralph.fabricated.forge.biome.mixin` | 26.3 | mixins 1 | 1 | — | none |
+| `mc/forge/1.21.11/src/main/resources/fabricated-forge-frapi.mixins.json` | `io.github.cmdralph.fabricated.forge.rendering.mixin` | 1.21.11 | client 12 | 1 | — | `FrapiMixinPlugin` |
 | `mc/forge/1.21.11/src/main/resources/fabricated-forge-loot.mixins.json` | `io.github.cmdralph.fabricated.forge.loot.mixin` | 1.21.11 | mixins 2 | 1 | — | none |
 | `mc/forge/1.21.11/src/main/resources/fabricated-forge-particle.mixins.json` | `io.github.cmdralph.fabricated.forge.particle.mixin` | 1.21.11 | client 1 | 1 | — | none |
 | `mc/forge/1.21.11/src/main/resources/fabricated-keybinding.mixins.json` | `net.fabricmc.fabric.mixin.client.keybinding` | 1.21.11 | client 1 | 1 | — | none |
@@ -1528,19 +1533,27 @@ Every Forge version's (43, 47, 52, 61 to 66), with its `UtilMixin` from the vers
 | `mc/forge/26.3/src/main/resources/fabricated-forge-advancement.mixins.json` | `io.github.cmdralph.fabricated.forge.advancement.mixin` | 26.3 | mixins 1 | 1 | — | none |
 | `mc/forge/26.3/src/main/resources/fabricated-forge-frapi-breaking.mixins.json` | `io.github.cmdralph.fabricated.forge.rendering.breaking` | 26.3 | client 1 | 1 | — | `FrapiMixinPlugin` |
 | `mc/forge/26.3/src/main/resources/fabricated-forge-loot.mixins.json` | `io.github.cmdralph.fabricated.forge.loot.mixin` | 26.3 | mixins 4 | 1 | — | none |
-| `mc/forge/common26late/src/main/resources/fabricated-forge-shutdown.mixins.json` | `io.github.cmdralph.fabricated.forge.shutdown.mixin` | 26.2, 26.3 | client 1 | 1 | — | none |
-| `mc/forge/common/src/main/resources/fabricated-forge-entity.mixins.json` | `io.github.cmdralph.fabricated.forge.entity.mixin` | 1.21.11, 26.1.2, 26.2, 26.3 | mixins 2 | 1 | — | none |
-| `mc/forge/common/src/main/resources/fabricated-forge-interaction.mixins.json` | `io.github.cmdralph.fabricated.forge.interaction.mixin` | 1.21.11, 26.1.2, 26.2, 26.3 | mixins 1 | 1 | — | none |
-| `mc/forge/common/src/main/resources/fabricated-forge-screen.mixins.json` | `io.github.cmdralph.fabricated.forge.screen.mixin` | 1.21.11, 26.1.2, 26.2, 26.3 | client 2 | 1 | — | none |
-| `mc/forge/common/src/main/resources/fabricated-forge.mixins.json` | `io.github.cmdralph.fabricated.forge.mixin` | 1.21.11, 26.1.2, 26.2, 26.3 | mixins 26 | 1 | — | `FabricatedMixinPlugin` |
-| `mc/forge/common/src/main/resources/fabricated-loot.mixins.json` | `net.fabricmc.fabric.mixin.loot` | 1.21.11, 26.1.2, 26.2, 26.3 | mixins 5 | 1 | true | none |
-| `mc/forge/common/src/testmod/resources/fabricated-forge-testmod.mixins.json` | `io.github.cmdralph.fabricated.forgetest.mixin` | 1.21.11, 26.1.2, 26.2, 26.3 | mixins 1, client 1 | 1 | — | none |
-| `mc/forge/common26/src/main/resources/fabricated-forge-frapi.mixins.json` | `io.github.cmdralph.fabricated.forge.rendering.mixin` | 26.1.2, 26.2, 26.3 | client 10 | 1 | — | `FrapiMixinPlugin` |
-| `mc/forge/common26/src/main/resources/fabricated-forge-screen-chars.mixins.json` | `io.github.cmdralph.fabricated.forge.screen.chars.mixin` | 26.1.2, 26.2, 26.3 | client 1 | 1 | — | none |
-| `mc/forge/common26/src/main/resources/fabricated-keymapping.mixins.json` | `net.fabricmc.fabric.mixin.client.keymapping` | 26.1.2, 26.2, 26.3 | client 1 | 1 | — | none |
-| `mc/forge/common26/src/testmodfrapi/resources/fabricated-testmod-frapi-forge.mixins.json` | `io.github.cmdralph.fabricated.testmod.frapi.forgemixin` | 26.1.2, 26.2, 26.3 | client 3 | 1 | true | none |
+| `mc/forge/26.4/src/main/resources/fabricated-forge-advancement.mixins.json` | `io.github.cmdralph.fabricated.forge.advancement.mixin` | 26.4 | mixins 1 | 1 | — | none |
+| `mc/forge/26.4/src/main/resources/fabricated-forge-biome.mixins.json` | `io.github.cmdralph.fabricated.forge.biome.mixin` | 26.4 | mixins 1 | 1 | — | none |
+| `mc/forge/26.4/src/main/resources/fabricated-forge-creative-tab.mixins.json` | `io.github.cmdralph.fabricated.forge.creativetab.mixin` | 26.4 | client 1 | 1 | — | `CreativeTabMixinPlugin` |
+| `mc/forge/26.4/src/main/resources/fabricated-forge-frapi-breaking.mixins.json` | `io.github.cmdralph.fabricated.forge.rendering.breaking` | 26.4 | client 2 | 2 | — | `FrapiMixinPlugin` |
+| `mc/forge/26.4/src/main/resources/fabricated-forge-loot.mixins.json` | `io.github.cmdralph.fabricated.forge.loot.mixin` | 26.4 | mixins 4 | 1 | — | none |
+| `mc/forge/common26late/src/main/resources/fabricated-forge-shutdown.mixins.json` | `io.github.cmdralph.fabricated.forge.shutdown.mixin` | 26.2, 26.3, 26.4 | client 1 | 1 | — | none |
+| `mc/forge/common/src/main/resources/fabricated-forge-entity.mixins.json` | `io.github.cmdralph.fabricated.forge.entity.mixin` | 1.21.11, 26.1.2, 26.2, 26.3, 26.4 | mixins 2 | 1 | — | none |
+| `mc/forge/common/src/main/resources/fabricated-forge-interaction.mixins.json` | `io.github.cmdralph.fabricated.forge.interaction.mixin` | 1.21.11, 26.1.2, 26.2, 26.3, 26.4 | mixins 2 | 1 | — | none |
+| `mc/forge/common/src/main/resources/fabricated-forge-screen.mixins.json` | `io.github.cmdralph.fabricated.forge.screen.mixin` | 1.21.11, 26.1.2, 26.2, 26.3, 26.4 | client 2 | 1 | — | none |
+| `mc/forge/commonto263/src/main/resources/fabricated-forge.mixins.json` | `io.github.cmdralph.fabricated.forge.mixin` | 1.21.11, 26.1.2, 26.2, 26.3 | mixins 27 | 1 | — | `FabricatedMixinPlugin` |
+| `mc/forge/26.4/src/main/resources/fabricated-forge.mixins.json` | `io.github.cmdralph.fabricated.forge.mixin` | 26.4 | mixins 27 | 1 | — | `FabricatedMixinPlugin` |
+| `mc/forge/common/src/main/resources/fabricated-loot.mixins.json` | `net.fabricmc.fabric.mixin.loot` | 1.21.11, 26.1.2, 26.2, 26.3, 26.4 | mixins 5 | 1 | true | none |
+| `mc/forge/common/src/testmod/resources/fabricated-forge-testmod.mixins.json` | `io.github.cmdralph.fabricated.forgetest.mixin` | 1.21.11, 26.1.2, 26.2, 26.3, 26.4 | mixins 1, client 1 | 1 | — | none |
+| `mc/forge/common26to263/src/main/resources/fabricated-forge-frapi.mixins.json` | `io.github.cmdralph.fabricated.forge.rendering.mixin` | 26.1.2, 26.2, 26.3 | client 11 | 1 | — | `FrapiMixinPlugin` |
+| `mc/forge/26.4/src/main/resources/fabricated-forge-frapi.mixins.json` | `io.github.cmdralph.fabricated.forge.rendering.mixin` | 26.4 | client 10 | 1 | — | `FrapiMixinPlugin` |
+| `mc/forge/common26/src/main/resources/fabricated-forge-screen-chars.mixins.json` | `io.github.cmdralph.fabricated.forge.screen.chars.mixin` | 26.1.2, 26.2, 26.3, 26.4 | client 1 | 1 | — | none |
+| `mc/forge/common26early/src/main/resources/fabricated-keymapping.mixins.json` | `net.fabricmc.fabric.mixin.client.keymapping` | 26.1.2, 26.2 | client 1 | 1 | — | none |
+| `mc/forge/common263/src/main/resources/fabricated-keymapping-context.mixins.json` | `net.fabricmc.fabric.mixin.client.keymapping` | 26.3, 26.4 | client 8 (`mixinextras.minVersion 0.5.0`) | 1 | — | none |
 | `mc/forge/common26early/src/main/resources/fabricated-forge-loot.mixins.json` | `io.github.cmdralph.fabricated.forge.loot.mixin` | 26.1.2, 26.2 | mixins 2 | 1 | — | none |
-| `mc/forge-shared/src/main/resources/fabricated-forge-diagnostics.mixins.json` | `io.github.cmdralph.fabricated.forge.diagnostics.mixin` | 1.21.11, 26.1.2, 26.2, 26.3 | mixins 4 | 1 | — | none |
+| `mc/forge/common26/src/testmodfrapi/resources/fabricated-testmod-frapi-forge.mixins.json` | `io.github.cmdralph.fabricated.testmod.frapi.forgemixin` | 26.1.2, 26.2, 26.3, 26.4 | client 4 | 1 | true | none |
+| `mc/forge-shared/src/main/resources/fabricated-forge-diagnostics.mixins.json` | `io.github.cmdralph.fabricated.forge.diagnostics.mixin` | 1.21.11, 26.1.2, 26.2, 26.3, 26.4 | mixins 4 | 1 | — | none |
 
 ### `mc/forge/1.21.11/src/main/resources/fabricated-forge-bridge.mixins.json`
 
@@ -1548,7 +1561,7 @@ Versions: 1.21.11 · package `io.github.cmdralph.fabricated.forge.bridge.mixin` 
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
-| client | LevelRendererBlockEntitiesBridgeMixin | 1.21.11 (1.21.11) | n.m.client.renderer.LevelRenderer | no injectors; adds methods fabricated$invoke$extractVisibleBlockEntities (vanilla's parameters, calling Forge 61's method, which takes a frustum too, with one every box is visible in, LEAVE-5); @Shadow extractVisibleBlockEntities | | | | |
+| client | LevelRendererBlockEntitiesBridgeMixin | 1.21.11 (1.21.11) | n.m.client.renderer.LevelRenderer | no injectors; adds methods fabricated$invoke$extractVisibleBlockEntities (vanilla's parameters, calling Forge 61's method, which takes a frustum too, with one every box is visible in, LEAVE-5); @Shadow extractVisibleBlockEntities |  |  |  |  |
 
 ### `mc/forge/1.21.11/src/main/resources/fabricated-forge-color.mixins.json`
 
@@ -1556,7 +1569,7 @@ Versions: 1.21.11 · package `io.github.cmdralph.fabricated.forge.color.mixin` �
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
-| client | BlockColorsLookupMixin | mc/forge-shared/1.19.2-1.21.11 (1.21.11) | n.m.client.color.block.BlockColors | no injectors; adds methods get; @Shadow blockColors | | | | |
+| client | BlockColorsLookupMixin | mc/forge-shared/1.19.2-1.21.11 (1.21.11) | n.m.client.color.block.BlockColors | no injectors; adds methods get; @Shadow blockColors |  |  |  |  |
 
 ### `mc/forge/1.21.11/src/main/resources/fabricated-forge-conditions.mixins.json`
 
@@ -1579,44 +1592,44 @@ Versions: 1.21.11 · package `io.github.cmdralph.fabricated.forge.damage.mixin` 
 
 ### `mc/forge/1.21.11/src/main/resources/fabricated-forge-item.mixins.json`
 
-Versions: 1.21.11 · package `io.github.cmdralph.fabricated.forge.item.mixin` · required=true · defaultRequire=1 · plugin=— · overwrites.requireAnnotations=—
+Versions: 1.21.11 · package `io.github.cmdralph.fabricated.forge.item.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
-| mixins | ItemForgeHooksMixin | mc/forge-shared/1.21.1+ (1.21.11) | n.m.world.item.Item | no injectors; adds methods getEquipmentSlot, getCreatorModId (Forge's item hooks, answered from Fabric's item API) | | | | |
-| mixins | ItemEnchantingHookMixin | common (1.21.11) | n.m.world.item.Item | no injectors; adds method canApplyAtEnchantingTable(ItemStack, Holder) (Forge's, answered from Fabric's item API) | | | | |
-| mixins | ItemRecipeRemainderMixin | 1.21.11 (1.21.11) | n.m.world.item.Item | no injectors; adds method getCraftingRemainder(ItemStack) (Forge's, answered from Fabric's getRecipeRemainder) | | | | |
+| mixins | ItemForgeHooksMixin | mc/forge-shared/1.21.1+ (1.21.11) | n.m.world.item.Item | no injectors; adds methods getEquipmentSlot, getCreatorModId (Forge's item hooks, answered from Fabric's item API) |  |  |  |  |
+| mixins | ItemEnchantingHookMixin | common (1.21.11) | n.m.world.item.Item | no injectors; adds method canApplyAtEnchantingTable(ItemStack, Holder) (Forge's, answered from Fabric's item API) |  |  |  |  |
+| mixins | ItemRecipeRemainderMixin | 1.21.11 (1.21.11) | n.m.world.item.Item | no injectors; adds method getCraftingRemainder(ItemStack) (Forge's, answered from Fabric's getRecipeRemainder) |  |  |  |  |
 | mixins | ItemBuiltComponentsMixin | mc/forge-shared/1.21.x (1.21.11) | n.m.world.item.Item | @Inject → fabricated$buildAgainOnceChanged; @Shadow components, builtComponents; @Unique fields fabricated$builtFrom | "components()Lnet/minecraft/core/component/DataComponentMap;" | HEAD | — | default |
 
 ### `mc/forge/common26/src/main/resources/fabricated-forge-item.mixins.json`
 
-Versions: 26.1.2, 26.2, 26.3 · package `io.github.cmdralph.fabricated.forge.item.mixin` · required=true · defaultRequire=1 · plugin=— · overwrites.requireAnnotations=—
+Versions: 26.1.2, 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabricated.forge.item.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
-| mixins | ItemForgeHooksMixin | mc/forge-shared/1.21.1+ (26.1.2, 26.2, 26.3) | n.m.world.item.Item | no injectors; adds methods getEquipmentSlot, getCreatorModId (Forge's item hooks, answered from Fabric's item API) | | | | |
-| mixins | ItemEnchantingHookMixin | common (26.1.2, 26.2, 26.3) | n.m.world.item.Item | no injectors; adds method canApplyAtEnchantingTable(ItemStack, Holder) (Forge's, answered from Fabric's item API) | | | | |
+| mixins | ItemForgeHooksMixin | mc/forge-shared/1.21.1+ (26.1.2,26.2,26.3,26.4) | n.m.world.item.Item | no injectors; adds methods getEquipmentSlot, getCreatorModId (Forge's item hooks, answered from Fabric's item API) |  |  |  |  |
+| mixins | ItemEnchantingHookMixin | common (26.1.2,26.2,26.3,26.4) | n.m.world.item.Item | no injectors; adds method canApplyAtEnchantingTable(ItemStack, Holder) (Forge's, answered from Fabric's item API) |  |  |  |  |
 
 ### `mc/forge-shared/1.21.1+/src/main/resources/fabricated-forge-block.mixins.json`
 
-Versions: 1.21.11, 26.1.2, 26.2, 26.3 · package `io.github.cmdralph.fabricated.forge.block.mixin` · required=true · defaultRequire=1 · plugin=— · overwrites.requireAnnotations=—
+Versions: 1.21.11, 26.1.2, 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabricated.forge.block.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
-| mixins | BlockForgeHooksMixin | mc/forge-shared/1.21.1+ (1.21.11, 26.1.2, 26.2, 26.3) | n.m.world.level.block.Block | no injectors; adds method makesOpenTrapdoorAboveClimbable (Forge's ladder rule, or a block in Fabric's trapdoor tag) | | | | |
+| mixins | BlockForgeHooksMixin | mc/forge-shared/1.21.1+ (1.21.11,26.1.2,26.2,26.3,26.4) | n.m.world.level.block.Block | no injectors; adds method makesOpenTrapdoorAboveClimbable (Forge's ladder rule, or a block in Fabric's trapdoor tag) |  |  |  |  |
 
 ### `mc/forge/common26late/src/main/resources/fabricated-forge-block-late.mixins.json`
 
-Versions: 26.2, 26.3 · package `io.github.cmdralph.fabricated.forge.block.late.mixin` · required=true · defaultRequire=1 · plugin=— · overwrites.requireAnnotations=—
+Versions: 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabricated.forge.block.late.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
-| mixins | BlockEnchantPowerMixin | common26late (26.2, 26.3) | n.m.world.level.block.Block | no injectors; adds method getEnchantPowerBonus (Fabric's provided enchantment power for a block in the power-provider tag) | | | | |
-| mixins | LiquidBlockFlowMixin | common26late (26.2, 26.3) | n.m.world.level.block.LiquidBlock | @WrapOperation → fabricated$allowFlow | "onPlace", "neighborChanged" | INVOKE `L…/FluidInteractionRegistry;canInteract(L…/Level;L…/BlockPos;)Z` | — | require=2 |
+| mixins | BlockEnchantPowerMixin | common26late (26.2,26.3,26.4) | n.m.world.level.block.Block | no injectors; adds method getEnchantPowerBonus (Fabric's provided enchantment power for a block in the power-provider tag) |  |  |  |  |
+| mixins | LiquidBlockFlowMixin | common26late (26.2,26.3,26.4) | n.m.world.level.block.LiquidBlock | @WrapOperation → fabricated$allowFlow | "onPlace", "neighborChanged" | INVOKE `L…/FluidInteractionRegistry;canInteract(L…/Level;L…/BlockPos;)Z` | — | require=2 |
 
 ### `mc/forge/26.3/src/main/resources/fabricated-forge-biome.mixins.json`
 
-Versions: 26.3 · package `io.github.cmdralph.fabricated.forge.biome.mixin` · required=true · defaultRequire=1 · plugin=— · overwrites.requireAnnotations=—
+Versions: 26.3 · package `io.github.cmdralph.fabricated.forge.biome.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -1631,17 +1644,17 @@ Versions: 1.21.11 · package `io.github.cmdralph.fabricated.forge.rendering.mixi
 | client | IndigoTerrainMixin | 1.21.11 (1.21.11) | fapi.impl.client.indigo.renderer.render.TerrainRenderContext (`targets`) (@Pseudo) | @Redirect → fabricated$guardEmit | "bufferModel" | INVOKE `L…/BlockStateModel;emitQuads(L…/QuadEmitter;L…/BlockAndTintGetter;L…/BlockPos;L…/BlockState;L…/RandomSource;L…/Predicate;)V` | — | default |
 | client | IndigoTerrainLikeMixin | 1.21.11 (1.21.11) | fapi.impl.client.indigo.renderer.render.TerrainLikeRenderContext (`targets`) (@Pseudo) | @Redirect → fabricated$guardEmit | "bufferModel" | INVOKE `L…/BlockStateModel;emitQuads(L…/QuadEmitter;L…/BlockAndTintGetter;L…/BlockPos;L…/BlockState;L…/RandomSource;L…/Predicate;)V` | — | default |
 | client | IndigoSimpleBlockMixin | 1.21.11 (1.21.11) | fapi.impl.client.indigo.renderer.render.SimpleBlockRenderContext (`targets`) (@Pseudo) | @Redirect → fabricated$guardEmit | "bufferModel" | INVOKE `L…/BlockStateModel;emitQuads(L…/QuadEmitter;L…/BlockAndTintGetter;L…/BlockPos;L…/BlockState;L…/RandomSource;L…/Predicate;)V` | — | default |
-| client | IndigoEmitterMixin | 1.21.11 (1.21.11) | fapi.impl.client.indigo.renderer.mesh.MutableQuadViewImpl (`targets`) (@Pseudo) | no injectors; implements FabricBlockRendering.TransformDepth; adds methods fabricated$transformDepth, fabricated$clear; @Shadow transformStack, clear | | | | |
+| client | IndigoEmitterMixin | 1.21.11 (1.21.11) | fapi.impl.client.indigo.renderer.mesh.MutableQuadViewImpl (`targets`) (@Pseudo) | no injectors; implements FabricBlockRendering.TransformDepth; adds methods fabricated$transformDepth, fabricated$clear; @Shadow transformStack, clear |  |  |  |  |
 | client | MultiPartModelMixin | 1.21.11 (1.21.11) | n.m.client.renderer.block.model.multipart.MultiPartModel | @Inject → fabricated$keepShared; implements FabricBlockRendering.Composite; adds methods fabricated$state, fabricated$parts, fabricated$emitEach; @Shadow blockState; @Unique fields fabricated$shared, fabricated$state | "<init>" | RETURN | — | default |
-| client | MultiPartSharedStateMixin | 1.21.11 (1.21.11) | n.m.client.renderer.block.model.multipart.MultiPartModel$SharedBakedState (`targets`) | no injectors; implements FabricBlockRendering.ModelSelector; adds methods fabricated$selectModels; @Shadow selectModels | | | | |
-| client | WeightedVariantsMixin | 1.21.11 (1.21.11) | n.m.client.resources.model.WeightedVariants | no injectors; implements FabricBlockRendering.Composite; adds methods fabricated$state, fabricated$parts, fabricated$emitEach; @Shadow list; @Unique fields fabricated$state | | | | |
+| client | MultiPartSharedStateMixin | 1.21.11 (1.21.11) | n.m.client.renderer.block.model.multipart.MultiPartModel$SharedBakedState (`targets`) | no injectors; implements FabricBlockRendering.ModelSelector; adds methods fabricated$selectModels; @Shadow selectModels |  |  |  |  |
+| client | WeightedVariantsMixin | 1.21.11 (1.21.11) | n.m.client.resources.model.WeightedVariants | no injectors; implements FabricBlockRendering.Composite; adds methods fabricated$state, fabricated$parts, fabricated$emitEach; @Shadow list; @Unique fields fabricated$state |  |  |  |  |
 | client | MovingBlockMixin | 1.21.11 (1.21.11) | n.m.client.renderer.feature.BlockFeatureRenderer | @WrapOperation → fabricated$drawMovingBlock | "render" | INVOKE `L…/ModelBlockRenderer;tesselateBlock(L…/BlockAndTintGetter;L…/List;L…/BlockState;L…/BlockPos;L…/PoseStack;L…/VertexConsumer;ZI)V` @Local | — | default |
 | client | BlockRenderDispatcherMixin | 1.21.11 (1.21.11) | n.m.client.renderer.block.BlockRenderDispatcher | @WrapOperation → fabricated$drawBreakingOverlay; @Shadow blockColors, getBlockModel | "renderBreakingTexture(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/BlockAndTintGetter;Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;Lnet/minecraftforge/client/model/data/ModelData;)V" | INVOKE `L…/ModelBlockRenderer;tesselateBlock(L…/BlockAndTintGetter;L…/List;L…/BlockState;L…/BlockPos;L…/PoseStack;L…/VertexConsumer;ZI)V` | — | default |
 | client | BlockRenderDispatcherMixin | 1.21.11 (1.21.11) | n.m.client.renderer.block.BlockRenderDispatcher | @Inject → fabricated$drawAsEntity | "renderSingleBlock(Lnet/minecraft/world/level/block/state/BlockState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;IILnet/minecraftforge/client/model/data/ModelData;Lnet/minecraft/client/renderer/rendertype/RenderType;)V" | HEAD cancellable=true | — | default |
 | client | ScreenEffectParticleMixin | 1.21.11 (1.21.11) | n.m.client.renderer.ScreenEffectRenderer | @Inject → fabricated$keepOverlayBlock; @Unique fields fabricated$overlay, fabricated$overlayLevel | "getOverlayBlock" | RETURN | — | default |
 | client | ScreenEffectParticleMixin | 1.21.11 (1.21.11) | n.m.client.renderer.ScreenEffectRenderer | @WrapOperation → fabricated$levelAwareSprite | "renderScreenEffect" | INVOKE `L…/BlockModelShaper;getParticleIcon(L…/BlockState;)L…/TextureAtlasSprite;` | — | default |
 | client | TerrainParticleSpriteMixin | 1.21.11 (1.21.11) | n.m.client.particle.TerrainParticle | @WrapOperation → fabricated$levelAwareSprite | "updateSprite" | INVOKE `L…/BlockModelShaper;getParticleIcon(L…/BlockState;L…/Level;L…/BlockPos;)L…/TextureAtlasSprite;` | — | default |
-| client | BlockStateModelDefaultMixin | 1.21.11 (1.21.11) | n.m.client.renderer.block.model.BlockStateModel | no injectors; adds the default method emitQuads (a model without its own collects its parts with Forge's model data and the level) | | | | |
+| client | BlockStateModelDefaultMixin | 1.21.11 (1.21.11) | n.m.client.renderer.block.model.BlockStateModel | no injectors; adds the default method emitQuads (a model without its own collects its parts with Forge's model data and the level) |  |  |  |  |
 
 ### `mc/forge/1.21.11/src/main/resources/fabricated-forge-loot.mixins.json`
 
@@ -1675,7 +1688,7 @@ Versions: 26.1.2 · package `io.github.cmdralph.fabricated.forge.bridge.mixin` �
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
-| client | LevelRendererBlockEntitiesBridgeMixin | 26.1.2 (26.1.2) | n.m.client.renderer.LevelRenderer | no injectors; adds methods fabricated$invoke$extractVisibleBlockEntities (vanilla's parameters, calling Forge 64's method, which takes a frustum too, with one every box is visible in, LEAVE-5); @Shadow extractVisibleBlockEntities | | | | |
+| client | LevelRendererBlockEntitiesBridgeMixin | 26.1.2 (26.1.2) | n.m.client.renderer.LevelRenderer | no injectors; adds methods fabricated$invoke$extractVisibleBlockEntities (vanilla's parameters, calling Forge 61's method, which takes a frustum too, with one every box is visible in, LEAVE-5); @Shadow extractVisibleBlockEntities |  |  |  |  |
 
 ### `mc/forge/26.1.2/src/main/resources/fabricated-forge-damage.mixins.json`
 
@@ -1731,49 +1744,94 @@ Versions: 26.3 · package `io.github.cmdralph.fabricated.forge.loot.mixin` · re
 | mixins | ReloadableServerRegistriesMixin | mc/forge-shared/1.21.1+ (26.3) | n.m.server.ReloadableServerRegistries | @ModifyReturnValue → fabricated$afterReload | "reload" | RETURN | — | default |
 | mixins | ResourceManagerRegistryLoadTaskMixin | 26.3 (26.3) | n.m.resources.ResourceManagerRegistryLoadTask | @WrapOperation → fabricated$modifyLootTable | "/^lambda\$load\$\d+$/" | INVOKE `L…/RegistryLoadTask$PendingRegistration;loadFromResource(L…/Decoder;L…/RegistryOps;L…/ResourceKey;L…/Resource;)L…/Either;` | — | default |
 
-### `mc/forge/common26late/src/main/resources/fabricated-forge-shutdown.mixins.json`
+### `mc/forge/26.4/src/main/resources/fabricated-forge-advancement.mixins.json`
 
-Versions: 26.3 · package `io.github.cmdralph.fabricated.forge.shutdown.mixin` · required=true · defaultRequire=1 · plugin=— · overwrites.requireAnnotations=—
+Versions: 26.4 · package `io.github.cmdralph.fabricated.forge.advancement.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
-| client | MinecraftCloseMixin | common26late (26.2, 26.3) | n.m.client.Minecraft | @Inject → fabricated$stopDefaultFileWatcher (night-config's default file watcher, Forge's copy a Fabric mod watches its config files with, stopped where Forge stops its own config watchers, CORPUS-116) | "close" | INVOKE `L…/ConfigTracker;forceUnload()V` shift=AFTER remap=false | — | default |
+| mixins | ResourceManagerRegistryLoadTaskMixin | 26.4 (26.4) | n.m.resources.ResourceManagerRegistryLoadTask | @WrapOperation → fabricated$modifyAdvancement; @Shadow resourceManager | "/^lambda\$load\$\d+$/" | INVOKE `L…/RegistryLoadTask$PendingRegistration;loadFromResource(L…/Decoder;L…/RegistryOps;L…/ResourceKey;L…/Resource;)L…/Either;` | — | default |
+
+### `mc/forge/26.4/src/main/resources/fabricated-forge-biome.mixins.json`
+
+Versions: 26.4 · package `io.github.cmdralph.fabricated.forge.biome.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+
+| Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
+|---|---|---|---|---|---|---|---|---|
+| mixins | ModifiableBiomeInfoAttributesMixin | 26.4 (26.4) | n.mf.common.world.ModifiableBiomeInfo (remap=false) | @Inject → fabricated$keepAttributes | "applyBiomeModifiers" | HEAD | — | default |
+
+### `mc/forge/26.4/src/main/resources/fabricated-forge-creative-tab.mixins.json`
+
+Versions: 26.4 · package `io.github.cmdralph.fabricated.forge.creativetab.mixin` · required=true · defaultRequire=1 · plugin=`CreativeTabMixinPlugin` · overwrites.requireAnnotations=—
+
+| Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
+|---|---|---|---|---|---|---|---|---|
+| client | CreativeModeInventoryScreenPagesMixin | 26.4 (26.4) | n.m.client.gui.screens.inventory.CreativeModeInventoryScreen | @Inject → fabricated$fabricPage (cancellable; Forge's pages are replaced by one page holding the tabs of Fabric's current page, without Forge's default tabs); @Shadow pages, currentPage | "initForgeCreativeTabs" | HEAD | — | default |
+
+### `mc/forge/26.4/src/main/resources/fabricated-forge-frapi-breaking.mixins.json`
+
+Versions: 26.4 · package `io.github.cmdralph.fabricated.forge.rendering.breaking` · required=true · defaultRequire=1 · plugin=`FrapiMixinPlugin` · overwrites.requireAnnotations=—
+
+| Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
+|---|---|---|---|---|---|---|---|---|
+| client | BreakingOverlayMixin | 26.4 (26.4) | n.m.client.renderer.LevelRenderer | @WrapOperation → fabricated$guard | "submitBlockDestroyAnimation(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/LevelRenderState;)V" | INVOKE `L…/SubmitNodeCollector;submitBreakingBlockModel(L…/PoseStack;L…/List;IZ)V` @Local | — | default |
+| client | BreakingPartsMixin | 26.4 (26.4) | n.m.client.renderer.extract.LevelExtractor | @WrapOperation → fabricated$noPartsForFabricModels | "extractBlockDestroyAnimation(Lnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/state/level/LevelRenderState;)V" | INVOKE `L…/BlockStateModel;collectParts(L…/BlockAndTintGetter;L…/BlockPos;L…/BlockState;L…/RandomSource;L…/List;)V` | — | default |
+
+### `mc/forge/26.4/src/main/resources/fabricated-forge-loot.mixins.json`
+
+Versions: 26.4 · package `io.github.cmdralph.fabricated.forge.loot.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+
+| Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
+|---|---|---|---|---|---|---|---|---|
+| mixins | ForgeHooksLootTableNameMixin | 26.4 (26.4) | forge.common.ForgeHooks | @WrapOperation → fabricated$nameOnce | "onJsonDataParsed" | INVOKE `L…/LootTable;setLootTableId(L…/Identifier;)V` | — | default |
+| mixins | LoadingRegistriesMixin | 26.4 (26.4) | n.m.server.ReloadableServerRegistries | @WrapOperation → fabricated$noteLoadingRegistries | "reload" | INVOKE `L…/RegistryDataLoader;load(L…/ResourceManager;L…/List;L…/List;L…/Executor;)L…/CompletableFuture;` | — | default |
+| mixins | ReloadableServerRegistriesMixin | mc/forge-shared/1.21.1+ (26.4) | n.m.server.ReloadableServerRegistries | @ModifyVariable → fabricated$startReload | "reload" | HEAD | — | default |
+| mixins | ReloadableServerRegistriesMixin | mc/forge-shared/1.21.1+ (26.4) | n.m.server.ReloadableServerRegistries | @ModifyReturnValue → fabricated$afterReload | "reload" | RETURN | — | default |
+| mixins | ResourceManagerRegistryLoadTaskMixin | 26.4 (26.4) | n.m.resources.ResourceManagerRegistryLoadTask | @WrapOperation → fabricated$modifyLootTable | "/^lambda\$load\$\d+$/" | INVOKE `L…/RegistryLoadTask$PendingRegistration;loadFromResource(L…/Decoder;L…/RegistryOps;L…/ResourceKey;L…/Resource;)L…/Either;` | — | default |
+
+### `mc/forge/common26late/src/main/resources/fabricated-forge-shutdown.mixins.json`
+
+Versions: 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabricated.forge.shutdown.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+
+| Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
+|---|---|---|---|---|---|---|---|---|
+| client | MinecraftCloseMixin | common26late (26.2,26.3,26.4) | n.m.client.Minecraft | @Inject → fabricated$stopDefaultFileWatcher (night-config's default file watcher, Forge's copy a Fabric mod watches its config files with, stopped where Forge stops its own config watchers, CORPUS-116) | "close" | INVOKE `L…/ConfigTracker;forceUnload()V` shift=AFTER remap=false | — | default |
 
 ### `mc/forge/common/src/main/resources/fabricated-forge-entity.mixins.json`
 
-Versions: 1.21.11, 26.1.2, 26.2, 26.3 · package `io.github.cmdralph.fabricated.forge.entity.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 1.21.11, 26.1.2, 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabricated.forge.entity.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
-| mixins | ExecuteCommandEffectMixin | common (1.21.11,26.1.2,26.2,26.3) | n.m.commands.execution.tasks.ExecuteCommand | @WrapOperation → fabricated$runExecutable | "execute" | INVOKE `L…/ContextChain;runExecutable(L…/CommandContext;L…/Object;L…/ResultConsumer;Z)I` | — | default |
-| mixins | LivingEntitySleepMixin | mc/forge-shared/1.21.1+ (1.21.11,26.1.2,26.2,26.3) | n.m.world.entity.LivingEntity | @WrapOperation → fabricated$setBedOccupied | "startSleeping", "/^lambda\$stopSleeping\$\d+$/" | INVOKE `L…/BlockState;setBedOccupied(L…/Level;L…/BlockPos;L…/LivingEntity;Z)V` | — | require=2 |
-| mixins | LivingEntitySleepMixin | mc/forge-shared/1.21.1+ (1.21.11,26.1.2,26.2,26.3) | n.m.world.entity.LivingEntity | @ModifyReturnValue → fabricated$modifySleepingDirection | "getBedOrientation()Lnet/minecraft/core/Direction;" | RETURN | — | default |
+| mixins | ExecuteCommandEffectMixin | common (1.21.11,26.1.2,26.2,26.3,26.4) | n.m.commands.execution.tasks.ExecuteCommand | @WrapOperation → fabricated$runExecutable | "execute" | INVOKE `L…/ContextChain;runExecutable(L…/CommandContext;L…/Object;L…/ResultConsumer;Z)I` | — | default |
+| mixins | LivingEntitySleepMixin | mc/forge-shared/1.21.1+ (1.21.11,26.1.2,26.2,26.3,26.4) | n.m.world.entity.LivingEntity | @WrapOperation → fabricated$setBedOccupied | "startSleeping", "/^lambda\$stopSleeping\$\d+$/" | INVOKE `L…/BlockState;setBedOccupied(L…/Level;L…/BlockPos;L…/LivingEntity;Z)V` | — | require=2 |
+| mixins | LivingEntitySleepMixin | mc/forge-shared/1.21.1+ (1.21.11,26.1.2,26.2,26.3,26.4) | n.m.world.entity.LivingEntity | @ModifyReturnValue → fabricated$modifySleepingDirection | "getBedOrientation()Lnet/minecraft/core/Direction;" | RETURN | — | default |
 
 ### `mc/forge/common/src/main/resources/fabricated-forge-interaction.mixins.json`
 
-Versions: 1.21.11, 26.1.2, 26.2, 26.3 · package `io.github.cmdralph.fabricated.forge.interaction.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 1.21.11, 26.1.2, 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabricated.forge.interaction.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
-| mixins | ServerPlayerGameModeBreakMixin | common (1.21.11,26.1.2,26.2,26.3) | n.m.server.level.ServerPlayerGameMode | @Inject → fabricated$beforeBreak; @Shadow level, player | "destroyBlock(Lnet/minecraft/core/BlockPos;)Z" | INVOKE `L…/ServerPlayer;preventsBlockDrops()Z` cancellable=true | — | default |
-| mixins | ServerPlayerGameModeBreakMixin | common (1.21.11,26.1.2,26.2,26.3) | n.m.server.level.ServerPlayerGameMode | @WrapOperation → fabricated$afterBreak | "destroyBlock(Lnet/minecraft/core/BlockPos;)Z" | INVOKE `L…/ServerPlayerGameMode;removeBlock(L…/BlockPos;Z)Z` | — | default |
-| mixins | ServerPlayerGameModeBreakMixin | common (1.21.11,26.1.2,26.2,26.3) | n.m.server.level.ServerPlayerGameMode | @Inject → fabricated$beforeVanillaRemoval (reads the state and block entity before vanilla's removal where Fabricated puts it back, SEAM-3); @Unique fields fabricated$removedState, fabricated$removedBlockEntity | "destroyBlock(Lnet/minecraft/core/BlockPos;)Z" | INVOKE `L…/ServerLevel;removeBlock(L…/BlockPos;Z)Z` | — | require=0 |
-| mixins | ServerPlayerGameModeBreakMixin | common (1.21.11,26.1.2,26.2,26.3) | n.m.server.level.ServerPlayerGameMode | @Inject → fabricated$afterVanillaRemoval (fires `AFTER` at vanilla's `Block.destroy` put back, SEAM-3) | "destroyBlock(Lnet/minecraft/core/BlockPos;)Z" | INVOKE `L…/Block;destroy(L…/LevelAccessor;L…/BlockPos;L…/BlockState;)V` | — | require=0 |
-| mixins | ForgeHooksUseOnMixin | common (1.21.11, 26.1.2, 26.2, 26.3) | n.mf.common.ForgeHooks | @WrapOperation → fabricated$useOnEvent | "onPlaceItemIntoWorld" | INVOKE `L…/Item;useOn(L…/UseOnContext;)L…/InteractionResult;` | — | default |
+| mixins | ServerPlayerGameModeBreakMixin | common (1.21.11,26.1.2,26.2,26.3,26.4) | n.m.server.level.ServerPlayerGameMode | @Inject → fabricated$beforeBreak; @Shadow level, player | "destroyBlock(Lnet/minecraft/core/BlockPos;)Z" | INVOKE `L…/ServerPlayer;preventsBlockDrops()Z` cancellable=true | — | default |
+| mixins | ServerPlayerGameModeBreakMixin | common (1.21.11,26.1.2,26.2,26.3,26.4) | n.m.server.level.ServerPlayerGameMode | @WrapOperation → fabricated$afterBreak | "destroyBlock(Lnet/minecraft/core/BlockPos;)Z" | INVOKE `L…/ServerPlayerGameMode;removeBlock(L…/BlockPos;Z)Z` | — | default |
+| mixins | ServerPlayerGameModeBreakMixin | common (1.21.11,26.1.2,26.2,26.3,26.4) | n.m.server.level.ServerPlayerGameMode | @Inject → fabricated$beforeVanillaRemoval (reads the state and block entity before vanilla's removal where Fabricated puts it back, SEAM-3); @Unique fields fabricated$removedState, fabricated$removedBlockEntity | "destroyBlock(Lnet/minecraft/core/BlockPos;)Z" | INVOKE `L…/ServerLevel;removeBlock(L…/BlockPos;Z)Z` | — | require=0 |
+| mixins | ServerPlayerGameModeBreakMixin | common (1.21.11,26.1.2,26.2,26.3,26.4) | n.m.server.level.ServerPlayerGameMode | @Inject → fabricated$afterVanillaRemoval (fires `AFTER` at vanilla's `Block.destroy` put back, SEAM-3) | "destroyBlock(Lnet/minecraft/core/BlockPos;)Z" | INVOKE `L…/Block;destroy(L…/LevelAccessor;L…/BlockPos;L…/BlockState;)V` | — | require=0 |
+| mixins | ForgeHooksUseOnMixin | common (1.21.11,26.1.2,26.2,26.3,26.4) | n.mf.common.ForgeHooks | @WrapOperation → fabricated$useOnEvent | "onPlaceItemIntoWorld" | INVOKE `L…/Item;useOn(L…/UseOnContext;)L…/InteractionResult;` | — | default |
 
 ### `mc/forge/common/src/main/resources/fabricated-forge-screen.mixins.json`
 
-Versions: 1.21.11, 26.1.2, 26.2, 26.3 · package `io.github.cmdralph.fabricated.forge.screen.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 1.21.11, 26.1.2, 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabricated.forge.screen.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
-| client | ForgeEventFactoryClientScreenInputMixin | common (1.21.11,26.1.2,26.2,26.3) | forge.client.event.ForgeEventFactoryClient | @WrapOperation → fabricated$mouseClicked | "onScreenMouseClicked(Lnet/minecraft/client/gui/screens/Screen;DDLnet/minecraft/client/input/MouseButtonEvent;Z)Z" | INVOKE `L…/Screen;mouseClicked(L…/MouseButtonEvent;Z)Z` | — | default |
-| client | ForgeEventFactoryClientScreenInputMixin | common (1.21.11,26.1.2,26.2,26.3) | forge.client.event.ForgeEventFactoryClient | @WrapOperation → fabricated$mouseReleased | "onScreenMouseReleased(Lnet/minecraft/client/gui/screens/Screen;DDLnet/minecraft/client/input/MouseButtonEvent;)Z" | INVOKE `L…/Screen;mouseReleased(L…/MouseButtonEvent;)Z` | — | default |
-| client | ForgeHooksClientScreenInputMixin | common (1.21.11,26.1.2,26.2,26.3) | forge.client.ForgeHooksClient | @WrapOperation → fabricated$keyPressed | "onScreenKeyPressed(Lnet/minecraft/client/gui/screens/Screen;Lnet/minecraft/client/input/KeyEvent;)Z" | INVOKE `L…/Screen;keyPressed(L…/KeyEvent;)Z` | — | default |
-| client | ForgeHooksClientScreenInputMixin | common (1.21.11,26.1.2,26.2,26.3) | forge.client.ForgeHooksClient | @WrapOperation → fabricated$keyReleased | "onScreenKeyReleased(Lnet/minecraft/client/gui/screens/Screen;Lnet/minecraft/client/input/KeyEvent;)Z" | INVOKE `L…/Screen;keyReleased(L…/KeyEvent;)Z` | — | default |
-| client | ForgeHooksClientScreenInputMixin | common (1.21.11,26.1.2,26.2,26.3) | forge.client.ForgeHooksClient | @WrapOperation → fabricated$mouseDragged | "onScreenMouseDrag(Lnet/minecraft/client/gui/screens/Screen;Lnet/minecraft/client/input/MouseButtonEvent;DD)Z" | INVOKE `L…/Screen;mouseDragged(L…/MouseButtonEvent;DD)Z` | — | default |
+| client | ForgeEventFactoryClientScreenInputMixin | common (1.21.11,26.1.2,26.2,26.3,26.4) | forge.client.event.ForgeEventFactoryClient | @WrapOperation → fabricated$mouseClicked | "onScreenMouseClicked(Lnet/minecraft/client/gui/screens/Screen;DDLnet/minecraft/client/input/MouseButtonEvent;Z)Z" | INVOKE `L…/Screen;mouseClicked(L…/MouseButtonEvent;Z)Z` | — | default |
+| client | ForgeEventFactoryClientScreenInputMixin | common (1.21.11,26.1.2,26.2,26.3,26.4) | forge.client.event.ForgeEventFactoryClient | @WrapOperation → fabricated$mouseReleased | "onScreenMouseReleased(Lnet/minecraft/client/gui/screens/Screen;DDLnet/minecraft/client/input/MouseButtonEvent;)Z" | INVOKE `L…/Screen;mouseReleased(L…/MouseButtonEvent;)Z` | — | default |
+| client | ForgeHooksClientScreenInputMixin | common (1.21.11,26.1.2,26.2,26.3,26.4) | forge.client.ForgeHooksClient | @WrapOperation → fabricated$keyPressed | "onScreenKeyPressed(Lnet/minecraft/client/gui/screens/Screen;Lnet/minecraft/client/input/KeyEvent;)Z" | INVOKE `L…/Screen;keyPressed(L…/KeyEvent;)Z` | — | default |
+| client | ForgeHooksClientScreenInputMixin | common (1.21.11,26.1.2,26.2,26.3,26.4) | forge.client.ForgeHooksClient | @WrapOperation → fabricated$keyReleased | "onScreenKeyReleased(Lnet/minecraft/client/gui/screens/Screen;Lnet/minecraft/client/input/KeyEvent;)Z" | INVOKE `L…/Screen;keyReleased(L…/KeyEvent;)Z` | — | default |
+| client | ForgeHooksClientScreenInputMixin | common (1.21.11,26.1.2,26.2,26.3,26.4) | forge.client.ForgeHooksClient | @WrapOperation → fabricated$mouseDragged | "onScreenMouseDrag(Lnet/minecraft/client/gui/screens/Screen;Lnet/minecraft/client/input/MouseButtonEvent;DD)Z" | INVOKE `L…/Screen;mouseDragged(L…/MouseButtonEvent;DD)Z` | — | default |
 
-### `mc/forge/common/src/main/resources/fabricated-forge.mixins.json`
+### `mc/forge/commonto263/src/main/resources/fabricated-forge.mixins.json`
 
 Versions: 1.21.11, 26.1.2, 26.2, 26.3 · package `io.github.cmdralph.fabricated.forge.mixin` · required=true · defaultRequire=1 · plugin=`FabricatedMixinPlugin` · overwrites.requireAnnotations=—
 
@@ -1781,7 +1839,7 @@ Versions: 1.21.11, 26.1.2, 26.2, 26.3 · package `io.github.cmdralph.fabricated.
 |---|---|---|---|---|---|---|---|---|
 | mixins | DefaultAttributeCopyMixin | common (1.21.11,26.1.2,26.2,26.3) | fapi.impl.object.builder.FabricDefaultAttributeRegistryImpl (`targets`) (@Pseudo) | @Inject → fabricated$copyWithForge | "createFromExistingSupplier" | HEAD cancellable=true | — | default |
 | mixins | FluidTypeMixin | mc/forge-shared/1.21.1+ (1.21.11,26.1.2,26.2,26.3) | n.m.world.level.material.Fluid | @WrapOperation → fabricated$fabricFluidType | "getFluidType" | INVOKE `L…/ForgeHooks;getVanillaFluidType(L…/Fluid;)L…/FluidType;` | — | default |
-| mixins | LivingEntityFluidTravelMixin | common (1.21.11,26.1.2,26.2,26.3) | n.m.world.entity.LivingEntity | @Inject → fabricated$throughFabricFluid | "shouldTravelInFluid" | RETURN cancellable=true | — | default |
+| mixins | LivingEntityFluidTravelMixin | commonto263 (1.21.11,26.1.2,26.2,26.3) | n.m.world.entity.LivingEntity | @Inject → fabricated$throughFabricFluid | "shouldTravelInFluid" | RETURN cancellable=true | — | default |
 | mixins | MappedRegistryPendingHoldersMixin | mc/forge-shared/1.20.1+ (1.21.11,26.1.2,26.2,26.3) | n.m.core.MappedRegistry | @Inject → fabricated$beforeFreeze; implements PendingHolders; adds methods fabricated$keepPendingHolders, fabricated$restorePendingHolders; @Shadow unregisteredIntrusiveHolders, key; @Unique fields fabricated$pendingHolders | "freeze" | HEAD | — | default |
 | mixins | MappedRegistryPendingHoldersMixin | mc/forge-shared/1.20.1+ (1.21.11,26.1.2,26.2,26.3) | n.m.core.MappedRegistry | @Inject → fabricated$afterFreeze | "freeze" | RETURN | — | default |
 | mixins | NamespacedWrapperPendingHoldersMixin | mc/forge-shared/1.21.1+ (1.21.11,26.1.2,26.2,26.3) | forge.registries.NamespacedWrapper (`targets`) | @Inject → fabricated$beforeFreeze | "freeze" | HEAD | — | default |
@@ -1794,29 +1852,68 @@ Versions: 1.21.11, 26.1.2, 26.2, 26.3 · package `io.github.cmdralph.fabricated.
 | mixins | ForgeRegistryEntryAddedMixin | common (1.21.11,26.1.2,26.2,26.3) | forge.registries.ForgeRegistry | @WrapMethod → fabricated$entryAdded; @Unique methods fabricated$self, fabricated$fire | "register(Lnet/minecraft/resources/Identifier;Ljava/lang/Object;)V" |  | — | default |
 | mixins | ForgeRegistryEntryAddedMixin | common (1.21.11,26.1.2,26.2,26.3) | forge.registries.ForgeRegistry | @WrapMethod → fabricated$entryAddedWithId | "register(ILnet/minecraft/resources/Identifier;Ljava/lang/Object;)V" |  | — | default |
 | mixins | ForgeRegistryRekeyMixin | mc/forge-shared (1.21.11,26.1.2,26.2,26.3) | forge.registries.ForgeRegistry | @Inject → fabricated$rekeyChangedValues (an entry whose value its map no longer finds, its equality changed since it was registered, is put again before the snapshot, REG-14); @Shadow ids, names, keys, owners; @Unique methods fabricated$rekey | "makeSnapshot" | HEAD | — | default |
-| mixins | BuiltInRegistriesFreezeMixin | mc/forge-shared/1.20.1+ (1.21.11,26.1.2,26.2,26.3) | n.m.core.registries.BuiltInRegistries | @WrapOperation → fabricated$freezeAfterMainEntrypoints | "bootStrap" | INVOKE `L…/BuiltInRegistries;freeze()V` | — | default |
-| mixins | BuiltInRegistriesInvoker | mc/forge-shared/1.20.1+ (1.21.11,26.1.2,26.2,26.3) | n.m.core.registries.BuiltInRegistries | @Invoker → fabricated$freeze | "freeze" |  | — | default |
+| mixins | BuiltInRegistriesFreezeMixin | mc/forge-shared/1.20.1-26.3 (1.21.11,26.1.2,26.2,26.3) | n.m.core.registries.BuiltInRegistries | @WrapOperation → fabricated$freezeAfterMainEntrypoints | "bootStrap" | INVOKE `L…/BuiltInRegistries;freeze()V` | — | default |
+| mixins | BuiltInRegistriesInvoker | mc/forge-shared/1.20.1-26.3 (1.21.11,26.1.2,26.2,26.3) | n.m.core.registries.BuiltInRegistries | @Invoker → fabricated$freeze | "freeze" |  | — | default |
 | mixins | GameDataFreezeMixin | mc/forge-shared/1.21.1+ (1.21.11,26.1.2,26.2,26.3) | forge.registries.GameData | @Inject → fabricated$freezeBuiltInRegistries | "freezeData" | HEAD | — | default |
 | mixins | TagFileRemoveMixin | mc/forge-shared/1.21.1+ (1.21.11,26.1.2,26.2,26.3) | n.m.tags.TagFile | @Inject → fabricated$readFabricRemove; @Shadow @Mutable CODEC | "<clinit>" | TAIL | — | default |
 | mixins | IngredientNetworkCodecMixin | common (1.21.11,26.1.2,26.2,26.3) | n.m.world.item.crafting.Ingredient | @Inject → fabricated$sendAsUpstream; @Shadow @Mutable CONTENTS_STREAM_CODEC, @Mutable OPTIONAL_CONTENTS_STREAM_CODEC, VANILLA_CONTENTS_STREAM_CODEC | "<clinit>" | TAIL | — | default |
-| mixins | IngredientJsonCodecMixin | common (1.21.11,26.1.2,26.2,26.3) | n.m.world.item.crafting.Ingredient | @WrapOperation → fabricated$writeAsUpstream (a Fabric mod's own ingredient written as JSON by vanilla's codec, CORPUS-115) | "<clinit>" | INVOKE `L…/ForgeHooks;ingredientBaseCodec(L…/Codec;)L…/Codec;` remap=false | — | default |
 | mixins | ForgePayloadEncodeMixin | mc/forge-shared/1.21.1+ (1.21.11,26.1.2,26.2,26.3) | n.m.network.protocol.common.custom.CustomPacketPayload$1 (`targets`) | @WrapOperation → fabricated$writeForgePayload | "writeCap" | INVOKE `L…/StreamCodec;encode(L…/Object;L…/Object;)V` | — | default |
 | mixins | ResourcePackLoaderKnownPackMixin | mc/forge-shared/1.21.1+ (1.21.11,26.1.2,26.2,26.3) | forge.resource.ResourcePackLoader | @ModifyArg → fabricated$knownPack | "findPacks" | INVOKE `L…/PackLocationInfo;<init>(L…/String;L…/Component;L…/PackSource;L…/Optional;)V` index=3 | 0 | default |
-| mixins | BucketItemEarlyFluidMixin | mc/forge-shared (1.21.11,26.1.2,26.2,26.3) | n.m.world.item.BucketItem | @WrapOperation → fabricated$delegateIfRegistered; @Shadow @Mutable fluidSupplier | "<init>(Lnet/minecraft/world/level/material/Fluid;Lnet/minecraft/world/item/Item$Properties;)V" | INVOKE `L…/IForgeRegistry;getDelegateOrThrow(L…/Object;)L…/Holder$Reference;` | — | default |
-| mixins | BucketItemEarlyFluidMixin | mc/forge-shared (1.21.11,26.1.2,26.2,26.3) | n.m.world.item.BucketItem | @Inject → fabricated$fluidItselfIfUnregistered | "<init>(Lnet/minecraft/world/level/material/Fluid;Lnet/minecraft/world/item/Item$Properties;)V" | TAIL | — | default |
-| mixins | MobBucketItemBridgeMixin | mc/forge-shared/1.21.1+ (1.21.11,26.1.2,26.2,26.3) | n.m.world.item.MobBucketItem | no injectors; adds methods fabricated$get$type (named after Mojang's name of the field, ACC-5, LEAVE-5); @Shadow getFishType | | | | |
+| mixins | BucketItemEarlyFluidMixin | mc/forge-shared/1.19.2-26.3 (1.21.11,26.1.2,26.2,26.3) | n.m.world.item.BucketItem | @WrapOperation → fabricated$delegateIfRegistered; @Shadow @Mutable fluidSupplier | "<init>(Lnet/minecraft/world/level/material/Fluid;Lnet/minecraft/world/item/Item$Properties;)V" | INVOKE `L…/IForgeRegistry;getDelegateOrThrow(L…/Object;)L…/Holder$Reference;` | — | default |
+| mixins | BucketItemEarlyFluidMixin | mc/forge-shared/1.19.2-26.3 (1.21.11,26.1.2,26.2,26.3) | n.m.world.item.BucketItem | @Inject → fabricated$fluidItselfIfUnregistered | "<init>(Lnet/minecraft/world/level/material/Fluid;Lnet/minecraft/world/item/Item$Properties;)V" | TAIL | — | default |
+| mixins | MobBucketItemBridgeMixin | mc/forge-shared/1.21.1+ (1.21.11,26.1.2,26.2,26.3) | n.m.world.item.MobBucketItem | no injectors; adds methods fabricated$get$type (named after Mojang's name of the field, ACC-5, LEAVE-5); @Shadow getFishType |  |  |  |  |
 | mixins | PlayerListViewMixin | mc/forge-shared/1.21.1+ (1.21.11,26.1.2,26.2,26.3) | n.m.server.players.PlayerList | @ModifyReturnValue → fabricated$viewOfCurrentList (Forge's unmodifiable view follows the list in the field, POLY-2) | "getPlayers" | RETURN | — | default |
 | mixins | PoiTypesMixin | mc/forge-shared/1.21.1+ (1.21.11,26.1.2,26.2,26.3) | n.m.world.entity.ai.village.poi.PoiTypes | @Inject → fabricated$withoutCallbackEntries | "registerBlockStates" | HEAD | — | default |
 | mixins | PackRepositorySourcesMixin | mc/forge-shared (1.21.11,26.1.2,26.2,26.3) | n.m.server.packs.repository.PackRepository | @Inject → fabricated$keepSourcesMutable (a set a Fabric mod made immutable is made mutable again before Forge adds a pack finder, PACK-1, PACK-11); @Shadow @Mutable sources | "addPackFinder" remap=false | HEAD | — | default |
-| mixins | PackOverlaysMixin | 26.3 (26.3) | n.m.server.packs.repository.Pack | @ModifyArg → fabricated$fabricOverlays (Fabric's conditional overlays after those the game read, a section that can't be read left out with one warning, PACK-12) | "readPackMetadata" | INVOKE `L…/Pack$Metadata;<init>(L…/Component;L…/PackCompatibility;L…/FeatureFlagSet;L…/List;)V` index=3  sugar:@Local(argsOnly = true), @Local PackMetadataResources | — | default |
 | mixins | PackOverlaysMixin | mc/forge-shared/1.21.1-26.2 (1.21.11,26.1.2,26.2) | n.m.server.packs.repository.Pack | @ModifyArg → fabricated$fabricOverlays (Fabric's conditional overlays after those the game read, a section that can't be read left out with one warning, PACK-12) | "readPackMetadata" | INVOKE `L…/Pack$Metadata;<init>(L…/Component;L…/PackCompatibility;L…/FeatureFlagSet;L…/List;Z)V` index=3  sugar:@Local(argsOnly = true), @Local PackResources | — | default |
+| mixins | PackOverlaysMixin | 26.3 (26.3) | n.m.server.packs.repository.Pack | @ModifyArg → fabricated$fabricOverlays (Fabric's conditional overlays after those the game read, a section that can't be read left out with one warning, PACK-12) | "readPackMetadata" | INVOKE `L…/Pack$Metadata;<init>(L…/Component;L…/PackCompatibility;L…/FeatureFlagSet;L…/List;)V` index=3  sugar:@Local(argsOnly = true), @Local PackMetadataResources | — | default |
 | mixins | BiomeWeatherWriteMixin | mc/forge-shared/1.21.1+ (1.21.11,26.1.2,26.2,26.3) | fapi.impl.biome.modification.BiomeModificationContextImpl$WeatherContextImpl (`targets`) (@Pseudo) | @Redirect → fabricated$setClimate (the climate into the field and Forge's biome info, BIOME-3) | "setPrecipitation", "setTemperature", "setTemperatureModifier", "setDownfall" | FIELD `L…/Biome;climateSettings:L…/Biome$ClimateSettings;` opcode=PUTFIELD | — | default |
 | mixins | BiomeClimateAccessor | mc/forge-shared/1.21.1+ (1.21.11,26.1.2,26.2,26.3) | n.m.world.level.biome.Biome | @Accessor @Mutable → fabricated$setClimateSettings | "climateSettings" |  | — | default |
 | mixins | ModifiableBiomeInfoAccessor | mc/forge-shared/1.21.1+ (1.21.11,26.1.2,26.2,26.3) | forge.common.world.ModifiableBiomeInfo | @Accessor @Mutable → fabricated$setOriginalBiomeInfo; @Accessor → fabricated$setModifiedBiomeInfo | "originalBiomeInfo", "modifiedBiomeInfo" |  | — | default |
+| mixins | IngredientJsonCodecMixin | common (1.21.11,26.1.2,26.2,26.3) | n.m.world.item.crafting.Ingredient | @WrapOperation → fabricated$writeAsUpstream (a Fabric mod's own ingredient written as JSON by vanilla's codec, CORPUS-115) | "<clinit>" | INVOKE `L…/ForgeHooks;ingredientBaseCodec(L…/Codec;)L…/Codec;` remap=false | — | default |
+
+### `mc/forge/26.4/src/main/resources/fabricated-forge.mixins.json`
+
+Versions: 26.4 · package `io.github.cmdralph.fabricated.forge.mixin` · required=true · defaultRequire=1 · plugin=`FabricatedMixinPlugin` · overwrites.requireAnnotations=—
+
+| Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
+|---|---|---|---|---|---|---|---|---|
+| mixins | DefaultAttributeCopyMixin | common (26.4) | fapi.impl.object.builder.FabricDefaultAttributeRegistryImpl (`targets`) (@Pseudo) | @Inject → fabricated$copyWithForge | "createFromExistingSupplier" | HEAD cancellable=true | — | default |
+| mixins | FluidTypeMixin | mc/forge-shared/1.21.1+ (26.4) | n.m.world.level.material.Fluid | @WrapOperation → fabricated$fabricFluidType | "getFluidType" | INVOKE `L…/ForgeHooks;getVanillaFluidType(L…/Fluid;)L…/FluidType;` | — | default |
+| mixins | MappedRegistryPendingHoldersMixin | mc/forge-shared/1.20.1+ (26.4) | n.m.core.MappedRegistry | @Inject → fabricated$beforeFreeze; implements PendingHolders; adds methods fabricated$keepPendingHolders, fabricated$restorePendingHolders; @Shadow unregisteredIntrusiveHolders, key; @Unique fields fabricated$pendingHolders | "freeze" | HEAD | — | default |
+| mixins | MappedRegistryPendingHoldersMixin | mc/forge-shared/1.20.1+ (26.4) | n.m.core.MappedRegistry | @Inject → fabricated$afterFreeze | "freeze" | RETURN | — | default |
+| mixins | NamespacedWrapperPendingHoldersMixin | mc/forge-shared/1.21.1+ (26.4) | forge.registries.NamespacedWrapper (`targets`) | @Inject → fabricated$beforeFreeze | "freeze" | HEAD | — | default |
+| mixins | NamespacedWrapperPendingHoldersMixin | mc/forge-shared/1.21.1+ (26.4) | forge.registries.NamespacedWrapper (`targets`) | @Inject → fabricated$afterFreeze | "freeze" | RETURN | — | default |
+| mixins | NamespacedWrapperEarlyWriteMixin | mc/forge-shared/1.21.1+ (26.4) | forge.registries.NamespacedWrapper (`targets`) | @WrapMethod → fabricated$openForEarlyWrite; @Shadow locked, delegate | "register(Lnet/minecraft/resources/ResourceKey;Ljava/lang/Object;Lnet/minecraft/core/RegistrationInfo;)Lnet/minecraft/core/Holder$Reference;" |  | — | default |
+| mixins | NamespacedWrapperAliasMixin | common (26.4) | forge.registries.NamespacedWrapper (`targets`) | @Inject → fabricated$refuseAliasName; adds methods addAlias; @Unique methods fabricated$addToForge; @Shadow locked, delegate; @Unique fields FABRICATED$LOGGER, fabricated$aliases | "register(Lnet/minecraft/resources/ResourceKey;Ljava/lang/Object;Lnet/minecraft/core/RegistrationInfo;)Lnet/minecraft/core/Holder$Reference;" | HEAD | — | default |
+| mixins | NamespacedWrapperAliasMixin | common (26.4) | forge.registries.NamespacedWrapper (`targets`) | @ModifyVariable → fabricated$aliasedName | "get(Lnet/minecraft/resources/Identifier;)Ljava/util/Optional;", "getValue(Lnet/minecraft/resources/Identifier;)Ljava/lang/Object;", "getOptional(Lnet/minecraft/resources/Identifier;)Ljava/util/Optional;", "containsKey(Lnet/minecraft/resources/Identifier;)Z", "getHolder(Lnet/minecraft/resources/Identifier;)Ljava/util/Optional;" | HEAD | — | default |
+| mixins | NamespacedWrapperAliasMixin | common (26.4) | forge.registries.NamespacedWrapper (`targets`) | @ModifyVariable → fabricated$aliasedKey | "get(Lnet/minecraft/resources/ResourceKey;)Ljava/util/Optional;", "getValue(Lnet/minecraft/resources/ResourceKey;)Ljava/lang/Object;", "containsKey(Lnet/minecraft/resources/ResourceKey;)Z", "getOrCreateHolderOrThrow(Lnet/minecraft/resources/ResourceKey;)Lnet/minecraft/core/Holder$Reference;", "registrationInfo(Lnet/minecraft/resources/ResourceKey;)Ljava/util/Optional;" | HEAD | — | default |
+| mixins | NamespacedWrapperEntryAddedMixin | mc/forge-shared/1.21.1+ (26.4) | forge.registries.NamespacedWrapper (`targets`) | @WrapMethod → fabricated$entryAdded; @Shadow delegate | "register(Lnet/minecraft/resources/ResourceKey;Ljava/lang/Object;Lnet/minecraft/core/RegistrationInfo;)Lnet/minecraft/core/Holder$Reference;" |  | — | default |
+| mixins | ForgeRegistryEntryAddedMixin | common (26.4) | forge.registries.ForgeRegistry | @WrapMethod → fabricated$entryAdded; @Unique methods fabricated$self, fabricated$fire | "register(Lnet/minecraft/resources/Identifier;Ljava/lang/Object;)V" |  | — | default |
+| mixins | ForgeRegistryEntryAddedMixin | common (26.4) | forge.registries.ForgeRegistry | @WrapMethod → fabricated$entryAddedWithId | "register(ILnet/minecraft/resources/Identifier;Ljava/lang/Object;)V" |  | — | default |
+| mixins | ForgeRegistryRekeyMixin | mc/forge-shared (26.4) | forge.registries.ForgeRegistry | @Inject → fabricated$rekeyChangedValues (an entry whose value its map no longer finds, its equality changed since it was registered, is put again before the snapshot, REG-14); @Shadow ids, names, keys, owners; @Unique methods fabricated$rekey | "makeSnapshot" | HEAD | — | default |
+| mixins | BuiltInRegistriesFreezeMixin | 26.4 (26.4) | n.m.core.registries.BuiltinRegistryBuilder prio=500 | @Inject → fabricated$freezeAfterMainEntrypoints (cancellable; the bootstrap's `freeze` of the built-in registries waits for the main entrypoints, and a freeze of registries Forge has frozen is left out); @Shadow registry; @Unique methods fabricated$frozenByForge | "freeze" | HEAD | — | default |
+| mixins | BuiltinRegistryBuilderInvoker | 26.4 (26.4) | n.m.core.registries.BuiltinRegistryBuilder | @Invoker → fabricated$freeze | "freeze" |  | — | default |
+| mixins | BuiltInRegistriesBuilderAccessor | 26.4 (26.4) | n.m.core.registries.BuiltInRegistries | @Accessor → fabricated$builder (static) | "BUILDER" |  | — | default |
+| mixins | MappedRegistryFrozenAccessor | 26.4 (26.4) | n.m.core.MappedRegistry | @Accessor → fabricated$isFrozen | "frozen" |  | — | default |
+| mixins | GameDataFreezeMixin | mc/forge-shared/1.21.1+ (26.4) | forge.registries.GameData | @Inject → fabricated$freezeBuiltInRegistries | "freezeData" | HEAD | — | default |
+| mixins | TagFileRemoveMixin | mc/forge-shared/1.21.1+ (26.4) | n.m.tags.TagFile | @Inject → fabricated$readFabricRemove; @Shadow @Mutable CODEC | "<clinit>" | TAIL | — | default |
+| mixins | IngredientNetworkCodecMixin | common (26.4) | n.m.world.item.crafting.Ingredient | @Inject → fabricated$sendAsUpstream; @Shadow @Mutable CONTENTS_STREAM_CODEC, @Mutable OPTIONAL_CONTENTS_STREAM_CODEC, VANILLA_CONTENTS_STREAM_CODEC | "<clinit>" | TAIL | — | default |
+| mixins | ForgePayloadEncodeMixin | mc/forge-shared/1.21.1+ (26.4) | n.m.network.protocol.common.custom.CustomPacketPayload$1 (`targets`) | @WrapOperation → fabricated$writeForgePayload | "writeCap" | INVOKE `L…/StreamCodec;encode(L…/Object;L…/Object;)V` | — | default |
+| mixins | ResourcePackLoaderKnownPackMixin | mc/forge-shared/1.21.1+ (26.4) | forge.resource.ResourcePackLoader | @ModifyArg → fabricated$knownPack | "findPacks" | INVOKE `L…/PackLocationInfo;<init>(L…/String;L…/Component;L…/PackSource;L…/Optional;)V` index=3 | 0 | default |
+| mixins | MobBucketItemBridgeMixin | mc/forge-shared/1.21.1+ (26.4) | n.m.world.item.MobBucketItem | no injectors; adds methods fabricated$get$type (named after Mojang's name of the field, ACC-5, LEAVE-5); @Shadow getFishType |  |  |  |  |
+| mixins | PlayerListViewMixin | mc/forge-shared/1.21.1+ (26.4) | n.m.server.players.PlayerList | @ModifyReturnValue → fabricated$viewOfCurrentList (Forge's unmodifiable view follows the list in the field, POLY-2) | "getPlayers" | RETURN | — | default |
+| mixins | PoiTypesMixin | mc/forge-shared/1.21.1+ (26.4) | n.m.world.entity.ai.village.poi.PoiTypes | @Inject → fabricated$withoutCallbackEntries | "registerBlockStates" | HEAD | — | default |
+| mixins | PackRepositorySourcesMixin | mc/forge-shared (26.4) | n.m.server.packs.repository.PackRepository | @Inject → fabricated$keepSourcesMutable (a set a Fabric mod made immutable is made mutable again before Forge adds a pack finder, PACK-1, PACK-11); @Shadow @Mutable sources | "addPackFinder" remap=false | HEAD | — | default |
+| mixins | PackOverlaysMixin | 26.4 (26.4) | n.m.server.packs.repository.Pack | @ModifyArg → fabricated$fabricOverlays (Fabric's conditional overlays after those the game read, a section that can't be read left out with one warning, PACK-12) | "readPackMetadata" | INVOKE `L…/Pack$Metadata;<init>(L…/Component;L…/PackCompatibility;L…/FeatureFlagSet;L…/List;)V` index=3  sugar:@Local(argsOnly = true), @Local PackMetadataResources | — | default |
+| mixins | BiomeWeatherWriteMixin | mc/forge-shared/1.21.1+ (26.4) | fapi.impl.biome.modification.BiomeModificationContextImpl$WeatherContextImpl (`targets`) (@Pseudo) | @Redirect → fabricated$setClimate (the climate into the field and Forge's biome info, BIOME-3) | "setPrecipitation", "setTemperature", "setTemperatureModifier", "setDownfall" | FIELD `L…/Biome;climateSettings:L…/Biome$ClimateSettings;` opcode=PUTFIELD | — | default |
+| mixins | BiomeClimateAccessor | mc/forge-shared/1.21.1+ (26.4) | n.m.world.level.biome.Biome | @Accessor @Mutable → fabricated$setClimateSettings | "climateSettings" |  | — | default |
+| mixins | ModifiableBiomeInfoAccessor | mc/forge-shared/1.21.1+ (26.4) | forge.common.world.ModifiableBiomeInfo | @Accessor @Mutable → fabricated$setOriginalBiomeInfo; @Accessor → fabricated$setModifiedBiomeInfo | "originalBiomeInfo", "modifiedBiomeInfo" |  | — | default |
+| mixins | IngredientJsonCodecMixin | common (26.4) | n.m.world.item.crafting.Ingredient | @WrapOperation → fabricated$writeAsUpstream (a Fabric mod's own ingredient written as JSON by vanilla's codec, CORPUS-115) | "<clinit>" | INVOKE `L…/ForgeHooks;ingredientBaseCodec(L…/Codec;)L…/Codec;` remap=false | — | default |
 
 ### `mc/forge/common/src/main/resources/fabricated-loot.mixins.json`
 
-Versions: 1.21.11, 26.1.2, 26.2, 26.3 · package `net.fabricmc.fabric.mixin.loot` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
+Versions: 1.21.11, 26.1.2, 26.2, 26.3, 26.4 · package `net.fabricmc.fabric.mixin.loot` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -1835,9 +1932,15 @@ Versions: 1.21.11, 26.1.2, 26.2, 26.3 · package `net.fabricmc.fabric.mixin.loot
 | mixins | LootPoolAccessor | 26.3 (26.3) | n.m.world.level.storage.loot.LootPool | @Accessor → fabric_getEntries | "entries" |  | — | default |
 | mixins | LootPoolAccessor | 26.3 (26.3) | n.m.world.level.storage.loot.LootPool | @Accessor → fabric_getCondition | "condition" |  | — | default |
 | mixins | LootPoolAccessor | 26.3 (26.3) | n.m.world.level.storage.loot.LootPool | @Accessor → fabric_getModifier | "modifier" |  | — | default |
-| mixins | LootPoolBuilderMixin | mc/forge-shared/1.21.x (1.21.11) | n.m.world.level.storage.loot.LootPool$Builder | no injectors; implements FabricLootPoolBuilder; adds methods with, conditionally, apply; @Unique methods self; @Shadow entries, conditions, functions | | | | |
-| mixins | LootPoolBuilderMixin | common26early (26.1.2,26.2) | n.m.world.level.storage.loot.LootPool$Builder | no injectors; implements FabricLootPoolBuilder; adds methods add, when, apply; @Unique methods self; @Shadow entries, conditions, functions | | | | |
-| mixins | LootPoolBuilderMixin | 26.3 (26.3) | n.m.world.level.storage.loot.LootPool$Builder | no injectors; implements FabricLootPoolBuilder; adds methods add, when, apply; @Unique methods self; @Shadow entries | | | | |
+| mixins | LootPoolAccessor | 26.4 (26.4) | n.m.world.level.storage.loot.LootPool | @Accessor → fabric_getRolls | "rolls" |  | — | default |
+| mixins | LootPoolAccessor | 26.4 (26.4) | n.m.world.level.storage.loot.LootPool | @Accessor → fabric_getBonusRolls | "bonusRolls" |  | — | default |
+| mixins | LootPoolAccessor | 26.4 (26.4) | n.m.world.level.storage.loot.LootPool | @Accessor → fabric_getEntries | "entries" |  | — | default |
+| mixins | LootPoolAccessor | 26.4 (26.4) | n.m.world.level.storage.loot.LootPool | @Accessor → fabric_getCondition | "condition" |  | — | default |
+| mixins | LootPoolAccessor | 26.4 (26.4) | n.m.world.level.storage.loot.LootPool | @Accessor → fabric_getModifier | "modifier" |  | — | default |
+| mixins | LootPoolBuilderMixin | mc/forge-shared/1.21.x (1.21.11) | n.m.world.level.storage.loot.LootPool$Builder | no injectors; implements FabricLootPoolBuilder; adds methods with, conditionally, apply; @Unique methods self; @Shadow entries, conditions, functions |  |  |  |  |
+| mixins | LootPoolBuilderMixin | common26early (26.1.2,26.2) | n.m.world.level.storage.loot.LootPool$Builder | no injectors; implements FabricLootPoolBuilder; adds methods add, when, apply; @Unique methods self; @Shadow entries, conditions, functions |  |  |  |  |
+| mixins | LootPoolBuilderMixin | 26.3 (26.3) | n.m.world.level.storage.loot.LootPool$Builder | no injectors; implements FabricLootPoolBuilder; adds methods add, when, apply; @Unique methods self; @Shadow entries |  |  |  |  |
+| mixins | LootPoolBuilderMixin | 26.4 (26.4) | n.m.world.level.storage.loot.LootPool$Builder | no injectors; implements FabricLootPoolBuilder; adds methods add, when, apply; @Unique methods self; @Shadow entries |  |  |  |  |
 | mixins | LootTableAccessor | mc/forge-shared/1.21.x (1.21.11) | n.m.world.level.storage.loot.LootTable | @Accessor → fabric_getPools | "pools" |  | — | default |
 | mixins | LootTableAccessor | mc/forge-shared/1.21.x (1.21.11) | n.m.world.level.storage.loot.LootTable | @Accessor → fabric_getFunctions | "functions" |  | — | default |
 | mixins | LootTableAccessor | mc/forge-shared/1.21.x (1.21.11) | n.m.world.level.storage.loot.LootTable | @Accessor → fabric_getRandomSequenceId | "randomSequence" |  | — | default |
@@ -1847,77 +1950,104 @@ Versions: 1.21.11, 26.1.2, 26.2, 26.3 · package `net.fabricmc.fabric.mixin.loot
 | mixins | LootTableAccessor | 26.3 (26.3) | n.m.world.level.storage.loot.LootTable | @Accessor → fabric_getPools | "pools" |  | — | default |
 | mixins | LootTableAccessor | 26.3 (26.3) | n.m.world.level.storage.loot.LootTable | @Accessor → fabric_getModifier | "modifier" |  | — | default |
 | mixins | LootTableAccessor | 26.3 (26.3) | n.m.world.level.storage.loot.LootTable | @Accessor → fabric_getRandomSequence | "randomSequence" |  | — | default |
-| mixins | LootTableBuilderMixin | mc/forge-shared/1.21.x (1.21.11) | n.m.world.level.storage.loot.LootTable$Builder | no injectors; implements FabricLootTableBuilder; adds methods pool, apply, pools, modifyPools; @Unique methods self; @Shadow @Mutable pools, functions | | | | |
-| mixins | LootTableBuilderMixin | common26early (26.1.2,26.2) | n.m.world.level.storage.loot.LootTable$Builder | no injectors; implements FabricLootTableBuilder; adds methods pool, apply, pools, modifyPools; @Unique methods self; @Shadow @Mutable pools, functions | | | | |
-| mixins | LootTableBuilderMixin | 26.3 (26.3) | n.m.world.level.storage.loot.LootTable$Builder | no injectors; implements FabricLootTableBuilder; adds methods pool, apply, pools, modifyPools; @Unique methods self; @Shadow @Mutable pools | | | | |
+| mixins | LootTableAccessor | 26.4 (26.4) | n.m.world.level.storage.loot.LootTable | @Accessor → fabric_getPools | "pools" |  | — | default |
+| mixins | LootTableAccessor | 26.4 (26.4) | n.m.world.level.storage.loot.LootTable | @Accessor → fabric_getModifier | "modifier" |  | — | default |
+| mixins | LootTableAccessor | 26.4 (26.4) | n.m.world.level.storage.loot.LootTable | @Accessor → fabric_getRandomSequence | "randomSequence" |  | — | default |
+| mixins | LootTableBuilderMixin | mc/forge-shared/1.21.x (1.21.11) | n.m.world.level.storage.loot.LootTable$Builder | no injectors; implements FabricLootTableBuilder; adds methods pool, apply, pools, modifyPools; @Unique methods self; @Shadow @Mutable pools, functions |  |  |  |  |
+| mixins | LootTableBuilderMixin | common26early (26.1.2,26.2) | n.m.world.level.storage.loot.LootTable$Builder | no injectors; implements FabricLootTableBuilder; adds methods pool, apply, pools, modifyPools; @Unique methods self; @Shadow @Mutable pools, functions |  |  |  |  |
+| mixins | LootTableBuilderMixin | 26.3 (26.3) | n.m.world.level.storage.loot.LootTable$Builder | no injectors; implements FabricLootTableBuilder; adds methods pool, apply, pools, modifyPools; @Unique methods self; @Shadow @Mutable pools |  |  |  |  |
+| mixins | LootTableBuilderMixin | 26.4 (26.4) | n.m.world.level.storage.loot.LootTable$Builder | no injectors; implements FabricLootTableBuilder; adds methods pool, apply, pools, modifyPools; @Unique methods self; @Shadow @Mutable pools |  |  |  |  |
 | mixins | LootTableMixin | 1.21.11 (1.21.11) | n.m.world.level.storage.loot.LootTable prio=3000 | @WrapMethod → fabric$modifyDrops; implements FabricLootTable; adds methods fabric$setRegistryEntry; @Unique fields entry | "getRandomItemsRaw(Lnet/minecraft/world/level/storage/loot/LootContext;Ljava/util/function/Consumer;)V" |  | — | default |
-| mixins | LootTableMixin | common26 (26.1.2,26.2,26.3) | n.m.world.level.storage.loot.LootTable prio=3000 | @WrapMethod → fabric$modifyDrops; implements FabricLootTable; adds methods fabric$setHolder; @Unique fields holder | "getRandomItemsRaw(Lnet/minecraft/world/level/storage/loot/LootContext;Ljava/util/function/Consumer;)V" |  | — | default |
+| mixins | LootTableMixin | common26 (26.1.2,26.2,26.3,26.4) | n.m.world.level.storage.loot.LootTable prio=3000 | @WrapMethod → fabric$modifyDrops; implements FabricLootTable; adds methods fabric$setHolder; @Unique fields holder | "getRandomItemsRaw(Lnet/minecraft/world/level/storage/loot/LootContext;Ljava/util/function/Consumer;)V" |  | — | default |
 
 ### `mc/forge/common/src/testmod/resources/fabricated-forge-testmod.mixins.json`
 
-Versions: 1.21.11, 26.1.2, 26.2, 26.3 · package `io.github.cmdralph.fabricated.forgetest.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 1.21.11, 26.1.2, 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabricated.forgetest.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
-| mixins | MobBucketItemAccessor | mc/forge-shared/1.19.2-1.21.11 (1.21.11) | n.m.world.item.MobBucketItem | @Accessor → fabricatedtest$type | "field_7991" remap=false |  | — | default |
-| mixins | MobBucketItemAccessor | common26 (26.1.2,26.2,26.3) | n.m.world.item.MobBucketItem | @Accessor → fabricatedtest$type | "type" remap=false |  | — | default |
-| client | HudHooksMixin | 1.21.11 (1.21.11) | n.m.client.gui.Gui | @Inject → fabricatedForgeTest$atTheEnd | "render" | TAIL | — | default |
-| client | HudHooksMixin | 1.21.11 (1.21.11) | n.m.client.gui.Gui | @Inject → fabricatedForgeTest$atTheCrosshair | "render" | INVOKE `L…/Gui;renderCrosshair(L…/GuiGraphics;L…/DeltaTracker;)V` | — | default |
-| client | HudHooksMixin | 26.1.2 (26.1.2) | n.m.client.gui.Gui | @Inject → fabricatedForgeTest$atTheEnd | "extractRenderState" | TAIL | — | default |
-| client | HudHooksMixin | 26.1.2 (26.1.2) | n.m.client.gui.Gui | @Inject → fabricatedForgeTest$atTheCrosshair | "extractRenderState" | INVOKE `L…/Gui;extractCrosshair(L…/GuiGraphicsExtractor;L…/DeltaTracker;)V` | — | default |
-| client | HudHooksMixin | common26late (26.2,26.3) | n.m.client.gui.Hud | @Inject → fabricatedForgeTest$atTheEnd | "extractRenderState" | TAIL | — | default |
-| client | HudHooksMixin | common26late (26.2,26.3) | n.m.client.gui.Hud | @Inject → fabricatedForgeTest$atTheCrosshair | "extractRenderState" | INVOKE `L…/Hud;extractCrosshair(L…/GuiGraphicsExtractor;L…/DeltaTracker;)V` | — | default |
+| mixins | MobBucketItemAccessor | mc/forge-shared/1.19.2-1.21.11 (1.21.11,26.1.2,26.2,26.3,26.4) | n.m.world.item.MobBucketItem | @Accessor → fabricatedtest$type | "field_7991" remap=false |  | — | default |
+| client | HudHooksMixin | 1.21.11 (1.21.11,26.1.2,26.2,26.3,26.4) | n.m.client.gui.Gui | @Inject → fabricatedForgeTest$atTheEnd | "render" | TAIL | — | default |
+| client | HudHooksMixin | 1.21.11 (1.21.11,26.1.2,26.2,26.3,26.4) | n.m.client.gui.Gui | @Inject → fabricatedForgeTest$atTheCrosshair | "render" | INVOKE `L…/Gui;renderCrosshair(L…/GuiGraphics;L…/DeltaTracker;)V` | — | default |
 
-### `mc/forge/common26/src/main/resources/fabricated-forge-frapi.mixins.json`
+### `mc/forge/common26to263/src/main/resources/fabricated-forge-frapi.mixins.json`
 
 Versions: 26.1.2, 26.2, 26.3 · package `io.github.cmdralph.fabricated.forge.rendering.mixin` · required=true · defaultRequire=1 · plugin=`FrapiMixinPlugin` · overwrites.requireAnnotations=—
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
 | client | IndigoBlockRendererMixin | common26 (26.1.2,26.2,26.3) | fapi.impl.client.indigo.renderer.render.AltModelBlockRendererImpl (`targets`) (@Pseudo) | @Redirect → fabricated$guardEmit | "tesselateBlock" | INVOKE `L…/BlockStateModel;emitQuads(L…/QuadEmitter;L…/BlockAndTintGetter;L…/BlockPos;L…/BlockState;L…/RandomSource;L…/Predicate;)V` | — | default |
-| client | IndigoEmitterMixin | common26 (26.1.2,26.2,26.3) | fapi.impl.client.indigo.renderer.mesh.MutableQuadViewImpl (`targets`) (@Pseudo) | no injectors; implements FabricBlockRendering.TransformDepth; adds methods fabricated$transformDepth; @Shadow transformStack | | | | |
-| client | MultiPartModelMixin | common26 (26.1.2,26.2,26.3) | n.m.client.renderer.block.dispatch.multipart.MultiPartModel | @Inject → fabricated$keepShared; implements FabricBlockRendering.Composite; adds methods fabricated$state, fabricated$parts, fabricated$emitEach; @Shadow blockState; @Unique fields fabricated$shared, fabricated$state | "<init>" | RETURN | — | default |
-| client | MultiPartSharedStateMixin | common26 (26.1.2,26.2,26.3) | n.m.client.renderer.block.dispatch.multipart.MultiPartModel$SharedBakedState (`targets`) | no injectors; implements FabricBlockRendering.ModelSelector; adds methods fabricated$selectModels; @Shadow selectModels | | | | |
-| client | WeightedVariantsMixin | common26 (26.1.2,26.2,26.3) | n.m.client.renderer.block.dispatch.WeightedVariants | no injectors; implements FabricBlockRendering.Composite; adds methods fabricated$state, fabricated$parts, fabricated$emitEach; @Shadow list; @Unique fields fabricated$state | | | | |
+| client | IndigoEmitterMixin | common26 (26.1.2,26.2,26.3) | fapi.impl.client.indigo.renderer.mesh.MutableQuadViewImpl (`targets`) (@Pseudo) | no injectors; implements FabricBlockRendering.TransformDepth; adds methods fabricated$transformDepth; @Shadow transformStack |  |  |  |  |
+| client | MultiPartModelMixin | common26 (26.1.2,26.2,26.3) | n.m.client.renderer.block.model.multipart.MultiPartModel | @Inject → fabricated$keepShared; implements FabricBlockRendering.Composite; adds methods fabricated$state, fabricated$parts, fabricated$emitEach; @Shadow blockState; @Unique fields fabricated$shared, fabricated$state | "<init>" | RETURN | — | default |
+| client | MultiPartSharedStateMixin | common26 (26.1.2,26.2,26.3) | n.m.client.renderer.block.dispatch.multipart.MultiPartModel$SharedBakedState (`targets`) | no injectors; implements FabricBlockRendering.ModelSelector; adds methods fabricated$selectModels; @Shadow selectModels |  |  |  |  |
+| client | WeightedVariantsMixin | common26 (26.1.2,26.2,26.3) | n.m.client.resources.model.WeightedVariants | no injectors; implements FabricBlockRendering.Composite; adds methods fabricated$state, fabricated$parts, fabricated$emitEach; @Shadow list; @Unique fields fabricated$state |  |  |  |  |
 | client | EntityBlockModelMixin | common26 (26.1.2,26.2,26.3) | n.m.client.renderer.block.model.BlockStateModelWrapper prio=1100 | @Redirect → fabricated$guardEmit | "update" | INVOKE `L…/BlockStateModel;emitQuads(L…/QuadEmitter;L…/BlockAndTintGetter;L…/BlockPos;L…/BlockState;L…/RandomSource;L…/Predicate;)V` | — | require=0 |
 | client | ScreenEffectParticleMixin | common26early (26.1.2,26.2) | n.m.client.renderer.ScreenEffectRenderer | @Inject → fabricated$keepOverlayBlock; @Unique fields fabricated$overlay, fabricated$overlayLevel | "getOverlayBlock" | RETURN | — | default |
 | client | ScreenEffectParticleMixin | common26early (26.1.2,26.2) | n.m.client.renderer.ScreenEffectRenderer | @WrapOperation → fabricated$levelAwareMaterial | "renderScreenEffect", "submit" | INVOKE `L…/BlockStateModelSet;getParticleMaterial(L…/BlockState;)L…/Material$Baked;` | — | default |
 | client | ScreenEffectParticleMixin | 26.3 (26.3) | n.m.client.renderer.extract.LevelExtractor | @WrapOperation → fabricated$keepOverlayBlock; @Unique fields fabricated$overlayState, fabricated$overlayPos, fabricated$overlayLevel | "getOverlayBlock" | INVOKE `L…/BlockState;isViewBlocking(L…/BlockGetter;L…/BlockPos;L…/AABB;)Z` | — | default |
 | client | ScreenEffectParticleMixin | 26.3 (26.3) | n.m.client.renderer.extract.LevelExtractor | @WrapOperation → fabricated$levelAwareMaterial | "extractPlayerState" | INVOKE `L…/BlockStateModelSet;getParticleMaterial(L…/BlockState;)L…/Material$Baked;` | — | default |
-| client | BlockMarkerParticleMixin | common26 (26.1.2,26.2,26.3) | n.m.client.particle.BlockMarker | @Redirect → fabricated$levelAwareMaterial | "<init>(Lnet/minecraft/client/multiplayer/ClientLevel;DDDLnet/minecraft/world/level/block/state/BlockState;)V" | INVOKE `L…/BlockStateModel;particleMaterial(L…/ModelData;)L…/Material$Baked;` | — | default |
-| client | TerrainParticleSpriteMixin | common26 (26.1.2,26.2,26.3) | n.m.client.particle.TerrainParticle | @WrapOperation → fabricated$levelAwareMaterial | "updateSprite" | INVOKE `L…/BlockStateModel;particleMaterial(L…/ModelData;)L…/Material$Baked;` @Local | — | default |
-| client | ParticleLevelAccessor | common26 (26.1.2,26.2,26.3) | n.m.client.particle.Particle | @Accessor → fabricated$level | "level" |  | — | default |
-| client | BlockStateModelDefaultMixin | common26 (26.1.2, 26.2, 26.3) | n.m.client.renderer.block.model.BlockStateModel | no injectors; adds the default method emitQuads (a model without its own collects its parts with Forge's model data and the level) | | | | |
+| client | BlockMarkerParticleMixin | common26to263 (26.1.2,26.2,26.3) | n.m.client.particle.BlockMarker | @Redirect → fabricated$levelAwareMaterial | "<init>(Lnet/minecraft/client/multiplayer/ClientLevel;DDDLnet/minecraft/world/level/block/state/BlockState;)V" | INVOKE `L…/BlockStateModel;particleMaterial(L…/ModelData;)L…/Material$Baked;` | — | default |
+| client | TerrainParticleSpriteMixin | common26to263 (26.1.2,26.2,26.3) | n.m.client.particle.TerrainParticle | @WrapOperation → fabricated$levelAwareMaterial | "updateSprite" | INVOKE `L…/BlockStateModel;particleMaterial(L…/ModelData;)L…/Material$Baked;` @Local | — | default |
+| client | ParticleLevelAccessor | common26to263 (26.1.2,26.2,26.3) | n.m.client.particle.Particle | @Accessor → fabricated$level | "level" |  | — | default |
+| client | BlockStateModelDefaultMixin | common26 (26.1.2,26.2,26.3) | n.m.client.renderer.block.model.BlockStateModel | no injectors; adds the default method emitQuads (a model without its own collects its parts with Forge's model data and the level) |  |  |  |  |
+
+### `mc/forge/26.4/src/main/resources/fabricated-forge-frapi.mixins.json`
+
+Versions: 26.4 · package `io.github.cmdralph.fabricated.forge.rendering.mixin` · required=true · defaultRequire=1 · plugin=`FrapiMixinPlugin` · overwrites.requireAnnotations=—
+
+| Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
+|---|---|---|---|---|---|---|---|---|
+| client | IndigoBlockRendererMixin | common26 (26.4) | fapi.impl.client.indigo.renderer.render.AltModelBlockRendererImpl (`targets`) (@Pseudo) | @Redirect → fabricated$guardEmit | "tesselateBlock" | INVOKE `L…/BlockStateModel;emitQuads(L…/QuadEmitter;L…/BlockAndTintGetter;L…/BlockPos;L…/BlockState;L…/RandomSource;L…/Predicate;)V` | — | default |
+| client | IndigoEmitterMixin | common26 (26.4) | fapi.impl.client.indigo.renderer.mesh.MutableQuadViewImpl (`targets`) (@Pseudo) | no injectors; implements FabricBlockRendering.TransformDepth; adds methods fabricated$transformDepth; @Shadow transformStack |  |  |  |  |
+| client | MultiPartModelMixin | common26 (26.4) | n.m.client.renderer.block.model.multipart.MultiPartModel | @Inject → fabricated$keepShared; implements FabricBlockRendering.Composite; adds methods fabricated$state, fabricated$parts, fabricated$emitEach; @Shadow blockState; @Unique fields fabricated$shared, fabricated$state | "<init>" | RETURN | — | default |
+| client | MultiPartSharedStateMixin | common26 (26.4) | n.m.client.renderer.block.dispatch.multipart.MultiPartModel$SharedBakedState (`targets`) | no injectors; implements FabricBlockRendering.ModelSelector; adds methods fabricated$selectModels; @Shadow selectModels |  |  |  |  |
+| client | MultiPartFirstModelMixin | 26.4 (26.4) | n.m.client.renderer.block.dispatch.multipart.MultiPartModel$SharedBakedState (`targets`) | no injectors; implements MultiPartFirstModel; adds methods fabricated$firstModel (the model of the first selector); @Shadow selectors | | | | |
+| client | MultiPartParticleMixin | 26.4 (26.4) | n.m.client.renderer.block.dispatch.multipart.MultiPartModel | @Inject → fabricated$keepFirst; @Unique fields fabricated$first | "<init>" | RETURN | — | default |
+| client | MultiPartParticleMixin | 26.4 (26.4) | n.m.client.renderer.block.dispatch.multipart.MultiPartModel | @Inject → fabricated$firstSelectorsMaterial (cancellable; the first selector's model gives the particle material, as on Fabric, where Forge asks the first one selected and throws when none is) | "particleMaterial(Lnet/minecraft/client/renderer/block/BlockAndTintGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Lnet/minecraft/client/resources/model/sprite/Material$Baked;" | HEAD | — | default |
+| client | WeightedVariantsMixin | common26 (26.4) | n.m.client.resources.model.WeightedVariants | no injectors; implements FabricBlockRendering.Composite; adds methods fabricated$state, fabricated$parts, fabricated$emitEach; @Shadow list; @Unique fields fabricated$state |  |  |  |  |
+| client | EntityBlockModelMixin | common26 (26.4) | n.m.client.renderer.block.model.BlockStateModelWrapper prio=1100 | @Redirect → fabricated$guardEmit | "update" | INVOKE `L…/BlockStateModel;emitQuads(L…/QuadEmitter;L…/BlockAndTintGetter;L…/BlockPos;L…/BlockState;L…/RandomSource;L…/Predicate;)V` | — | require=0 |
+| client | ScreenEffectParticleMixin | 26.4 (26.4) | n.m.client.renderer.extract.LevelExtractor | @WrapOperation → fabricated$keepOverlayBlock; @Unique fields fabricated$overlayState, fabricated$overlayPos, fabricated$overlayLevel | "/^lambda\$getOverlayBlock\$\d+$/" | INVOKE `L…/BlockState;isViewBlocking(L…/BlockGetter;L…/BlockPos;L…/AABB;)Z` | — | default |
+| client | ScreenEffectParticleMixin | 26.4 (26.4) | n.m.client.renderer.extract.LevelExtractor | @WrapOperation → fabricated$levelAwareMaterial (the screen effect takes the level-aware particle material of any block model) | "extractPlayerState" | INVOKE `L…/BlockStateModelSet;getParticleMaterial(L…/BlockState;)L…/Material$Baked;` | — | default |
+| client | BlockStateModelDefaultMixin | common26 (26.4) | n.m.client.renderer.block.model.BlockStateModel | no injectors; adds the default method emitQuads (a model without its own collects its parts with Forge's model data and the level) |  |  |  |  |
 
 ### `mc/forge/common26/src/main/resources/fabricated-forge-screen-chars.mixins.json`
 
-Versions: 26.1.2, 26.2, 26.3 · package `io.github.cmdralph.fabricated.forge.screen.chars.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 26.1.2, 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabricated.forge.screen.chars.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
-| client | ForgeHooksClientCharTypedMixin | common26 (26.1.2,26.2,26.3) | forge.client.ForgeHooksClient | @WrapOperation → fabricated$charTyped | "onScreenCharTyped(Lnet/minecraft/client/gui/screens/Screen;Lnet/minecraft/client/input/CharacterEvent;)Z" | INVOKE `L…/Screen;charTyped(L…/CharacterEvent;)Z` | — | default |
+| client | ForgeHooksClientCharTypedMixin | common26 (26.1.2,26.2,26.3,26.4) | forge.client.ForgeHooksClient | @WrapOperation → fabricated$charTyped | "onScreenCharTyped(Lnet/minecraft/client/gui/screens/Screen;Lnet/minecraft/client/input/CharacterEvent;)Z" | INVOKE `L…/Screen;charTyped(L…/CharacterEvent;)Z` | — | default |
 
-### `mc/forge/common26/src/main/resources/fabricated-keymapping.mixins.json`
+### `mc/forge/common26early/src/main/resources/fabricated-keymapping.mixins.json`
 
-Versions: 26.1.2, 26.2, 26.3 · package `net.fabricmc.fabric.mixin.client.keymapping` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
-
-| Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
-|---|---|---|---|---|---|---|---|---|
-| client | KeyMappingCategoryMixin | common26 (26.1.2,26.2,26.3) | n.m.client.KeyMapping$Category | @Inject → onReturnRegister; @Shadow SORT_ORDER | "register(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/KeyMapping$Category;" | RETURN | — | default |
-
-### `mc/forge/common26/src/testmodfrapi/resources/fabricated-testmod-frapi-forge.mixins.json`
-
-Versions: 26.1.2, 26.2, 26.3 · package `io.github.cmdralph.fabricated.testmod.frapi.forgemixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
+Versions: 26.1.2, 26.2 · package `net.fabricmc.fabric.mixin.client.keymapping` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
-| client | KeyboardHandlerInvoker | common26 (26.1.2,26.2,26.3) | n.m.client.KeyboardHandler | @Invoker → invokeKeyPress | "(from the name)" |  | — | default |
-| client | KeyboardHandlerInvoker | common26 (26.1.2,26.2,26.3) | n.m.client.KeyboardHandler | @Invoker → invokeCharTyped | "(from the name)" |  | — | default |
-| client | MouseHandlerInvoker | common26 (26.1.2,26.2,26.3) | n.m.client.MouseHandler | @Invoker → invokeOnButton | "(from the name)" |  | — | default |
-| client | OverlayProbeMixin | common26 (26.1.2,26.2,26.3) | n.m.client.renderer.extract.LevelExtractor (`targets`) (@Pseudo) | @Inject → fabricatedTest$extracting | "extractPlayerState" | HEAD | — | require=0 |
-| client | OverlayProbeMixin | common26 (26.1.2,26.2,26.3) | n.m.client.renderer.extract.LevelExtractor (`targets`) (@Pseudo) | @Inject → fabricatedTest$lookingUp | "getOverlayBlock" | HEAD | — | require=0 |
-| client | OverlayProbeMixin | common26 (26.1.2,26.2,26.3) | n.m.client.renderer.extract.LevelExtractor (`targets`) (@Pseudo) | @Inject → fabricatedTest$overlayFound | "getOverlayBlock" | RETURN | — | require=0 |
-| client | ScreenClickWrapperMixin | common26 (26.1.2,26.2,26.3) | n.m.client.MouseHandler | @WrapOperation → fabricatedTest$clicked, fabricatedTest$released (wrappers of the screen's mouseClicked and mouseReleased, as Architectury's; pre-flight points them at Forge's ForgeEventFactoryClient hooks, which take the mouse's position too, through bridges putting it back, LAMBDA-14) | "onButton" | INVOKE `L…/Screen;mouseClicked(L…/MouseButtonEvent;Z)Z`, `L…/Screen;mouseReleased(L…/MouseButtonEvent;)Z` | — | default |
+| client | KeyMappingCategoryMixin | common26 (26.1.2,26.2) | n.m.client.KeyMapping$Category | @Inject → onReturnRegister; @Shadow SORT_ORDER | "register(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/KeyMapping$Category;" | RETURN | — | default |
+
+### `mc/forge/common263/src/main/resources/fabricated-keymapping-context.mixins.json`
+
+Versions: 26.3, 26.4 · package `net.fabricmc.fabric.mixin.client.keymapping` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+
+| Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
+|---|---|---|---|---|---|---|---|---|
+| client | KeyMappingCategoryMixin | common26 (26.3,26.4) | n.m.client.KeyMapping$Category | @Inject → onReturnRegister; @Shadow SORT_ORDER | "register(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/KeyMapping$Category;" | RETURN | — | default |
+| client | KeyMappingMixin | common263 (26.3,26.4) | n.m.client.KeyMapping | @WrapOperation → fabricated$releaseReachesEveryMapping (static: a release reaches every mapping of the key, a press only those whose context is active); implements KeyMappingExtensions; adds methods fabric_getContext, fabric_getConflictContext, fabric_setContext, fabric_setConflictContext; @Shadow clickCount; @Unique fields context, conflictContext | "set" | INVOKE `L…/KeyMapping;forAllKeyMappings(L…/InputConstants$Key;L…/Consumer;)V` | — | default |
+| client | KeyMappingMixin | common263 (26.3,26.4) | n.m.client.KeyMapping | @ModifyExpressionValue → isDownInContext | "isDown" | FIELD `L…/KeyMapping;isDown:Z` | — | default |
+| client | KeyMappingMixin | common263 (26.3,26.4) | n.m.client.KeyMapping | @Inject → consumeClickInContext (cancellable) | "consumeClick" | HEAD | — | default |
+| client | KeyMappingMixin | common263 (26.3,26.4) | n.m.client.KeyMapping | @ModifyReturnValue → conflictsInContext | "same" | RETURN | — | default |
+| client | KeyMappingLookupMixin | common263 (26.3,26.4) | forge.client.settings.KeyMappingLookup | @WrapOperation → fabricated$onlyActiveContexts (Forge's pick of the mappings of a key takes only those whose context is active) | "getAll" | INVOKE `L…/KeyMapping;isActiveAndMatches(L…/InputConstants$Key;)Z` | — | default |
+| client | KeyMappingAccessor | common263 (26.3,26.4) | n.m.client.KeyMapping | @Accessor → fabricated$isDown | "isDown" |  | — | default |
+| client | KeyboardHandlerMixin | common263 (26.3,26.4) | n.m.client.KeyboardHandler | @WrapOperation → setNativeKeyMappings (on a screen a press sets the mappings without their context) | "keyPress" | INVOKE `L…/KeyMapping;set(L…/InputConstants$Key;Z)V`  sugar:@Local(name = "screen") | — | default |
+| client | KeyboardHandlerMixin | common263 (26.3,26.4) | n.m.client.KeyboardHandler | @WrapOperation → clickNativeKeyMappings | "keyPress" | INVOKE `L…/KeyMapping;click(L…/InputConstants$Key;)V`  sugar:@Local(name = "screen") | — | default |
+| client | KeyboardHandlerMixin | common263 (26.3,26.4) | n.m.client.KeyboardHandler | @Inject → releaseScreenKeyMappings | "keyPress" | INVOKE `L…/FramerateLimitTracker;onInputReceived()V` shift=At.Shift.AFTER | — | default |
+| client | MouseHandlerMixin | common263 (26.3,26.4) | n.m.client.MouseHandler | @Inject → trackScreenInput | "onButton" | INVOKE `L…/FramerateLimitTracker;onInputReceived()V` shift=At.Shift.AFTER  sugar:@Share("screenInput") | — | default |
+| client | MouseHandlerMixin | common263 (26.3,26.4) | n.m.client.MouseHandler | @WrapOperation → setNativeKeyMappings | "onButton" | INVOKE `L…/KeyMapping;set(L…/InputConstants$Key;Z)V`  sugar:@Share("screenInput") | — | default |
+| client | MouseHandlerMixin | common263 (26.3,26.4) | n.m.client.MouseHandler | @WrapOperation → clickNativeKeyMappings | "onButton" | INVOKE `L…/KeyMapping;click(L…/InputConstants$Key;)V`  sugar:@Share("screenInput") | — | default |
+| client | OptionsMixin | common263 (26.3,26.4) | n.m.client.Options | @Inject → loadHook (the game's global keys get the context `ALL`); @Unique methods setGlobalConflictContext | "load()V" | HEAD | — | default |
+| client | ToggleKeyMappingMixin | common263 (26.3,26.4) | n.m.client.ToggleKeyMapping | @WrapOperation → preserveToggleState | "release" | INVOKE `L…/ToggleKeyMapping;isDown()Z` | — | default |
+| client | ToggleKeyMappingMixin | common263 (26.3,26.4) | n.m.client.ToggleKeyMapping | @ModifyReturnValue → fabricated$isDownInContext | "isDown" | RETURN | — | default |
 
 ### `mc/forge/common26early/src/main/resources/fabricated-forge-loot.mixins.json`
 
@@ -1928,6 +2058,20 @@ Versions: 26.1.2, 26.2 · package `io.github.cmdralph.fabricated.forge.loot.mixi
 | mixins | LoadingRegistriesMixin | common26early (26.1.2,26.2) | n.m.server.ReloadableServerRegistries | @WrapOperation → fabricated$noteLoadingRegistries | "reload" | INVOKE `L…/HolderLookup$Provider;createSerializationContext(L…/DynamicOps;)L…/RegistryOps;` | — | default |
 | mixins | ReloadableServerRegistriesMixin | mc/forge-shared/1.21.1+ (26.1.2,26.2) | n.m.server.ReloadableServerRegistries | @ModifyVariable → fabricated$startReload | "reload" | HEAD | — | default |
 | mixins | ReloadableServerRegistriesMixin | mc/forge-shared/1.21.1+ (26.1.2,26.2) | n.m.server.ReloadableServerRegistries | @ModifyReturnValue → fabricated$afterReload | "reload" | RETURN | — | default |
+
+### `mc/forge/common26/src/testmodfrapi/resources/fabricated-testmod-frapi-forge.mixins.json`
+
+Versions: 26.1.2, 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabricated.testmod.frapi.forgemixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
+
+| Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
+|---|---|---|---|---|---|---|---|---|
+| client | KeyboardHandlerInvoker | common26 (26.1.2,26.2,26.3,26.4) | n.m.client.KeyboardHandler | @Invoker → invokeKeyPress | "(from the name)" |  | — | default |
+| client | KeyboardHandlerInvoker | common26 (26.1.2,26.2,26.3,26.4) | n.m.client.KeyboardHandler | @Invoker → invokeCharTyped | "(from the name)" |  | — | default |
+| client | MouseHandlerInvoker | common26 (26.1.2,26.2,26.3,26.4) | n.m.client.MouseHandler | @Invoker → invokeOnButton | "(from the name)" |  | — | default |
+| client | OverlayProbeMixin | common26 (26.1.2,26.2,26.3,26.4) | n.m.client.renderer.extract.LevelExtractor (`targets`) (@Pseudo) | @Inject → fabricatedTest$extracting | "extractPlayerState" | HEAD | — | require=0 |
+| client | OverlayProbeMixin | common26 (26.1.2,26.2,26.3,26.4) | n.m.client.renderer.extract.LevelExtractor (`targets`) (@Pseudo) | @Inject → fabricatedTest$lookingUp | "getOverlayBlock" | HEAD | — | require=0 |
+| client | OverlayProbeMixin | common26 (26.1.2,26.2,26.3,26.4) | n.m.client.renderer.extract.LevelExtractor (`targets`) (@Pseudo) | @Inject → fabricatedTest$overlayFound | "getOverlayBlock" | RETURN | — | require=0 |
+| client | ScreenClickWrapperMixin | common26 (26.1.2,26.2,26.3,26.4) | n.m.client.MouseHandler | @WrapOperation → fabricatedTest$clicked, fabricatedTest$released (wrappers of the screen's mouseClicked and mouseReleased, as Architectury's; pre-flight points them at Forge's ForgeEventFactoryClient hooks, which take the mouse's position too, through bridges putting it back, LAMBDA-14) | "onButton" | INVOKE `L…/Screen;mouseClicked(L…/MouseButtonEvent;Z)Z`, `L…/Screen;mouseReleased(L…/MouseButtonEvent;)Z` | — | default |
 
 ## Forge 43 and 47 (`forge-legacy`): 160 mixins in 20 configs
 
@@ -2160,8 +2304,8 @@ Versions: 1.19.2 · package `io.github.cmdralph.fabricated.forge.mixin` · requi
 | mixins | IngredientForgeNetworkMixin | mc/forge-legacy/common (1.19.2) | n.m.world.item.crafting.Ingredient prio=900 | @Inject → fabricated$forgeIngredient | "fromNetwork" | HEAD cancellable=true | — | default |
 | mixins | LanguageHookVanillaReaderMixin | mc/forge-legacy/common (1.19.2) | forge.server.LanguageHook | @Inject → fabricated$vanillaReader; @Shadow modTable | "loadLocaleData(Ljava/io/InputStream;)V" | HEAD cancellable=true | — | default |
 | mixins | ShapedRecipeUtilCraftingSizeMixin | mc/forge-legacy/common (1.19.2) | io.github.fabricators_of_create.porting_lib.util.ShapedRecipeUtil (`targets`) (@Pseudo) | @Inject → fabricated$forgeCraftingSize | "setCraftingSize" | TAIL | — | require=0 |
-| mixins | BucketItemEarlyFluidMixin | mc/forge-shared (1.19.2) | n.m.world.item.BucketItem | @WrapOperation → fabricated$delegateIfRegistered; @Shadow @Mutable fluidSupplier | "<init>(Lnet/minecraft/world/level/material/Fluid;Lnet/minecraft/world/item/Item$Properties;)V" | INVOKE `L…/IForgeRegistry;getDelegateOrThrow(L…/Object;)L…/Holder$Reference;` | — | default |
-| mixins | BucketItemEarlyFluidMixin | mc/forge-shared (1.19.2) | n.m.world.item.BucketItem | @Inject → fabricated$fluidItselfIfUnregistered | "<init>(Lnet/minecraft/world/level/material/Fluid;Lnet/minecraft/world/item/Item$Properties;)V" | TAIL | — | default |
+| mixins | BucketItemEarlyFluidMixin | mc/forge-shared/1.19.2-26.3 (1.19.2) | n.m.world.item.BucketItem | @WrapOperation → fabricated$delegateIfRegistered; @Shadow @Mutable fluidSupplier | "<init>(Lnet/minecraft/world/level/material/Fluid;Lnet/minecraft/world/item/Item$Properties;)V" | INVOKE `L…/IForgeRegistry;getDelegateOrThrow(L…/Object;)L…/Holder$Reference;` | — | default |
+| mixins | BucketItemEarlyFluidMixin | mc/forge-shared/1.19.2-26.3 (1.19.2) | n.m.world.item.BucketItem | @Inject → fabricated$fluidItselfIfUnregistered | "<init>(Lnet/minecraft/world/level/material/Fluid;Lnet/minecraft/world/item/Item$Properties;)V" | TAIL | — | default |
 | mixins | BlockItemEarlyBlockMixin | mc/forge-legacy/common (1.19.2) | n.m.world.item.BlockItem | @WrapOperation → fabricated$delegateIfRegistered; @Shadow block | "getBlock" | INVOKE `L…/IForgeRegistry;getDelegateOrThrow(L…/Object;)L…/Holder$Reference;` | — | default |
 | mixins | BlockItemEarlyBlockMixin | mc/forge-legacy/common (1.19.2) | n.m.world.item.BlockItem | @WrapOperation → fabricated$blockItselfIfUnregistered | "getBlock" | INVOKE `L…/Holder$Reference;get()L…/Object;` | — | default |
 | mixins | ItemStackEarlyItemMixin | mc/forge-legacy/common (1.19.2) | n.m.world.item.ItemStack | @WrapOperation → fabricated$holderIfUnregistered (an item not registered yet: its own holder) | "<init>(Lnet/minecraft/world/level/ItemLike;ILnet/minecraft/nbt/CompoundTag;)V" remap=false | INVOKE `L…/IForgeRegistry;getDelegateOrThrow(L…/Object;)L…/Holder$Reference;` | — | default |
@@ -2217,8 +2361,8 @@ Versions: 1.20.1 · package `io.github.cmdralph.fabricated.forge.mixin` · requi
 | mixins | ForgeRegistryEntryAddedMixin | mc/forge-shared/1.20.1-1.21.1 (1.20.1) | forge.registries.ForgeRegistry | @WrapMethod → fabricated$entryAdded; @Unique methods fabricated$self, fabricated$fire | "register(Lnet/minecraft/resources/ResourceLocation;Ljava/lang/Object;)V" |  | — | default |
 | mixins | ForgeRegistryEntryAddedMixin | mc/forge-shared/1.20.1-1.21.1 (1.20.1) | forge.registries.ForgeRegistry | @WrapMethod → fabricated$entryAddedWithId | "register(ILnet/minecraft/resources/ResourceLocation;Ljava/lang/Object;)V" |  | — | default |
 | mixins | ForgeRegistryRekeyMixin | mc/forge-shared (1.20.1) | forge.registries.ForgeRegistry | @Inject → fabricated$rekeyChangedValues (an entry whose value its map no longer finds, its equality changed since it was registered, is put again before the snapshot, REG-14); @Shadow ids, names, keys, owners; @Unique methods fabricated$rekey | "makeSnapshot" | HEAD | — | default |
-| mixins | BuiltInRegistriesFreezeMixin | mc/forge-shared/1.20.1+ (1.20.1) | n.m.core.registries.BuiltInRegistries | @WrapOperation → fabricated$freezeAfterMainEntrypoints | "bootStrap" | INVOKE `L…/BuiltInRegistries;freeze()V` | — | default |
-| mixins | BuiltInRegistriesInvoker | mc/forge-shared/1.20.1+ (1.20.1) | n.m.core.registries.BuiltInRegistries | @Invoker → fabricated$freeze | "freeze" |  | — | default |
+| mixins | BuiltInRegistriesFreezeMixin | mc/forge-shared/1.20.1-26.3 (1.20.1) | n.m.core.registries.BuiltInRegistries | @WrapOperation → fabricated$freezeAfterMainEntrypoints | "bootStrap" | INVOKE `L…/BuiltInRegistries;freeze()V` | — | default |
+| mixins | BuiltInRegistriesInvoker | mc/forge-shared/1.20.1-26.3 (1.20.1) | n.m.core.registries.BuiltInRegistries | @Invoker → fabricated$freeze | "freeze" |  | — | default |
 | mixins | BuiltInRegistriesValidateMixin | 1.20.1 (1.20.1) | n.m.core.registries.BuiltInRegistries | @ModifyArg → fabricated$passOverEmptyForgeRegistries | "validate" | INVOKE `L…/Registry;forEach(L…/Consumer;)V` | — | default |
 | mixins | GameDataFreezeMixin | mc/forge-legacy/common (1.20.1) | forge.registries.GameData | @Inject → fabricated$freezeBuiltInRegistries | "freezeData" | HEAD | — | default |
 | mixins | CraftingHelperFabricConditionsMixin | mc/forge-legacy/common (1.20.1) | forge.common.crafting.CraftingHelper | @Inject → fabricated$fabricCondition; @Shadow conditions | "getCondition" | HEAD cancellable=true | — | default |
@@ -2227,8 +2371,8 @@ Versions: 1.20.1 · package `io.github.cmdralph.fabricated.forge.mixin` · requi
 | mixins | LanguageHookVanillaReaderMixin | mc/forge-legacy/common (1.20.1) | forge.server.LanguageHook | @Inject → fabricated$vanillaReader; @Shadow modTable | "loadLocaleData(Ljava/io/InputStream;)V" | HEAD cancellable=true | — | default |
 | mixins | ShapedRecipeUtilCraftingSizeMixin | mc/forge-legacy/common (1.20.1) | io.github.fabricators_of_create.porting_lib.util.ShapedRecipeUtil (`targets`) (@Pseudo) | @Inject → fabricated$forgeCraftingSize | "setCraftingSize" | TAIL | — | require=0 |
 | mixins | TagFileRemoveMixin | 1.20.1 (1.20.1) | n.m.tags.TagFile | @ModifyExpressionValue → fabricated$readFabricRemove | "<clinit>" | INVOKE `L…/RecordCodecBuilder;create(L…/Function;)L…/Codec;` | — | default |
-| mixins | BucketItemEarlyFluidMixin | mc/forge-shared (1.20.1) | n.m.world.item.BucketItem | @WrapOperation → fabricated$delegateIfRegistered; @Shadow @Mutable fluidSupplier | "<init>(Lnet/minecraft/world/level/material/Fluid;Lnet/minecraft/world/item/Item$Properties;)V" | INVOKE `L…/IForgeRegistry;getDelegateOrThrow(L…/Object;)L…/Holder$Reference;` | — | default |
-| mixins | BucketItemEarlyFluidMixin | mc/forge-shared (1.20.1) | n.m.world.item.BucketItem | @Inject → fabricated$fluidItselfIfUnregistered | "<init>(Lnet/minecraft/world/level/material/Fluid;Lnet/minecraft/world/item/Item$Properties;)V" | TAIL | — | default |
+| mixins | BucketItemEarlyFluidMixin | mc/forge-shared/1.19.2-26.3 (1.20.1) | n.m.world.item.BucketItem | @WrapOperation → fabricated$delegateIfRegistered; @Shadow @Mutable fluidSupplier | "<init>(Lnet/minecraft/world/level/material/Fluid;Lnet/minecraft/world/item/Item$Properties;)V" | INVOKE `L…/IForgeRegistry;getDelegateOrThrow(L…/Object;)L…/Holder$Reference;` | — | default |
+| mixins | BucketItemEarlyFluidMixin | mc/forge-shared/1.19.2-26.3 (1.20.1) | n.m.world.item.BucketItem | @Inject → fabricated$fluidItselfIfUnregistered | "<init>(Lnet/minecraft/world/level/material/Fluid;Lnet/minecraft/world/item/Item$Properties;)V" | TAIL | — | default |
 | mixins | BlockItemEarlyBlockMixin | mc/forge-legacy/common (1.20.1) | n.m.world.item.BlockItem | @WrapOperation → fabricated$delegateIfRegistered; @Shadow block | "getBlock" | INVOKE `L…/IForgeRegistry;getDelegateOrThrow(L…/Object;)L…/Holder$Reference;` | — | default |
 | mixins | BlockItemEarlyBlockMixin | mc/forge-legacy/common (1.20.1) | n.m.world.item.BlockItem | @WrapOperation → fabricated$blockItselfIfUnregistered | "getBlock" | INVOKE `L…/Holder$Reference;get()L…/Object;` | — | default |
 | mixins | ItemStackEarlyItemMixin | mc/forge-legacy/common (1.20.1) | n.m.world.item.ItemStack | @WrapOperation → fabricated$holderIfUnregistered (an item not registered yet: its own holder) | "<init>(Lnet/minecraft/world/level/ItemLike;ILnet/minecraft/nbt/CompoundTag;)V" remap=false | INVOKE `L…/IForgeRegistry;getDelegateOrThrow(L…/Object;)L…/Holder$Reference;` | — | default |
@@ -2328,7 +2472,7 @@ Versions: 1.20.1 · package `io.github.cmdralph.fabricated.testmod.frapi.mixin` 
 
 ## Forge 52 (`forge`): 76 mixins in 15 configs
 
-Minecraft 1.21.1, in Mojang's names without a refmap, as on Forge 61 to 66. The mixins come from `mc/forge-shared` and its
+Minecraft 1.21.1, in Mojang's names without a refmap, as on Forge 61 to 67. The mixins come from `mc/forge-shared` and its
 groups, as the source column says, but `NamespacedWrapperAliasMixin`, over 1.21.1's lookups, `LoadingRegistriesMixin`, on
 1.21.1's tagless wrapper of the registries, `LiquidBlockRendererSpritesMixin`, Forge 52's fluid sprites (FLUID-4), the
 item hooks Forge 52 names its own way (ITEM-1), the renderer seams in its section compiler and piston renderer and on
@@ -2373,16 +2517,16 @@ Versions: 1.21.1 · package `io.github.cmdralph.fabricated.forge.mixin` · requi
 | mixins | ForgeRegistryEntryAddedMixin | mc/forge-shared/1.20.1-1.21.1 (1.21.1) | forge.registries.ForgeRegistry | @WrapMethod → fabricated$entryAdded; @Unique methods fabricated$self, fabricated$fire | "register(Lnet/minecraft/resources/ResourceLocation;Ljava/lang/Object;)V" |  | — | default |
 | mixins | ForgeRegistryEntryAddedMixin | mc/forge-shared/1.20.1-1.21.1 (1.21.1) | forge.registries.ForgeRegistry | @WrapMethod → fabricated$entryAddedWithId | "register(ILnet/minecraft/resources/ResourceLocation;Ljava/lang/Object;)V" |  | — | default |
 | mixins | ForgeRegistryRekeyMixin | mc/forge-shared (1.21.1) | forge.registries.ForgeRegistry | @Inject → fabricated$rekeyChangedValues (an entry whose value its map no longer finds, its equality changed since it was registered, is put again before the snapshot, REG-14); @Shadow ids, names, keys, owners; @Unique methods fabricated$rekey | "makeSnapshot" | HEAD | — | default |
-| mixins | BuiltInRegistriesFreezeMixin | mc/forge-shared/1.20.1+ (1.21.1) | n.m.core.registries.BuiltInRegistries | @WrapOperation → fabricated$freezeAfterMainEntrypoints | "bootStrap" | INVOKE `L…/BuiltInRegistries;freeze()V` | — | default |
-| mixins | BuiltInRegistriesInvoker | mc/forge-shared/1.20.1+ (1.21.1) | n.m.core.registries.BuiltInRegistries | @Invoker → fabricated$freeze | "freeze" |  | — | default |
+| mixins | BuiltInRegistriesFreezeMixin | mc/forge-shared/1.20.1-26.3 (1.21.1) | n.m.core.registries.BuiltInRegistries | @WrapOperation → fabricated$freezeAfterMainEntrypoints | "bootStrap" | INVOKE `L…/BuiltInRegistries;freeze()V` | — | default |
+| mixins | BuiltInRegistriesInvoker | mc/forge-shared/1.20.1-26.3 (1.21.1) | n.m.core.registries.BuiltInRegistries | @Invoker → fabricated$freeze | "freeze" |  | — | default |
 | mixins | GameDataFreezeMixin | mc/forge-shared/1.21.1+ (1.21.1) | forge.registries.GameData | @Inject → fabricated$freezeBuiltInRegistries | "freezeData" | HEAD | — | default |
 | mixins | TagFileRemoveMixin | mc/forge-shared/1.21.1+ (1.21.1) | n.m.tags.TagFile | @Inject → fabricated$readFabricRemove; @Shadow @Mutable CODEC | "<clinit>" | TAIL | — | default |
 | mixins | IngredientNetworkCodecMixin | 1.21.1 (1.21.1) | n.m.world.item.crafting.Ingredient | @Inject → fabricated$sendAsUpstream (a Fabric mod's own ingredient in 1.21.1's vanilla form, which Forge 52 keeps no codec of, NET-13); @Shadow @Mutable CONTENTS_STREAM_CODEC | "<clinit>" | TAIL | — | default |
 | mixins | IngredientJsonCodecMixin | 1.21.1 (1.21.1) | n.m.world.item.crafting.Ingredient | @WrapOperation → fabricated$writeAsUpstream (a Fabric mod's own ingredient written as JSON by vanilla's codec, with Fabric API's custom form upstream's hook gives it, for CODEC and CODEC_NONEMPTY, CORPUS-115) | "<clinit>" | INVOKE `L…/ForgeHooks;enhanceIngredientCodec(L…/Codec;)L…/Codec;` remap=false | — | default (2 calls) |
 | mixins | ForgePayloadEncodeMixin | mc/forge-shared/1.21.1+ (1.21.1) | n.m.network.protocol.common.custom.CustomPacketPayload$1 (`targets`) | @WrapOperation → fabricated$writeForgePayload | "writeCap" | INVOKE `L…/StreamCodec;encode(L…/Object;L…/Object;)V` | — | default |
 | mixins | ResourcePackLoaderKnownPackMixin | mc/forge-shared/1.21.1+ (1.21.1) | forge.resource.ResourcePackLoader | @ModifyArg → fabricated$knownPack (a Fabric mod's pack gets Fabric API's known-pack identity, PACK-10) | "findPacks" | INVOKE `L…/PackLocationInfo;<init>(L…/String;L…/Component;L…/PackSource;L…/Optional;)V` index=3 | 0 | default |
-| mixins | BucketItemEarlyFluidMixin | mc/forge-shared (1.21.1) | n.m.world.item.BucketItem | @WrapOperation → fabricated$delegateIfRegistered; @Shadow @Mutable fluidSupplier | "<init>(Lnet/minecraft/world/level/material/Fluid;Lnet/minecraft/world/item/Item$Properties;)V" | INVOKE `L…/IForgeRegistry;getDelegateOrThrow(L…/Object;)L…/Holder$Reference;` | — | default |
-| mixins | BucketItemEarlyFluidMixin | mc/forge-shared (1.21.1) | n.m.world.item.BucketItem | @Inject → fabricated$fluidItselfIfUnregistered | "<init>(Lnet/minecraft/world/level/material/Fluid;Lnet/minecraft/world/item/Item$Properties;)V" | TAIL | — | default |
+| mixins | BucketItemEarlyFluidMixin | mc/forge-shared/1.19.2-26.3 (1.21.1) | n.m.world.item.BucketItem | @WrapOperation → fabricated$delegateIfRegistered; @Shadow @Mutable fluidSupplier | "<init>(Lnet/minecraft/world/level/material/Fluid;Lnet/minecraft/world/item/Item$Properties;)V" | INVOKE `L…/IForgeRegistry;getDelegateOrThrow(L…/Object;)L…/Holder$Reference;` | — | default |
+| mixins | BucketItemEarlyFluidMixin | mc/forge-shared/1.19.2-26.3 (1.21.1) | n.m.world.item.BucketItem | @Inject → fabricated$fluidItselfIfUnregistered | "<init>(Lnet/minecraft/world/level/material/Fluid;Lnet/minecraft/world/item/Item$Properties;)V" | TAIL | — | default |
 | mixins | PlayerListViewMixin | mc/forge-shared/1.21.1+ (1.21.1) | n.m.server.players.PlayerList | @ModifyReturnValue → fabricated$viewOfCurrentList (Forge's unmodifiable view follows the list in the field, POLY-2) | "getPlayers" | RETURN | — | default |
 | mixins | PoiTypesMixin | mc/forge-shared/1.21.1+ (1.21.1) | n.m.world.entity.ai.village.poi.PoiTypes | @Inject → fabricated$withoutCallbackEntries | "registerBlockStates" | HEAD | — | default |
 | mixins | PackRepositorySourcesMixin | mc/forge-shared (1.21.1) | n.m.server.packs.repository.PackRepository | @Inject → fabricated$keepSourcesMutable (a set a Fabric mod made immutable is made mutable again before Forge adds a pack finder, PACK-1, PACK-11); @Shadow @Mutable sources | "addPackFinder" remap=false | HEAD | — | default |

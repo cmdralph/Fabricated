@@ -9,7 +9,7 @@
 
 **Goals**
 * Load as many Fabric mods and libraries as possible on NeoForge **1.21.1, 1.21.11, 26.1.2, 26.2, 26.3 and 26.4** from one
-  codebase, and on Forge 43, 47, 52 and 61 to 66 from their own branches ([`PORTING.md`](PORTING.md)), every platform held
+  codebase, and on Forge 43, 47, 52 and 61 to 67 from their own branches ([`PORTING.md`](PORTING.md)), every platform held
   to the same stability bar ([`CONTRIBUTING.md`](../CONTRIBUTING.md#releasing), *Releasing*).
 * Run the Fabric builds Sinytra Connector couldn't: renderer replacements and shader pipelines (Sodium, Iris), mods
   that load other mods (Essential), Fabric-only interface stacks (OneConfig, PolyPlus), with generic capabilities, and
@@ -101,7 +101,7 @@ Fabricated/
 │                            in two variants: src/fml for FML 10 to 12
 │                            (1.21.11, 26.x), src/modlauncher for NeoForge 21.1's FML 4 on ModLauncher (1.21.1),
 │                            each behind its own Fml facade; forge-shared/ (both Forge platforms' discovery
-│                            services, which the Forge branches build: src/modern for Forge 52 and 61 to 66,
+│                            services, which the Forge branches build: src/modern for Forge 52 and 61 to 67,
 │                            src/fml47 for Forge 43 and 47)
 ├── api/                     Fabricated's own small public API for NeoForge mods (see API.md)
 ├── mc/
@@ -480,6 +480,11 @@ versions is decided at compile time by which source folders it compiles, plus tw
   the build compiles a renamed copy of the shared folders for it. Small per-version helpers (`GameCompat`, the test
   mod's `TestCompat`) hold the calls whose signatures changed. The vendored native Fabric API modules are per version
   (`mc/neoforge/<version>/src/fabricapi`), because upstream's sources differ per version.
+  The Forge branches' `mc/forge/<version>` projects are built the same way, from the folders their `shared_sources`
+  property lists: `mc/forge-shared` (by Minecraft version groups, such as `1.20.1-26.3` and `26.4+`) and `mc/forge`'s
+  `common`, `common26`, `common26early`, `common26late` and `common263`, with `commonto263` and `common26to263` for the
+  versions to 26.3. Forge 67 (26.4) compiles none of the last two: what they hold, fluids, the registry freeze, model data
+  and the screen draw events, changed there, so 26.4 has its own half.
 * **Data.** `META-INF/fabricated/fabric-api-plan.json` (per version: which Fabric API modules are native,
   pass-through or unsupported, and which upstream mixins to skip) and the generated `version.properties` (Minecraft
   version, mapping namespace, Mixin versions, Fabricated's version and build digest). Core reads the plan and `loader`'s `FabricatedInfo` the properties, each validated when parsed. Facts about other
