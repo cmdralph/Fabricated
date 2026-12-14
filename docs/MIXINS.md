@@ -652,7 +652,7 @@ Versions: 26.1.2 · package `net.fabricmc.fabric.mixin.content.registry` · requ
 | mixins | GiveGiftToHeroMixin | common12111 (1.21.11,26.1.2,26.2,26.3,26.4) | n.m.world.entity.ai.behavior.GiveGiftToHero | @Inject → makeMutable | "<clinit>" | TAIL | — | default |
 | mixins | HoeItemAccessor | common26early (26.1.2,26.2) | n.m.world.item.HoeItem | @Accessor → getTillables | "TILLABLES" |  | — | default |
 | mixins | HoneycombItemMixin | common (1.21.1,1.21.11,26.1.2,26.2,26.3,26.4) | n.m.world.item.HoneycombItem | @Inject → createWaxables | "lambda$static$0" | RETURN cancellable=true | — | default |
-| mixins | PathfindingContextMixin | common26to263 (26.1.2,26.2) | n.m.world.level.pathfinder.PathfindingContext | @Inject → onGetNodeType | "getPathTypeFromState" | INVOKE_ASSIGN `L…/BlockPos$MutableBlockPos;set(III)L…/BlockPos$MutableBlockPos;` cancellable=true sugar:@Local(name = "pos") | — | default |
+| mixins | PathfindingContextMixin | common26early (26.1.2,26.2) | n.m.world.level.pathfinder.PathfindingContext | @Inject → onGetNodeType | "getPathTypeFromState" | INVOKE_ASSIGN `L…/BlockPos$MutableBlockPos;set(III)L…/BlockPos$MutableBlockPos;` cancellable=true sugar:@Local(name = "pos") | — | default |
 | mixins | PotionBrewingBuilderMixin | common26early (26.1.2,26.2) | n.m.world.item.alchemy.PotionBrewing$Builder | @Inject → build | "build" | HEAD | — | default |
 | mixins | ShovelItemAccessor | common26early (26.1.2,26.2) | n.m.world.item.ShovelItem | @Accessor → getFlattenables | "FLATTENABLES" |  | — | default |
 | mixins | VillagerAccessor | common26early (26.1.2,26.2) | n.m.world.entity.npc.villager.Villager | @Accessor → fabric_setItemFoodValues | "FOOD_POINTS" |  | — | default |
@@ -698,7 +698,7 @@ Versions: 26.2 · package `net.fabricmc.fabric.mixin.content.registry` · requir
 | mixins | GiveGiftToHeroMixin | common12111 (1.21.11,26.1.2,26.2,26.3,26.4) | n.m.world.entity.ai.behavior.GiveGiftToHero | @Inject → makeMutable | "<clinit>" | TAIL | — | default |
 | mixins | HoeItemAccessor | common26early (26.1.2,26.2) | n.m.world.item.HoeItem | @Accessor → getTillables | "TILLABLES" |  | — | default |
 | mixins | HoneycombItemMixin | common (1.21.1,1.21.11,26.1.2,26.2,26.3,26.4) | n.m.world.item.HoneycombItem | @Inject → createWaxables | "lambda$static$0" | RETURN cancellable=true | — | default |
-| mixins | PathfindingContextMixin | common26to263 (26.1.2,26.2) | n.m.world.level.pathfinder.PathfindingContext | @Inject → onGetNodeType | "getPathTypeFromState" | INVOKE_ASSIGN `L…/BlockPos$MutableBlockPos;set(III)L…/BlockPos$MutableBlockPos;` cancellable=true sugar:@Local(name = "pos") | — | default |
+| mixins | PathfindingContextMixin | common26early (26.1.2,26.2) | n.m.world.level.pathfinder.PathfindingContext | @Inject → onGetNodeType | "getPathTypeFromState" | INVOKE_ASSIGN `L…/BlockPos$MutableBlockPos;set(III)L…/BlockPos$MutableBlockPos;` cancellable=true sugar:@Local(name = "pos") | — | default |
 | mixins | PotionBrewingBuilderMixin | common26early (26.1.2,26.2) | n.m.world.item.alchemy.PotionBrewing$Builder | @Inject → build | "build" | HEAD | — | default |
 | mixins | ShovelItemAccessor | common26early (26.1.2,26.2) | n.m.world.item.ShovelItem | @Accessor → getFlattenables | "FLATTENABLES" |  | — | default |
 | mixins | VillagerAccessor | common26early (26.1.2,26.2) | n.m.world.entity.npc.villager.Villager | @Accessor → fabric_setItemFoodValues | "FOOD_POINTS" |  | — | default |
