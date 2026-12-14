@@ -4,6 +4,7 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -31,6 +32,11 @@ public final class ScreenRenderBridge {
 	private final MethodHandle before;
 	private final MethodHandle afterEvent;
 	private final MethodHandle after;
+	/**
+	 * The screen whose first event ran and whose second has not: NeoForge draws its screens one after the other (a layer's
+	 * {@code Pre}, drawing and {@code Post} before the next layer's), all on the render thread.
+	 */
+	private @Nullable Screen begun;
 
 	private ScreenRenderBridge(MethodHandle beforeEvent, MethodHandle before, MethodHandle afterEvent, MethodHandle after) {
 		this.beforeEvent = beforeEvent;
@@ -62,11 +68,17 @@ public final class ScreenRenderBridge {
 			return;
 		}
 		// Fabric's events run right around the screen: after NeoForge mods' Pre listeners (and only when none cancelled
-		// the rendering), before their Post listeners.
-		NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ScreenEvent.Render.Pre.class,
-				event -> bridge.fire(bridge.beforeEvent, bridge.before, event));
-		NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, ScreenEvent.Render.Post.class,
-				event -> bridge.fire(bridge.afterEvent, bridge.after, event));
+		// the rendering), before their Post listeners. NeoForge posts Post even for a rendering a Pre listener cancelled,
+		// where upstream's two events always come as a pair, so the second only follows a first that ran.
+		NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ScreenEvent.Render.Pre.class, event -> {
+			bridge.fire(bridge.beforeEvent, bridge.before, event);
+			bridge.begun = event.getScreen();
+		});
+		NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, ScreenEvent.Render.Post.class, event -> {
+			if (bridge.begun != event.getScreen()) return;
+			bridge.begun = null;
+			bridge.fire(bridge.afterEvent, bridge.after, event);
+		});
 	}
 
 	private void fire(MethodHandle eventOf, MethodHandle call, ScreenEvent.Render event) {
