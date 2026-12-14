@@ -97,6 +97,11 @@ public final class FabricFluidType extends FluidType {
 		return !state.isEmpty() && state.getType().getFluidType() instanceof FabricFluidType type && !type.water();
 	}
 
+	/** Whether a fluid type is a Fabric fluid's that is water to entities: one tagged {@code minecraft:water}, as vanilla decides. */
+	public static boolean isWater(FluidType type) {
+		return type instanceof FabricFluidType fabric && fabric.water();
+	}
+
 	private static FabricFluidType of(Fluid fluid) {
 		Fluid source = source(fluid);
 		FabricFluidType type = TYPES.computeIfAbsent(source, FabricFluidType::new);

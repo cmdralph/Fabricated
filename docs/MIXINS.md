@@ -21,9 +21,9 @@ and `fabricated-block-fluid`; the `fabricated.mixins.json` and `fabricated-trans
 
 | Config file | Package | Versions | Sections | defaultRequire | overwrites.requireAnnotations | plugin |
 |---|---|---|---|---|---|---|
-| `mc/neoforge/1.21.1/src/main/resources/fabricated.mixins.json` | `io.github.cmdralph.fabricated.neoforge.mixin` | 1.21.1 | mixins 58, client 20 | 1 | true | `FabricatedMixinPlugin` (creates Fabric language adapters in `onLoad`; filters nothing) |
-| `mc/neoforge/1.21.11/src/main/resources/fabricated.mixins.json` | same | 1.21.11 | mixins 68, client 24 | 1 | true | same |
-| `mc/neoforge/common26to263/src/main/resources/fabricated.mixins.json` | same | 26.1.2, 26.2, 26.3 | mixins 79, client 28 | 1 | true | same |
+| `mc/neoforge/1.21.1/src/main/resources/fabricated.mixins.json` | `io.github.cmdralph.fabricated.neoforge.mixin` | 1.21.1 | mixins 59, client 20 | 1 | true | `FabricatedMixinPlugin` (creates Fabric language adapters in `onLoad`; filters nothing) |
+| `mc/neoforge/1.21.11/src/main/resources/fabricated.mixins.json` | same | 1.21.11 | mixins 69, client 24 | 1 | true | same |
+| `mc/neoforge/common26to263/src/main/resources/fabricated.mixins.json` | same | 26.1.2, 26.2, 26.3 | mixins 80, client 28 | 1 | true | same |
 | `mc/neoforge/26.4/src/main/resources/fabricated.mixins.json` | same | 26.4 | mixins 78, client 30 | 1 | true | same |
 | `mc/neoforge/1.21.1/src/main/resources/fabricated-biome.mixins.json` | `net.fabricmc.fabric.mixin.biome` | 1.21.1 | mixins 8 | 1 | true | none |
 | `mc/neoforge/1.21.11/src/main/resources/fabricated-biome.mixins.json` | same | 1.21.11 | mixins 10 | 1 | true | none |
@@ -57,7 +57,7 @@ and `fabricated-block-fluid`; the `fabricated.mixins.json` and `fabricated-trans
 | `mc/neoforge/26.4/src/main/resources/fabricated-transfer.mixins.json` | same | 26.4 | mixins 19 (`mixinextras.minVersion 0.5.0`) | 1 | true | none |
 
 All have `"required": true`, `compatibilityLevel JAVA_21`, no `minVersion`, no config-level `priority`, no `refmap`, no `server` section.
-Mixin classes per version (entries of all that version's configs, `mixins` and `client`, counted 2026-12-13): 1.21.1 = 145, 1.21.11 = 153, 26.1.2 = 176, 26.2 = 175, 26.3 = 164, 26.4 = 170. The orphan check
+Mixin classes per version (entries of all that version's configs, `mixins` and `client`, counted 2026-12-14): 1.21.1 = 146, 1.21.11 = 155, 26.1.2 = 178, 26.2 = 177, 26.3 = 166, 26.4 = 171. The orphan check
 (every listed class resolves to exactly one file for each version, and no `@Mixin` class is compiled into a version
 without being listed) was last run on 2026-12-13: every listed class resolves to one file, and 1.21.1 compiles one
 `mc/neoforge/common` mixin that none of its configs lists, `content.registry.WorkAtComposterAccessor` (it lists its own
@@ -366,6 +366,9 @@ Versions: 1.21.1 · package `io.github.cmdralph.fabricated.neoforge.mixin` · re
 | mixins | NetworkAddonHolderMixin | common (1.21.1,1.21.11,26.1.2,26.2,26.3,26.4) | n.m.server.network.ServerCommonPacketListenerImpl<br>n.m.server.network.ServerLoginPacketListenerImpl | no injectors; implements NetworkAddons.Holder; adds methods fabricated$networkAddon, fabricated$setNetworkAddon; @Unique fields fabricated$networkAddon |  |  |  |  |
 | mixins | ServerPayloadSendMixin | 1.21.1 (1.21.1) | n.m.server.network.ServerCommonPacketListenerImpl | @Inject → fabricated$dropUnsendableFabricPayload | "send(L…/Packet;L…/PacketSendListener;)V" | HEAD cancellable=true | — | default |
 | mixins | BlockApiCacheInvalidationMixin | common121 (1.21.1,1.21.11) | n.m.server.level.ServerLevel | @Inject → fabricated$invalidateBlockApiCaches | "invalidateCapabilities(L…/BlockPos;)V" | TAIL | — | default |
+| mixins | EntityFabricWaterMixin | common121 (1.21.1,1.21.11) | n.m.world.entity.Entity | @ModifyReturnValue → fabricated$inFabricWater (for the water tag, a Fabric fluid that is water counts, FLUID-7); @Shadow forgeFluidTypeHeight, getFluidHeight | "updateFluidHeightAndDoFluidPushing(L…/TagKey;D)Z" | RETURN | — | default |
+| mixins | EntityFabricWaterMixin | common121 (1.21.1,1.21.11) | n.m.world.entity.Entity | @ModifyReturnValue → fabricated$eyesInFabricWater (the same, at the eyes) | "isEyeInFluid" | RETURN | — | default |
+| mixins | EntityFabricWaterMixin | common121 (1.21.1,1.21.11) | n.m.world.entity.Entity | @ModifyReturnValue → fabricated$fabricWaterHeight (the same fluids' height) | "getFluidHeight" | RETURN | — | default |
 | mixins | LivingEntityFluidTravelMixin | 1.21.1 (1.21.1) | n.m.world.entity.LivingEntity | @WrapOperation → fabricated$throughFabricFluid | "travel" | INVOKE `L…/LivingEntity;isInFluidType(L…/FluidState;)Z` | — | default |
 | mixins | FluidTypeMixin | commonto263 (1.21.1,1.21.11,26.1.2,26.2,26.3) | n.m.world.level.material.Fluid | @WrapOperation → fabricated$fabricFluidType | "getFluidType" (NeoForge's) | INVOKE `L…/CommonHooks;getVanillaFluidType(L…/Fluid;)L…/FluidType;` | — | default |
 | mixins | NetworkRegistryAccessor | common (1.21.1,1.21.11,26.1.2,26.2,26.3,26.4) | neo.network.registration.NetworkRegistry | @Accessor fabricated$registrations, fabricated$setup; @Accessor (setter) fabricated$setSetup |  |  |  |  |
@@ -573,6 +576,9 @@ Versions: 1.21.11 · package `io.github.cmdralph.fabricated.neoforge.mixin` · r
 | mixins | BlockApiCacheInvalidationMixin | common121 (1.21.1,1.21.11) | n.m.server.level.ServerLevel | @Inject → fabricated$invalidateBlockApiCaches | "invalidateCapabilities(L…/BlockPos;)V" | TAIL | — | default |
 | mixins | LivingEntityEffectsMixin | common12111 (1.21.11,26.1.2,26.2,26.3,26.4) | n.m.world.entity.LivingEntity | @Inject → fabricated$afterEffectAdded | "onEffectAdded" | RETURN | — | default |
 | mixins | LivingEntityEffectsMixin | common12111 (1.21.11,26.1.2,26.2,26.3,26.4) | n.m.world.entity.LivingEntity | @Inject → fabricated$afterEffectsRemoved | "onEffectsRemoved" | RETURN | — | default |
+| mixins | EntityFabricWaterMixin | common121 (1.21.1,1.21.11) | n.m.world.entity.Entity | @ModifyReturnValue → fabricated$inFabricWater (for the water tag, a Fabric fluid that is water counts, FLUID-7); @Shadow forgeFluidTypeHeight, getFluidHeight | "updateFluidHeightAndDoFluidPushing(L…/TagKey;D)Z" | RETURN | — | default |
+| mixins | EntityFabricWaterMixin | common121 (1.21.1,1.21.11) | n.m.world.entity.Entity | @ModifyReturnValue → fabricated$eyesInFabricWater (the same, at the eyes) | "isEyeInFluid" | RETURN | — | default |
+| mixins | EntityFabricWaterMixin | common121 (1.21.1,1.21.11) | n.m.world.entity.Entity | @ModifyReturnValue → fabricated$fabricWaterHeight (the same fluids' height) | "getFluidHeight" | RETURN | — | default |
 | mixins | LivingEntityFluidTravelMixin | common12111to263 (1.21.11,26.1.2,26.2,26.3) | n.m.world.entity.LivingEntity | @Inject → fabricated$throughFabricFluid (cancellable) | "shouldTravelInFluid" | RETURN | — | default |
 | mixins | FluidTypeMixin | commonto263 (1.21.1,1.21.11,26.1.2,26.2,26.3) | n.m.world.level.material.Fluid | @WrapOperation → fabricated$fabricFluidType | "getFluidType" (NeoForge's) | INVOKE `L…/CommonHooks;getVanillaFluidType(L…/Fluid;)L…/FluidType;` | — | default |
 | mixins | NetworkRegistryMixin | common (1.21.1,1.21.11,26.1.2,26.2,26.3,26.4) | neo.network.registration.NetworkRegistry | @Inject → fabricated$clientboundCodec (also Fabric codecs of `minecraft` payloads, NET-4) | "getCodec" | HEAD cancellable=true | — | default |
@@ -1250,7 +1256,9 @@ Versions: 26.1.2, 26.2, 26.3 · package `io.github.cmdralph.fabricated.neoforge.
 | mixins | PacketEncoderContextMixin | common26 (26.1.2,26.2,26.3,26.4) | n.m.network.PacketEncoder | @WrapMethod → fabricated$withPacketContext | "encode(L…/ChannelHandlerContext;L…/Packet;L…/ByteBuf;)V" |  | — | default |
 | mixins | GenericPacketSplitterContextMixin | common26 (26.1.2,26.2,26.3,26.4) | neo.network.filters.GenericPacketSplitter | @WrapMethod → fabricated$encodeWithPacketContext | "encode(L…/ChannelHandlerContext;L…/Packet;L…/List;)V" |  | — | default |
 | mixins | GenericPacketSplitterContextMixin | common26 (26.1.2,26.2,26.3,26.4) | neo.network.filters.GenericPacketSplitter | @WrapMethod → fabricated$decodeWithPacketContext | "handle" |  | — | default |
-| mixins | EntityFluidInteractionTagMixin | common26to263 (applies on 26.2, 26.3; `@Pseudo`, 26.1 has no target) | n.m.world.entity.EntityFluidInteraction | @Inject → fabricated$typeOfModTag (cancellable) | "getFluidTypeByTag" | HEAD | — | default |
+| mixins | EntityFluidInteractionTagMixin | common26to263 (26.1.2,26.2,26.3; `@Pseudo`) | n.m.world.entity.EntityFluidInteraction | @Inject → fabricated$typeOfModTag (cancellable) | "getFluidTypeByTag" | HEAD | — | default |
+| mixins | EntityFabricWaterMixin | common26to263 (applies on 26.1.2, 26.2; 26.3 looks up by the tag itself) | n.m.world.entity.Entity | @WrapOperation → fabricated$eyesInFabricWater (for the water tag, a Fabric fluid that is water at the eyes counts, FLUID-7) | "isEyeInFluid(L…/TagKey;)Z" | INVOKE `L…/Entity;isEyeInFluid(L…/FluidType;)Z`  sugar:@Local(argsOnly = true) | — | require=0 |
+| mixins | EntityFabricWaterMixin | common26to263 (applies on 26.1.2, 26.2; 26.3 looks up by the tag itself) | n.m.world.entity.Entity | @WrapOperation → fabricated$fabricWaterHeight (the same fluids' height) | "getFluidHeight(L…/TagKey;)D" | INVOKE `L…/Entity;getFluidHeight(L…/FluidType;)D`  sugar:@Local(argsOnly = true) | — | require=0 |
 | mixins | MenuProviderMixin | common26 (26.1.2,26.2,26.3,26.4) | n.m.world.MenuProvider | no injectors; implements FabricMenuProvider |  |  |  |  |
 | mixins | ServerPlayerMenuMixin | common26to263 (26.1.2,26.2,26.3) | n.m.server.level.ServerPlayer | @WrapMethod → fabricated$trackOpener | OPEN_MENU |  | — | default |
 | mixins | ServerPlayerMenuMixin | common26to263 (26.1.2,26.2,26.3) | n.m.server.level.ServerPlayer | @WrapOperation → fabricated$shouldCloseCurrentScreen | OPEN_MENU | INVOKE `L…/MenuProvider;shouldTriggerClientSideContainerClosingOnOpen()Z` | — | default |
@@ -1509,7 +1517,17 @@ Every Forge version's (43, 47, 52, 61 to 67), with its `UtilMixin` from the vers
 | mixins | UtilMixin | mc/forge-shared/1.19.2-1.21.1 (1.19.2, 1.20.1, 1.21.1) | n.m.Util | @Inject → fabricated$diagnose (records a Fabric mod's mixin the throwable a game worker thread stops on says failed as Mixin applied it, for the next launch to leave out, APPLY-3, and logs the diagnostics block) | "onThreadException(L…/Thread;L…/Throwable;)V" | HEAD | — | require=0 |
 | mixins | UtilMixin | mc/forge-shared/1.21.11+ (1.21.11, 26.1.2, 26.2, 26.3, 26.4) | n.m.util.Util | @Inject → fabricated$diagnose (the same) | "onThreadException(L…/Thread;L…/Throwable;)V" | HEAD | — | require=0 |
 
-## Forge 61 to 67 (`forge`): 159 mixins in 41 configs
+### `mc/forge-shared/1.19.2-1.21.11/src/main/resources/fabricated-forge-fluid.mixins.json`
+
+Forge 43's, 47's, 52's and 61's, where the fluid checks by tag go by Forge's fluid types · package `io.github.cmdralph.fabricated.forge.fluid.mixin` · required=true · defaultRequire=1 · plugin=— · overwrites.requireAnnotations=—
+
+| Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
+|---|---|---|---|---|---|---|---|---|
+| mixins | EntityFabricWaterMixin | mc/forge-shared/1.19.2-1.21.11 (1.19.2, 1.20.1, 1.21.1, 1.21.11) | n.m.world.entity.Entity | @ModifyReturnValue → fabricated$inFabricWater (for the water tag, a Fabric fluid that is water counts, FLUID-7); @Shadow forgeFluidTypeHeight (remap=false), getFluidHeight | "updateFluidHeightAndDoFluidPushing(L…/TagKey;D)Z" | RETURN | — | default |
+| mixins | EntityFabricWaterMixin | mc/forge-shared/1.19.2-1.21.11 (1.19.2, 1.20.1, 1.21.1, 1.21.11) | n.m.world.entity.Entity | @ModifyReturnValue → fabricated$eyesInFabricWater (the same, at the eyes) | "isEyeInFluid" | RETURN | — | default |
+| mixins | EntityFabricWaterMixin | mc/forge-shared/1.19.2-1.21.11 (1.19.2, 1.20.1, 1.21.1, 1.21.11) | n.m.world.entity.Entity | @ModifyReturnValue → fabricated$fabricWaterHeight (the same fluids' height) | "getFluidHeight" | RETURN | — | default |
+
+## Forge 61 to 67 (`forge`): 160 mixins in 42 configs
 
 | Config file | Package | Versions | Sections | defaultRequire | overwrites.requireAnnotations | plugin |
 |---|---|---|---|---|---|---|
@@ -1554,6 +1572,7 @@ Every Forge version's (43, 47, 52, 61 to 67), with its `UtilMixin` from the vers
 | `mc/forge/common26early/src/main/resources/fabricated-forge-loot.mixins.json` | `io.github.cmdralph.fabricated.forge.loot.mixin` | 26.1.2, 26.2 | mixins 2 | 1 | — | none |
 | `mc/forge/common26/src/testmodfrapi/resources/fabricated-testmod-frapi-forge.mixins.json` | `io.github.cmdralph.fabricated.testmod.frapi.forgemixin` | 26.1.2, 26.2, 26.3, 26.4 | client 4 | 1 | true | none |
 | `mc/forge-shared/src/main/resources/fabricated-forge-diagnostics.mixins.json` | `io.github.cmdralph.fabricated.forge.diagnostics.mixin` | 1.21.11, 26.1.2, 26.2, 26.3, 26.4 | mixins 4 | 1 | — | none |
+| `mc/forge-shared/1.19.2-1.21.11/src/main/resources/fabricated-forge-fluid.mixins.json` | `io.github.cmdralph.fabricated.forge.fluid.mixin` | 1.21.11 | mixins 1 | 1 | — | none |
 
 ### `mc/forge/1.21.11/src/main/resources/fabricated-forge-bridge.mixins.json`
 
@@ -2073,7 +2092,7 @@ Versions: 26.1.2, 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabricated.tes
 | client | OverlayProbeMixin | common26 (26.1.2,26.2,26.3,26.4) | n.m.client.renderer.extract.LevelExtractor (`targets`) (@Pseudo) | @Inject → fabricatedTest$overlayFound | "getOverlayBlock" | RETURN | — | require=0 |
 | client | ScreenClickWrapperMixin | common26 (26.1.2,26.2,26.3,26.4) | n.m.client.MouseHandler | @WrapOperation → fabricatedTest$clicked, fabricatedTest$released (wrappers of the screen's mouseClicked and mouseReleased, as Architectury's; pre-flight points them at Forge's ForgeEventFactoryClient hooks, which take the mouse's position too, through bridges putting it back, LAMBDA-14) | "onButton" | INVOKE `L…/Screen;mouseClicked(L…/MouseButtonEvent;Z)Z`, `L…/Screen;mouseReleased(L…/MouseButtonEvent;)Z` | — | default |
 
-## Forge 43 and 47 (`forge-legacy`): 160 mixins in 20 configs
+## Forge 43 and 47 (`forge-legacy`): 161 mixins in 21 configs
 
 | Config file | Package | Versions | Sections | defaultRequire | overwrites.requireAnnotations | plugin |
 |---|---|---|---|---|---|---|
@@ -2095,6 +2114,7 @@ Versions: 26.1.2, 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabricated.tes
 | `mc/forge-legacy/1.20.1/src/main/resources/fabricated-loot.mixins.json` | `net.fabricmc.fabric.mixin.loot` | 1.20.1 | mixins 7 | 1 | — | none |
 | `mc/forge-legacy/common/src/main/resources/fabricated-particles.mixins.json` | `net.fabricmc.fabric.mixin.client.particle` | 1.19.2, 1.20.1 | client 4 | 1 | — | none |
 | `mc/forge-shared/src/main/resources/fabricated-forge-diagnostics.mixins.json` | `io.github.cmdralph.fabricated.forge.diagnostics.mixin` | 1.19.2, 1.20.1 | mixins 4 | 1 | — | none |
+| `mc/forge-shared/1.19.2-1.21.11/src/main/resources/fabricated-forge-fluid.mixins.json` | `io.github.cmdralph.fabricated.forge.fluid.mixin` | 1.19.2, 1.20.1 | mixins 1 | 1 | — | none |
 | `mc/forge-legacy/1.19.2/src/testmodfrapi/resources/fabricated-testmod-frapi.mixins.json` | `io.github.cmdralph.fabricated.testmod.frapi.mixin` | 1.19.2 | client 2 | 1 | — | none |
 | `mc/forge-legacy/1.20.1/src/testmodfrapi/resources/fabricated-testmod-frapi.mixins.json` | `io.github.cmdralph.fabricated.testmod.frapi.mixin` | 1.20.1 | client 1 | 1 | — | none |
 
@@ -2470,7 +2490,7 @@ Versions: 1.20.1 · package `io.github.cmdralph.fabricated.testmod.frapi.mixin` 
 |---|---|---|---|---|---|---|---|---|
 | client | McRuntimeTestHoldMixin | mc/forge-legacy/common (1.20.1) | me.earth.mc_runtime_test.McRuntimeTest (`targets`) (@Pseudo) | @Inject → fabricatedFrapiTest$holdForMovingBlocks | "tickHook" | HEAD cancellable=true | — | default |
 
-## Forge 52 (`forge`): 76 mixins in 15 configs
+## Forge 52 (`forge`): 77 mixins in 16 configs
 
 Minecraft 1.21.1, in Mojang's names without a refmap, as on Forge 61 to 67. The mixins come from `mc/forge-shared` and its
 groups, as the source column says, but `NamespacedWrapperAliasMixin`, over 1.21.1's lookups, `LoadingRegistriesMixin`, on
@@ -2496,6 +2516,7 @@ vanilla network form (NET-13) and whose JSON form it makes with its own hook (CO
 | `mc/forge/1.21.1/src/main/resources/fabricated-forge-screen.mixins.json` | `io.github.cmdralph.fabricated.forge.screen.mixin` | 1.21.1 | client 1 | 1 | — | none |
 | `mc/forge/1.21.1/src/testmod/resources/fabricated-forge-testmod.mixins.json` | `io.github.cmdralph.fabricated.forgetest.mixin` | 1.21.1 | mixins 6, client 5 | 1 | — | none |
 | `mc/forge-shared/src/main/resources/fabricated-forge-diagnostics.mixins.json` | `io.github.cmdralph.fabricated.forge.diagnostics.mixin` | 1.21.1 | mixins 4 | 1 | — | none |
+| `mc/forge-shared/1.19.2-1.21.11/src/main/resources/fabricated-forge-fluid.mixins.json` | `io.github.cmdralph.fabricated.forge.fluid.mixin` | 1.21.1 | mixins 1 | 1 | — | none |
 
 ### `mc/forge/1.21.1/src/main/resources/fabricated-forge.mixins.json`
 

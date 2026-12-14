@@ -388,8 +388,10 @@ than one of them losing out (`neoforge/transfer`):
 * **Fluid types** (`neoforge/fluid/FabricFluidType`): NeoForge asks every fluid for a fluid type and throws for a
   mod's fluid without one. `FluidTypeMixin` answers for Fabric fluids where NeoForge would look up vanilla's types,
   with one registered type per fluid family that reads Fabric's attributes and the fluid's tags when asked.
-  `LivingEntityFluidTravelMixin` keeps a fluid that isn't water to entities from moving them, as on Fabric. On
-  1.21.11 the type's client extensions come from the Fabric render handler (`FabricFluidClientExtensions`).
+  `LivingEntityFluidTravelMixin` keeps a fluid that isn't water to entities from moving them, as on Fabric, and
+  `EntityFabricWaterMixin` has the game's checks of the water tag count one that is, where NeoForge asks for its own
+  water type (FLUID-7). On 1.21.11 the type's client extensions come from the Fabric render handler
+  (`FabricFluidClientExtensions`).
 
 **Scope honesty:** the native modules are the ones marked above. Where one falls short of upstream, its plan's `reason` says how (login queries in networking, elytra and most sleep events in entity events, …). Every gap ends up in `docs/COMPATIBILITY.md`.
 

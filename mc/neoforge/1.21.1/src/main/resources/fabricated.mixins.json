@@ -42,6 +42,7 @@
     "NetworkAddonHolderMixin",
     "ServerPayloadSendMixin",
     "BlockApiCacheInvalidationMixin",
+    "EntityFabricWaterMixin",
     "LivingEntityFluidTravelMixin",
     "FluidTypeMixin",
     "NetworkRegistryAccessor",

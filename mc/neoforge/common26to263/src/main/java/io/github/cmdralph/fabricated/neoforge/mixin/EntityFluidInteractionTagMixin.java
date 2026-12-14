@@ -15,13 +15,13 @@ import net.neoforged.neoforge.common.NeoForgeMod;
 import net.neoforged.neoforge.fluids.FluidType;
 
 /**
- * An entity's fluid lookups by tag answer for any tag, as vanilla's do (FLUID-2). NeoForge's build (26.2 and later)
- * tracks the fluids an entity is in by fluid type, and its lookups by tag ({@code Entity.isEyeInFluid},
- * {@code EntityFluidInteraction.getFluidHeight}, {@code isInFluid}, {@code applyCurrentTo}) throw for any tag but water's
- * and lava's, where vanilla answers no for a tag it doesn't track. Fabric mods ask with their own fluids' tags: Biomes
- * O' Plenty's screen overlay asks whether the player's eyes are in its blood, which stopped the 26.2 advanced client.
- * Such a tag stands for its fluids' type, or for no type when they have none or several. Injects at the start of
- * {@code getFluidTypeByTag} only; {@code @Pseudo}, as 26.1 has no such class.
+ * An entity's fluid lookups by tag answer for any tag, as vanilla's do (FLUID-2). NeoForge 26.1.2 and 26.2 track the
+ * fluids an entity is in by fluid type, and their lookups by tag ({@code Entity.isEyeInFluid}, {@code
+ * EntityFluidInteraction.getFluidHeight}, {@code isInFluid}, {@code applyCurrentTo}; the last one on 26.3 too) throw for
+ * any tag but water's and lava's, where vanilla answers no for a tag it doesn't track. Fabric mods ask with their own
+ * fluids' tags: Biomes O' Plenty's screen overlay asks whether the player's eyes are in its blood, which stopped the 26.2
+ * advanced client. Such a tag stands for its fluids' type, or for no type when they have none or several. Injects at the
+ * start of {@code getFluidTypeByTag} only.
  */
 @Pseudo
 @Mixin(targets = "net.minecraft.world.entity.EntityFluidInteraction")

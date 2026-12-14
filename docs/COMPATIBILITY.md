@@ -976,6 +976,7 @@ id, which answers from Fabric's side when asked:
 | name, light, temperature, viscosity, lighter than air, bucket sounds | Fabric's `FluidVariantAttributes` for the source (its handler, or Fabric's defaults: the fluid block's name and light) |
 | water-like, pushes entities, swimming, drowning, putting out fire, hydrating farmland, boats | yes for a fluid tagged `minecraft:water`, no for any other, as vanilla decides by that tag |
 | drowning a mob that breathes under water, throwing a rider off a vehicle that dismounts under water | as in water for a water-tagged fluid (FLUID-6): the mob keeps its air, the rider is thrown off; no for any other |
+| the entity checks that go by the water tag (`isInWater`, `isUnderWater`, `isEyeInFluid`, `getFluidHeight`) | yes in a water-tagged fluid, with its height, as vanilla's (FLUID-7), where NeoForge 1.21.1 to 26.2 asks some or all of them of its own water type alone: a fish keeps its air there |
 | fall distance | reset in a water-tagged fluid, kept in any other |
 | path types | vanilla's, which go by the same tags |
 
@@ -985,8 +986,7 @@ entity would hang where it is, and lava's on 1.21.11), and an item falls through
 
 - Not like vanilla: a fluid tagged `minecraft:lava` isn't lava to entities (NeoForge keys burning and lava's movement
   to its own lava type), and an entity jumping inside a fluid that isn't water rises a little, as NeoForge lets it in
-  any mod fluid. On 1.21.1 an entity in a Fabric fluid tagged `minecraft:water` isn't in water for the game's own
-  `isInWater()`, which NeoForge answers for its own water alone: a fish loses its air there (FLUID-7).
+  any mod fluid.
 - On 1.21.11, NeoForge's renderer and `FluidVariantRendering` take a fluid's textures and tint from its type's client
   extensions; for a Fabric fluid those are its `fabric-rendering-fluids-v1` render handler's, and water's without one
   (as vanilla draws such a fluid). On 26.x vanilla draws fluids from fluid models, and the type plays no part.
@@ -2045,8 +2045,9 @@ by the server runs (the colours, screens, key mappings and config screens by the
 - **Fluids:** Fabric mods' fluids get Forge fluid types, and an entity moves through one that isn't water as through
   air, as on Fabric (all five; Forge 67: *Minecraft 26.4 on Forge*). In one tagged `minecraft:water` a mob that breathes
   under water keeps its air and a vehicle that dismounts under water throws its rider off, as in water (every Forge
-  version, FLUID-6). On Forge 43 to 61 the game's own `isInWater()` is no for an entity there, as Forge answers it for
-  its own water alone, so a fish loses its air (FLUID-7).
+  version, FLUID-6). The game's own checks of the water tag (`isInWater`, `isUnderWater`, `isEyeInFluid`,
+  `getFluidHeight`) count such a fluid, as vanilla's do, on the versions up to 26.3, so a fish keeps its air there:
+  Forge 43 to 61 answer them for their own water alone (FLUID-7).
 - **Registry data:** a Fabric mod's own pack takes Fabric API's known-pack identity, so its registry entries (worldgen,
   damage types) are stable, as on Fabric, and a world holding them opens without asking to confirm experimental
   settings (Forge 61 to 66, server and client; PACK-5). Forge gives mods' packs none, and Forge mods' packs keep that.

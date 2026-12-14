@@ -51,6 +51,7 @@
     "ServerPayloadSendMixin",
     "BlockApiCacheInvalidationMixin",
     "LivingEntityEffectsMixin",
+    "EntityFabricWaterMixin",
     "LivingEntityFluidTravelMixin",
     "FluidTypeMixin",
     "NetworkRegistryAccessor",

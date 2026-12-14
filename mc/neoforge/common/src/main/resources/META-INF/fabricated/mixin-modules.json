@@ -26,6 +26,7 @@
     "EarlyConfigurationTasksMixin": ["fabric-networking-api-v1"],
     "EnchantmentBuilderMixin": ["fabric-item-api-v1"],
     "EntityDataSerializersMixin": [],
+    "EntityFabricWaterMixin": [],
     "EntityFluidInteractionTagMixin": [],
     "EntityMixin": ["fabric-lifecycle-events-v1"],
     "EntityTypeBuilderMixin": ["fabric-object-builder-api-v1"],

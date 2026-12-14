@@ -1,11 +1,13 @@
 package io.github.cmdralph.fabricated.testmod;
 
 import java.util.List;
+import java.util.StringJoiner;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -18,7 +20,8 @@ import net.neoforged.neoforge.registries.NeoForgeRegistries;
  * What {@link FluidTest} checks of a Fabric fluid on the NeoForge versions that ask every fluid for a fluid type
  * (up to 26.3): the one Fabricated registers per family, which Fabric's attributes name and light, and what NeoForge asks
  * it about entities in the fluid tagged {@code minecraft:water}: a mob that breathes under water does not drown in it, as
- * in water, and a rider is thrown off a vehicle that dismounts under water. 26.4 has its own.
+ * in water, and a rider is thrown off a vehicle that dismounts under water. The game's own checks of the water tag count a
+ * fish there as under water, so it keeps its air. 26.4 has its own.
  */
 final class FluidTypeChecks {
 	private static final int COLUMN = 8;
@@ -63,6 +66,15 @@ final class FluidTypeChecks {
 			if (drowns) failed.add(family.id.getPath() + ": a skeleton drowns in the fluid");
 			if (!skeletonBreathes) failed.add(family.id.getPath() + ": a skeleton's air supply fell");
 
+			// A cod keeps its air while the game counts it as in water, which vanilla's checks of the water tag say of the tagged fluid.
+			LivingEntity cod = mob(level, "cod", base.above(COLUMN - 3));
+			tick(cod, 10);
+			boolean codBreathes = cod.getAirSupply() >= cod.getMaxAirSupply();
+			String water = water(cod);
+			cod.discard();
+			if (codBreathes != (family == wet)) failed.add(family.id.getPath() + ": a cod's air supply " + (codBreathes ? "held" : "fell"));
+			if (!water.equals(family == wet ? "in, under, eyes, height" : "")) failed.add(family.id.getPath() + ": water to a cod by [" + water + "]");
+
 			// A rider with its eyes in a fluid that is water to it is thrown off a pig, which dismounts under water.
 			LivingEntity vehicle = mob(level, "pig", base.above(COLUMN - 3));
 			LivingEntity rider = mob(level, "pig", base.above(COLUMN - 3));
@@ -99,6 +111,17 @@ final class FluidTypeChecks {
 		mob.setPos(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
 		level.addFreshEntity(mob);
 		return mob;
+	}
+
+	/** Which of the game's checks of the water tag say the entity is in water: in it, under it, its eyes in it, its height above them. */
+	@SuppressWarnings("deprecation")
+	private static String water(Entity entity) {
+		StringJoiner checks = new StringJoiner(", ");
+		if (entity.isInWater()) checks.add("in");
+		if (entity.isUnderWater()) checks.add("under");
+		if (entity.isEyeInFluid(FluidTags.WATER)) checks.add("eyes");
+		if (entity.getFluidHeight(FluidTags.WATER) > entity.getEyeHeight()) checks.add("height");
+		return checks.toString();
 	}
 
 	private static void tick(Entity entity, int ticks) {

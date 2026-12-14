@@ -3,6 +3,24 @@
 What changed, and how it was verified, newest first. What is open and what comes next is in
 [`roadmap.md`](roadmap.md); this file is the history.
 
+## 2026-12-14: a Fabric mod's fluid tagged as water is water to the game's own checks (FLUID-7)
+
+- **FLUID-7** (P2), fixed on NeoForge 1.21.1 to 26.2 and Forge 1.19.2 to 1.21.11: in a Fabric mod's fluid tagged
+  `minecraft:water`, the game counts an entity as in water and under water, as on Fabric, so a fish keeps its air instead
+  of suffocating. There the platforms answered some or all of the game's checks of the water tag (`isInWater`,
+  `isUnderWater`, `isEyeInFluid`, `getFluidHeight`) for their own water alone: on NeoForge 1.21.1 and those Forge versions
+  a fish lost its air, on NeoForge 1.21.11 a mob was in water but never under it, and on 26.1.2 and 26.2 its eyes were
+  in none. What else the game decides by them follows, read in the code and UNVERIFIED in game: the splash on entering,
+  the slower mining under water, and on Forge 1.21.11 moving through it as through water, not lava. On 26.4 the game's
+  own `isInWater` and `isUnderWater` count only its own water, on Fabric too.
+- **Verified:** the build of every NeoForge and Forge version, core's, the loader API's and the API's tests, CI's script
+  tests and the mixin inventory, on every platform branch; a local run of the server and Fabric API scenarios on every
+  NeoForge and Forge version (2026-12-14). Check `fluid-types` has a cod now, up to 26.3: in the tagged fluid it keeps
+  its air and the game's four checks say it is under water, in the untagged one it loses its air and they say no.
+  Without the fix it failed on NeoForge 1.21.1, 1.21.11, 26.1.2 and 26.2 and on Forge 1.19.2, 1.20.1, 1.21.1 and
+  1.21.11, and passed on NeoForge 26.3 and Forge 26.1.2 to 26.3. No client has run in a game with the change, and CI
+  hasn't run it yet.
+
 ## 2026-12-13: Minecraft 26.4 on NeoForge and Forge, Fabric API's generated events, its newest release on 26.3 (EVENT-1, LIB-4, FLUID-6, LOADER-7, NET-15, NET-16, SCREEN-5)
 
 - **Minecraft 26.4 on NeoForge** 26.4.0.31-beta (Java 25, Fabric API 0.169.4), in beta as NeoForge's 26.4 builds are:
@@ -45,8 +63,8 @@ What changed, and how it was verified, newest first. What is open and what comes
 - **FLUID-6** (P2), fixed on every Forge version and NeoForge 1.21.1 to 26.3: in a Fabric mod's fluid tagged
   `minecraft:water`, mobs that breathe under water (guardians, turtles, the undead) keep their air instead of drowning,
   and a vehicle that dismounts under water, such as a horse or a pig, throws its rider off, as in water. On 26.4 the
-  same holds in a Fabric fluid that drowns entities by `canDrownIn`. Fish, which manage their own air, still lose it in
-  such a fluid on Forge 1.19.2 to 1.21.11 and NeoForge 1.21.1 (FLUID-7, open).
+  same holds in a Fabric fluid that drowns entities by `canDrownIn`. Fish, which manage their own air, are
+  FLUID-7's.
 - **SCREEN-5** (P3), fixed on NeoForge 1.21.11 to 26.4 and Forge 61 to 67: where another mod cancels drawing a screen
   (`ScreenEvent.Render.Pre`), Fabric API's `ScreenEvents.afterExtract` (`afterRender` on 1.21.11) no longer runs without
   the `beforeExtract` it belongs to: both platforms post their event after the drawing for a cancelled one too.

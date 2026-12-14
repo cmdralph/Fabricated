@@ -70,6 +70,7 @@
     "PacketEncoderContextMixin",
     "GenericPacketSplitterContextMixin",
     "EntityFluidInteractionTagMixin",
+    "EntityFabricWaterMixin",
     "NetworkRegistryMixin",
     "MenuProviderMixin",
     "ServerPlayerMenuMixin",
