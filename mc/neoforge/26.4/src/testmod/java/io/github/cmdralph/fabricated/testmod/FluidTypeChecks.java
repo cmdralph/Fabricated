@@ -127,11 +127,19 @@ final class FluidTypeChecks {
 		return x;
 	}
 
+	@SuppressWarnings("deprecation")
 	private static void drowning(ServerLevel level, BlockPos base, FluidTest.Family dry, FluidTest.Family wet, List<String> failures) {
 		LivingEntity pig = pig(level, base);
 		if (!flagged.source.canDrownIn(pig) || pig.canBreatheUnderFluid(flagged.source)) failures.add("a pig can breathe in the fluid that sets canDrownIn");
 		if (dry.source.canDrownIn(pig) || !pig.canBreatheUnderFluid(dry.source)) failures.add("a pig can't breathe in a fluid that doesn't drown");
 		if (!wet.source.canDrownIn(pig)) failures.add("a pig can breathe in a fluid tagged minecraft:water");
+
+		// A mob that breathes under water must not drown in a Fabric fluid, as it doesn't in water.
+		LivingEntity skeleton = mob(level, "skeleton", base);
+		if (!skeleton.canBreatheUnderwater()) failures.add("a skeleton can't breathe under water");
+		if (flagged.source.canDrownIn(skeleton) || !skeleton.canBreatheUnderFluid(flagged.source)) failures.add("a skeleton can't breathe in the fluid that sets canDrownIn");
+		if (wet.source.canDrownIn(skeleton) || !skeleton.canBreatheUnderFluid(wet.source)) failures.add("a skeleton can't breathe in a fluid tagged minecraft:water");
+		skeleton.discard();
 
 		// NeoForge's air supply: it falls with the eyes in a fluid that drowns, and stays with the eyes in one that doesn't.
 		for (FluidTest.Family family : List.of(flagged, dry, wet)) {
@@ -143,6 +151,40 @@ final class FluidTypeChecks {
 				failures.add(family.id.getPath() + ": air supply " + swimmer.getAirSupply() + " of " + swimmer.getMaxAirSupply());
 			}
 			swimmer.discard();
+
+			// The mob that breathes under water keeps its air in each.
+			LivingEntity breather = mob(level, "skeleton", base.above(COLUMN - 3));
+			tick(breather, 10);
+			if (!breather.isEyeInFluid(BuiltInRegistries.FLUID.getResourceKey(family.source).orElseThrow())) {
+				failures.add(family.id.getPath() + ": the skeleton's eyes are not in the fluid");
+			}
+			if (breather.getAirSupply() < breather.getMaxAirSupply()) {
+				failures.add(family.id.getPath() + ": a skeleton's air supply fell to " + breather.getAirSupply() + " of " + breather.getMaxAirSupply());
+			}
+			breather.discard();
+			fill(level, base, Blocks.AIR);
+		}
+
+		// A rider with its eyes in a fluid that drowns it is thrown off a vehicle that dismounts under water (a pig), as in water.
+		for (FluidTest.Family family : List.of(flagged, dry, wet)) {
+			fill(level, base, family.block);
+			LivingEntity vehicle = pig(level, base.above(COLUMN - 3));
+			LivingEntity rider = pig(level, base.above(COLUMN - 3));
+			if (!rider.startRiding(vehicle)) {
+				failures.add(family.id.getPath() + ": a pig could not ride a pig");
+			} else {
+				rider.setPos(vehicle.getX(), vehicle.getY() + 0.6, vehicle.getZ());
+				tick(rider, 1);
+				if (!rider.isEyeInFluid(BuiltInRegistries.FLUID.getResourceKey(family.source).orElseThrow())) {
+					failures.add(family.id.getPath() + ": the rider's eyes are not in the fluid");
+				}
+				tick(rider, 4);
+				if (rider.isPassenger() == (family != dry)) {
+					failures.add(family.id.getPath() + ": a rider " + (rider.isPassenger() ? "stayed on" : "was thrown off") + " a pig that dismounts under water");
+				}
+			}
+			rider.discard();
+			vehicle.discard();
 			fill(level, base, Blocks.AIR);
 		}
 	}
@@ -231,11 +273,15 @@ final class FluidTypeChecks {
 	}
 
 	private static LivingEntity pig(ServerLevel level, BlockPos pos) {
-		EntityType<?> type = TestCompat.value(BuiltInRegistries.ENTITY_TYPE, Identifier.withDefaultNamespace("pig"));
-		if (!(TestCompat.create(type, level) instanceof LivingEntity pig)) throw new IllegalStateException("could not create a pig");
-		pig.setPos(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
-		level.addFreshEntity(pig);
-		return pig;
+		return mob(level, "pig", pos);
+	}
+
+	private static LivingEntity mob(ServerLevel level, String name, BlockPos pos) {
+		EntityType<?> type = TestCompat.value(BuiltInRegistries.ENTITY_TYPE, Identifier.withDefaultNamespace(name));
+		if (!(TestCompat.create(type, level) instanceof LivingEntity mob)) throw new IllegalStateException("could not create a " + name);
+		mob.setPos(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+		level.addFreshEntity(mob);
+		return mob;
 	}
 
 	private static ItemEntity item(ServerLevel level, BlockPos pos) {

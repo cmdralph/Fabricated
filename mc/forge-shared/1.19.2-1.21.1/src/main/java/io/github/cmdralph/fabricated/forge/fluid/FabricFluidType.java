@@ -23,6 +23,7 @@ import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
+import net.minecraftforge.common.ForgeMod;
 import net.minecraftforge.common.SoundAction;
 import net.minecraftforge.common.SoundActions;
 import net.minecraftforge.fluids.FluidStack;
@@ -186,9 +187,26 @@ public final class FabricFluidType extends FluidType {
 		return water();
 	}
 
+	/**
+	 * Whether the entity drowns with its eyes in the fluid, which is water to it: one that can't breathe under water.
+	 * Forge asks {@code canBreatheUnderwater} itself only for its own water, as vanilla does for the water tag, so fish,
+	 * guardians, turtles and the undead keep their air here, as they do in water. Forge's air code leaves the water
+	 * breathing effect and creative players to itself.
+	 */
 	@Override
+	@SuppressWarnings("deprecation")
 	public boolean canDrownIn(LivingEntity entity) {
-		return water();
+		return !entity.canBreatheUnderwater() && water();
+	}
+
+	/**
+	 * Whether the rider stays on the vehicle with its eyes in the fluid. Forge answers for its own water only, where
+	 * vanilla throws the rider off a vehicle that dismounts under water, which it does in any fluid tagged
+	 * {@code minecraft:water}: the fluid answers as Forge's water does.
+	 */
+	@Override
+	public boolean canRideVehicleUnder(Entity vehicle, Entity rider) {
+		return !water() || ForgeMod.WATER_TYPE.get().canRideVehicleUnder(vehicle, rider);
 	}
 
 	@Override
