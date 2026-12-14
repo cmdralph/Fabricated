@@ -25,7 +25,7 @@ This is `main`'s tree:
 | `loader/neoforge/` | NeoForge's discovery services, compiled into each of its versions' jars: candidate and dependency locators, the mod file reader for Fabric Loader's API, language loader, mod container; in `src/main`, with what FML 10 and later do otherwise than NeoForge 21.1's FML 4 in `src/fml` and `src/modlauncher` (the version's `loader_variant`) | The platform's loader only |
 | `loader/forge-shared/` | Both Forge platforms' discovery services, compiled into each Forge version's jar on the Forge branches: mod and dependency locators, transformation service, language provider; in `src/main`, with what Forge 52 and 61 to 66 do otherwise than Forge 43 and 47 below the game in `src/modern` and `src/fml47` (the version's `loader_variant`) | The platform's loader only |
 | `mc/<platform>/<version>/` | One Gradle project per platform and Minecraft version, `:mc:<platform>-<version>`: properties, vendored native Fabric API modules (`src/fabricapi`), the Fabric API plan (`src/fabricated/resources/META-INF/fabricated/fabric-api-plan.json`), version-specific code (`src/main/java`) and the platform's half of the version's test mods | Yes |
-| `mc/<platform>/common*/` | Code a platform's versions share, as each version's `shared_sources` lists it: NeoForge's `common` (the in-game mod, the platform's half of the test mods) for every version, `common121` for 1.21.1 and 1.21.11, `common12111` for 1.21.11 and all 26.x versions, `common26` for all 26.x versions, `common26early` for 26.1.2 and 26.2, `common26late` for 26.2 and 26.3 | Yes |
+| `mc/<platform>/common*/` | Code a platform's versions share, as each version's `shared_sources` lists it: NeoForge's `common` (the in-game mod, the platform's half of the test mods) for every version, `common121` for 1.21.1 and 1.21.11, `common12111` for 1.21.11 and all 26.x versions, `common26` for all 26.x versions, `common26early` for 26.1.2 and 26.2, `common26late` for 26.2 and later, `common263` for 26.3 and later, and `commonto263`, `common12111to263` and `common26to263` for what 26.4 doesn't compile | Yes |
 | `mc/shared/` | Sources every platform uses: in `src`, the in-game mod's shared code (`/fabricated`, Mod Menu's API), the broken test mods, stand-ins for other mods' APIs and the build's Fabric API remapper; in `<group>/src`, the Fabric test mods, by the Minecraft versions each group serves (`1.19.2+`, `1.19.2-1.20.1`, `1.19.2-1.21.1`, `1.19.2-1.21.11`, `1.20.1+`, `1.20.1-1.21.1`, `1.21.1+`, `1.21.1-26.2`, `1.21.x`, `1.21.11+`, `26.x`, `26.1-26.2`, `26.2+`, one version's own), which its name says: every version builds the groups that serve it | Yes |
 | `mc/forge-shared/` | Sources both Forge platforms compile as they are (their versions' `shared_sources` name it): in `src`, what every Forge version compiles; in `<group>/src`, by the Minecraft versions each group serves, as in `mc/shared` (`1.19.2-1.21.1`, `1.20.1-1.21.1`, `1.21.1+`, `1.21.x`, ...) | Yes |
 | `mc/mc.gradle`, `mc/platform-<platform>.gradle`, `mc/forge-mixinextras.gradle` | The build shared by every version, each platform's part of it (a Forge platform's on its branch), and the MixinExtras both Forge platforms nest in the in-game mod | - |
@@ -101,29 +101,29 @@ that takes a metric more than 10% over its baseline in `ci/bench.tsv` records th
 
 ## Adding a new Minecraft version
 
-Example: adding `26.4` once NeoForge supports it.
+Example: adding `26.5` once NeoForge supports it.
 
 1. **Check the facts first.** Find the NeoForge branch and version (`git ls-remote --tags https://github.com/neoforged/NeoForge`),
    its Java version and FML version (`gradle.properties` on the branch), and the matching Fabric API tag
-   (`git ls-remote --tags https://github.com/FabricMC/fabric | grep +26.4`). Record them in `docs/RESEARCH.md`.
+   (`git ls-remote --tags https://github.com/FabricMC/fabric | grep +26.5`). Record them in `docs/RESEARCH.md`.
 2. **Check the FML SPI.** Diff `neoforgespi/locating`, `neoforgespi/language`, `neoforgespi/transformation`
    and `fml/jarcontents` against the previous FML version. If they changed, update `loader/` first.
-3. **Create the project.** Copy the closest existing directory, e.g. `cp -r mc/neoforge/26.3 mc/neoforge/26.4`, then edit
-   `mc/neoforge/26.4/gradle.properties`: `minecraft_version`, `neoforge_version`, `java_version`,
+3. **Create the project.** Copy the closest existing directory, e.g. `cp -r mc/neoforge/26.4 mc/neoforge/26.5`, then edit
+   `mc/neoforge/26.5/gradle.properties`: `minecraft_version`, `neoforge_version`, `java_version`,
    `neoforge_version_range`, `minecraft_version_range`. Use `namespace=OFFICIAL` for unobfuscated versions.
    `settings.gradle` picks the directory up automatically.
 4. **Vendor the native Fabric API modules** from the new Fabric API tag:
    ```bash
-   rm -rf mc/neoforge/26.4/src/fabricapi
-   scripts/import-fabric-api.sh 0.170.0+26.4 mc/neoforge/26.4/src/fabricapi \
-       $(sed -n 's/^modules=//p' mc/neoforge/26.3/src/fabricapi/UPSTREAM.properties)
+   rm -rf mc/neoforge/26.5/src/fabricapi
+   scripts/import-fabric-api.sh 0.175.0+26.5 mc/neoforge/26.5/src/fabricapi \
+       $(sed -n 's/^modules=//p' mc/neoforge/26.4/src/fabricapi/UPSTREAM.properties)
    ```
    Pass every module in one call: `UPSTREAM.properties` records the list of the last import, and the next
    update reads it from there. Review the diff.
-5. **Update the Fabric API plan** in `mc/neoforge/26.4/src/fabricated/resources/META-INF/fabricated/fabric-api-plan.json`:
+5. **Update the Fabric API plan** in `mc/neoforge/26.5/src/fabricated/resources/META-INF/fabricated/fabric-api-plan.json`:
    set `fabricApiVersion` and every module version from Fabric API's `gradle.properties` at that tag. Add new
    modules, defaulting to `passthrough`.
-6. **Fix compile errors** in `mc/neoforge/26.4/src/main/java` (version-specific code) and the shared `mc/neoforge/common*` directories.
+6. **Fix compile errors** in `mc/neoforge/26.5/src/main/java` (version-specific code) and the shared `mc/neoforge/common*` directories.
    If shared code no longer compiles on all versions, move the differing part into each version's
    `src/main/java` rather than adding conditionals.
 7. **Add the version to CI**: CI finds the version folder by itself. Mark the checks that don't apply to it in

@@ -22,7 +22,8 @@ import net.minecraft.world.level.biome.MobSpawnSettings;
 /**
  * CI test mod part for Fabricated's native fabric-biome-api-v1 (26.3, BIOME-1): Fabric biome modifications must reach
  * the biome NeoForge reads. A mob spawn added to plains (the 26.3 corpus crashed creating a world once a mod added
- * one) and a changed temperature, both checked once the server has started.
+ * one) and a changed temperature, both checked once the server has started. From 26.4 on, the data-driven modifiers of the
+ * test mod's data pack are checked too ({@link BiomeDataTestCompat}).
  */
 public final class BiomeTest implements ModInitializer {
 	// Plains' own is 0.8: close enough to change nothing that generates.
@@ -52,6 +53,7 @@ public final class BiomeTest implements ModInitializer {
 			} else {
 				TestMod.LOGGER.error("FABRICATED-TEST biome modifications FAILED: {}", failed);
 			}
+			BiomeDataTestCompat.check(server);
 		});
 	}
 }

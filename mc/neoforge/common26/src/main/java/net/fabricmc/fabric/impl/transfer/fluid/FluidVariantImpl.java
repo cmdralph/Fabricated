@@ -30,6 +30,7 @@ import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 
+import io.github.cmdralph.fabricated.neoforge.fluid.FluidCompat;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.impl.transfer.TransferApiImpl;
 
@@ -43,7 +44,7 @@ public class FluidVariantImpl implements FluidVariant {
 
 			if (fluid instanceof FlowingFluid flowable) {
 				// Normalize FlowingFluids to their still variants.
-				fluid = flowable.getSource();
+				fluid = FluidCompat.stillFluid(flowable);
 			} else {
 				// If not a FlowingFluid, we don't know how to convert -> crash.
 				Identifier id = BuiltInRegistries.FLUID.getKey(fluid);

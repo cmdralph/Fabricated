@@ -19,11 +19,13 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.loot.LootPool;
+import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.entries.LootItem;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * CI test mod part for Fabricated's native fabric-loot-api-v3: dirt's loot table gets a diamond pool through MODIFY
@@ -80,7 +82,10 @@ public final class LootTest implements ModInitializer {
 			for (String what : expected) {
 				if (!SEEN.contains(what)) failed.add(what);
 			}
-			List<ItemStack> drops = Block.getDrops(Blocks.DIRT.defaultBlockState(), level, BlockPos.ZERO, null);
+			// What Block.getDrops(state, level, pos, blockEntity) builds, which 26.4 removed.
+			List<ItemStack> drops = Blocks.DIRT.defaultBlockState().getDrops(new LootParams.Builder(level)
+					.withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(BlockPos.ZERO))
+					.withParameter(LootContextParams.TOOL, ItemStack.EMPTY));
 			if (drops.stream().noneMatch(stack -> stack.is(Items.DIRT))) failed.add("dirt_drop");
 			if (drops.stream().noneMatch(stack -> stack.is(Items.DIAMOND))) failed.add("modify_drop");
 			if (drops.stream().noneMatch(stack -> stack.is(Items.EMERALD))) failed.add("modify_drops");

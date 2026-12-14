@@ -8,7 +8,7 @@
 ## 0. Goals and non-goals
 
 **Goals**
-* Load as many Fabric mods and libraries as possible on NeoForge **1.21.1, 1.21.11, 26.1.2, 26.2 and 26.3** from one
+* Load as many Fabric mods and libraries as possible on NeoForge **1.21.1, 1.21.11, 26.1.2, 26.2, 26.3 and 26.4** from one
   codebase, and on Forge 43, 47, 52 and 61 to 66 from their own branches ([`PORTING.md`](PORTING.md)), every platform held
   to the same stability bar ([`CONTRIBUTING.md`](../CONTRIBUTING.md#releasing), *Releasing*).
 * Run the Fabric builds Sinytra Connector couldn't: renderer replacements and shader pipelines (Sodium, Iris), mods
@@ -118,16 +118,19 @@ Fabricated/
 │   │   │                    whose targets differ on NeoForge 21.1)
 │   │   ├── common26/        Code all 26.x versions compile (renderer API terrain bridge, 26.x mixins)
 │   │   ├── common26early/   Code 26.1.2 and 26.2 compile
-│   │   ├── common26late/    Code 26.2 and 26.3 compile
+│   │   ├── common26late/    Code 26.2 and later compile
+│   │   ├── common263/       Code 26.3 and later compile
+│   │   ├── commonto263/     Code 1.21.1 to 26.3 compile (what NeoForge 26.4 replaced: fluid types, the registry
+│   │   │                    freeze); likewise common12111to263 and common26to263
 │   │   ├── 1.21.1/          What only 1.21.1 has (Java 21): vendored native Fabric API modules (src/fabricapi),
 │   │   │                    fabric-api-plan.json, version-specific bridges; likewise 1.21.11 (Java 21),
-│   │   └── ...              26.1.2, 26.2 and 26.3 (Java 25)
+│   │   └── ...              26.1.2, 26.2, 26.3 and 26.4 (Java 25)
 ├── ci/                      Server, client and mod-corpus smoke tests run by GitHub Actions
 └── docs/                    claude.md (start here), roadmap.md, RESEARCH, ARCHITECTURE, COMPATIBILITY, MIXINS, API
 ```
 
 * **Output:** one jar per MC version, `fabricated-neoforge-<version>+mc<mc>.jar` (`fabricated-forge-` on the Forge branches). `core`, `loader`, `fabric-loader-api` and `api` are shaded in, all under the Fabricated-owned package `io.github.cmdralph.fabricated.*`, so they can't clash with anything. The `fabric-loader-api` types keep their original `net.fabricmc.*` package names because Fabric mods link against them.
-* **No preprocessor** (no Stonecutter/Manifold). Version differences live in each `mc/neoforge/<version>` directory; code shared by every version lives once in `mc/neoforge/common`, by 1.21.1 and 1.21.11 in `mc/neoforge/common121`, by 1.21.11 and all 26.x in `mc/neoforge/common12111`, by all 26.x versions in `mc/neoforge/common26`, by 26.1.2 and 26.2 in `mc/neoforge/common26early`, and by 26.2 and 26.3 in `mc/neoforge/common26late` (see `sharedSources` in `mc/mc.gradle`).
+* **No preprocessor** (no Stonecutter/Manifold). Version differences live in each `mc/neoforge/<version>` directory; code shared by every version lives once in `mc/neoforge/common`, by 1.21.1 and 1.21.11 in `mc/neoforge/common121`, by 1.21.11 and all 26.x in `mc/neoforge/common12111`, by all 26.x versions in `mc/neoforge/common26`, by 26.1.2 and 26.2 in `mc/neoforge/common26early`, by 26.2 and later in `mc/neoforge/common26late`, by 26.3 and later in `mc/neoforge/common263`, and what 26.4 doesn't compile in `mc/neoforge/commonto263`, `common12111to263` and `common26to263` (see `sharedSources` in `mc/mc.gradle`).
 * `core`, `api` and `fabric-loader-api` target Java 17 bytecode so the *same* compiled classes run on every line, and on Minecraft 1.19.2 and 1.20.1 (`RESEARCH.md` §8, D2).
 
 ---
@@ -469,9 +472,11 @@ There is no adapter interface: each version is its own Gradle project (`mc/neofo
 versions is decided at compile time by which source folders it compiles, plus two data files.
 
 * **Code.** `sharedSources` in `mc/mc.gradle` adds `mc/neoforge/common` to every version, `mc/neoforge/common12111` to
-  1.21.11 and 26.x, `mc/neoforge/common26` to all 26.x versions, and `mc/neoforge/common26early` / `mc/neoforge/common26late` to the pairs that share an API. A version's own folder holds
+  1.21.11 and 26.x, `mc/neoforge/common26` to all 26.x versions, `mc/neoforge/common26early`, `mc/neoforge/common26late` and
+  `mc/neoforge/common263` to the 26.x versions that share an API, and
+  `mc/neoforge/commonto263`, `common12111to263` and `common26to263` to those before 26.4. A version's own folder holds
   only what differs (renamed Minecraft or NeoForge classes). Shared code calls the game by 1.21.11's names; a version
-  whose names are older lists the renames in its `renamed_classes` property (1.21.1: `Identifier=ResourceLocation`), and
+  whose names are others lists the renames in its `renamed_classes` property (1.21.1: `Identifier=ResourceLocation`), and
   the build compiles a renamed copy of the shared folders for it. Small per-version helpers (`GameCompat`, the test
   mod's `TestCompat`) hold the calls whose signatures changed. The vendored native Fabric API modules are per version
   (`mc/neoforge/<version>/src/fabricapi`), because upstream's sources differ per version.

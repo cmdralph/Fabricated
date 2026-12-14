@@ -4,8 +4,6 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
-
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -193,12 +191,9 @@ public final class FrapiTestMod implements ModInitializer {
 		// The block's id under both keys: 26.3 reads it from "id", 26.1.2 and 26.2 from "Name", and each ignores the other.
 		String command = "summon minecraft:minecart " + (pos.getX() + 0.5) + " " + pos.getY() + " " + (pos.getZ() + 0.5)
 				+ " {NoGravity:1b,Invulnerable:1b,DisplayState:{Name:\"" + block + "\",id:\"" + block + "\"}}";
-		try {
-			if (server.getCommands().getDispatcher().execute(command, console) == 1) return true;
-			LOGGER.error("FABRICATED-TEST frapi minecart FAILED (not summoned: {})", command);
-		} catch (CommandSyntaxException e) {
-			LOGGER.error("FABRICATED-TEST frapi minecart FAILED ({}: {})", command, e.getMessage());
-		}
+		String failure = FrapiTestCompat.run(server, console, command);
+		if (failure == null) return true;
+		LOGGER.error("FABRICATED-TEST frapi minecart FAILED (not summoned: {}: {})", command, failure);
 		return false;
 	}
 

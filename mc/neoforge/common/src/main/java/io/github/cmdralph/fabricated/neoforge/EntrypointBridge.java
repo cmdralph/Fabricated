@@ -17,7 +17,7 @@ import io.github.cmdralph.fabricated.core.metadata.ModIds;
 import io.github.cmdralph.fabricated.diagnostics.CrashDiagnostics;
 import io.github.cmdralph.fabricated.loader.EarlyFreeze;
 import io.github.cmdralph.fabricated.loader.FabricatedState;
-import io.github.cmdralph.fabricated.neoforge.fluid.FabricFluidType;
+import io.github.cmdralph.fabricated.neoforge.fluid.FabricFluidCompat;
 import io.github.cmdralph.fabricated.neoforge.item.CreativeTabOrder;
 import io.github.cmdralph.fabricated.neoforge.objectbuilder.ObjectBuilderBridge;
 import io.github.cmdralph.fabricated.neoforge.registry.FabricTableEntries;
@@ -203,7 +203,7 @@ public final class EntrypointBridge {
 	 */
 	private static void registerLate() {
 		ObjectBuilderBridge.registerLate();
-		FabricFluidType.registerLate();
+		FabricFluidCompat.registerLate();
 		CreativeTabOrder.sortLate();
 	}
 

@@ -1,0 +1,14 @@
+{
+  "net/minecraft/world/entity/Entity": [
+    "net/fabricmc/fabric/api/block/v1/fluid/EntityFluidExtension"
+  ],
+  "net/minecraft/world/entity/LivingEntity": [
+    "net/fabricmc/fabric/api/block/v1/fluid/LivingEntityFluidExtension"
+  ],
+  "net/minecraft/world/level/material/Fluid": [
+    "net/fabricmc/fabric/api/block/v1/fluid/FabricFluid"
+  ],
+  "net/minecraft/world/level/material/Fluid$Properties": [
+    "net/fabricmc/fabric/api/block/v1/fluid/FabricFluid$FabricProperties"
+  ]
+}

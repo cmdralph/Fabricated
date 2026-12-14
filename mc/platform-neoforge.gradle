@@ -30,6 +30,10 @@ if (([projectDir] + sharedSources.collect { rootProject.file(it) }).any { new Fi
     testmodDescriptor.testmod << [mixins: ['fabricated-testmod-neoforge.mixins.json']]
 }
 
+// The platform's half's checks of a command registered with Fabric API, whose command module only runs with its jar, and
+// of the tasks before the game's configuration.
+testmodDescriptor.testmod << [entrypoints: [main: ['io.github.cmdralph.fabricated.testmod.FabricCommandTest', 'io.github.cmdralph.fabricated.testmod.EarlyConfigurationTest']]]
+
 // Mixin configs only this version ships (from its own src/main/resources), declared in the in-game mod's mods.toml.
 def versionMixins = (project.findProperty('version_mixin_configs') ?: '').split(',')*.trim().findAll { it }
         .collect { "[[mixins]]\nconfig=\"${it}\"\n" }.join('\n')

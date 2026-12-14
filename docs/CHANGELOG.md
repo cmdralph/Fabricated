@@ -3,6 +3,49 @@
 What changed, and how it was verified, newest first. What is open and what comes next is in
 [`roadmap.md`](roadmap.md); this file is the history.
 
+## 2026-12-13: Minecraft 26.4 on NeoForge, Fabric API's generated events, its newest release on 26.3 (EVENT-1, LIB-4, LOADER-7, NET-15, NET-16)
+
+- **Minecraft 26.4 on NeoForge** 26.4.0.31-beta (Java 25, Fabric API 0.169.4), in beta as NeoForge's 26.4 builds are:
+  the same native Fabric API modules as on 26.3. Fabric's fluid API is `fabric-block-api-v1`'s there, and
+  NeoForge, which has no fluid types any more, asks a Fabric fluid itself; `fabric-mod-protocol-api-v1` loads from Fabric API's jar. What differs from 26.3 is in the
+  [support matrix](COMPATIBILITY.md#support-matrix).
+- **NeoForge 26.3** runs Fabric API 0.169.4, and its releases back to 0.164: the native modules follow 0.169.4's. From
+  0.168 on, 14 of the modules Fabricated loads from Fabric API's jar were disabled (commands, rendering, screens, key
+  mappings, recipes among them), and every mod requiring them (EVENT-1). Fabric API's data-driven biome modifiers, land
+  path type lookups, key mapping contexts, payload types with a decode predicate and info bar HUD element work there as
+  on 26.4.
+- **EVENT-1**, fixed: the event invokers Fabric API generates from its release 0.168 (`EventFactory.create`) work on
+  NeoForge, where each mod is a Java module of its own. Without it the first such event stopped the server's start.
+- **LIB-4**, fixed on 26.4: Fabric API's command module loads, without its checks inside Brigadier, which NeoForge loads
+  without mixin support. A command whose requirement or suggestions the game can't use fails as the game builds its
+  commands, not as the mod builds the command.
+- **LOADER-7**, fixed: `fabric-mod-protocol-api-v1` (26.3 and 26.4) loads: Fabricated has the version predicate parser
+  it takes from Fabric Loader's internals, and keeps the client's brand.
+- **NET-15**, fixed on every NeoForge version: the configuration tasks a Fabric mod adds in
+  `ServerConfigurationConnectionEvents.BEFORE_CONFIGURE` finish before the game's own configuration starts, as on
+  Fabric; they ran after its registry sync. `addTask` can be called at any time.
+- **NET-16**, fixed on NeoForge 1.21.11 to 26.4: a payload whose codec skips the packet (`SkipPacketDecoderException`),
+  as one Fabric API's decode predicate refuses does on 26.3 and 26.4, is ignored, as on Fabric. NeoForge disconnected
+  the player.
+- **Vanilla's calls NeoForge asks its own way** (SEAM-6, SEAM-8, SEAM-9) are put back on 26.4 in its new shapes: the
+  item checks where NeoForge's default answers no, the eyes in water, which it asks of the fluids themselves, and a
+  block's sound set. Hooks of an entity's step and fall sounds are left out there, a known limit the report names. The
+  report's hint on the mobs' shears checks no longer answers for a hook of another check beside them, and the held
+  item renderer's hint covers 26.2 and later, which renamed it.
+- **CI:** checks that every Fabric API module loads, on every loader and version's server and client
+  (`fapi-modules-load`, `fapi-client-modules-load`), that a command registered through Fabric API exists on NeoForge,
+  that declared mod protocols load, that generated events call their listeners, that the early configuration tasks
+  run first, and that a payload a decode predicate refuses leaves the connection open.
+- **Build:** ModDevGradle 2.0.150, which 26.4 needs. NeoForge's versions compile against the game as NeoForge's
+  installer patches it, locally as in CI, so 26.2 and later build locally too.
+- **Verified:** the build of every NeoForge version, core's, the loader API's and the API's tests, CI's script tests and
+  the mixin inventory; a local run of every server scenario on NeoForge 26.4 and 26.3 (2026-12-13), and of the server,
+  Fabric API and stand-in scenarios on 1.21.1, 1.21.11, 26.1.2 and 26.2; 26.3's Fabric API scenario with 0.164.0's jar
+  (all but the mod protocol check, whose module it hasn't got). The checks of EVENT-1, LOADER-7, LIB-4 and NET-16 failed
+  without the fix. Without the game: Fabricated's mixins against each version's patched classes, client and server, and
+  Fabric API's jar through the whole translation on 26.1.2 to 26.4, which disables no module. No client has run in a
+  game with these changes, and CI hasn't run them yet.
+
 ## 2026-12-07: ImmediatelyFast's access widener on Forge 43, members Minecraft ships under their official names, members the platforms name apart (CORPUS-130, REMAP-7)
 
 - **CORPUS-130** (P0 on Forge 43 clients with ImmediatelyFast 1.4), fixed: a Fabric mod's access widener or class

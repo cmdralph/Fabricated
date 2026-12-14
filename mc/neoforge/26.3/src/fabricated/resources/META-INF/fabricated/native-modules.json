@@ -1,5 +1,5 @@
 {
-  "fabricApiVersion": "0.164.0+26.3",
+  "fabricApiVersion": "0.169.4+26.3",
   "modules": {
     "fabric-api-base": [
       "net/fabricmc/fabric/api/event",
@@ -22,8 +22,10 @@
     ],
     "fabric-biome-api-v1": [
       "net/fabricmc/fabric/api/biome/v1",
+      "net/fabricmc/fabric/api/biome/v1/data",
       "net/fabricmc/fabric/impl/biome",
       "net/fabricmc/fabric/impl/biome/modification",
+      "net/fabricmc/fabric/impl/biome/modification/data",
       "net/fabricmc/fabric/mixin/biome"
     ],
     "fabric-block-api-v1": [

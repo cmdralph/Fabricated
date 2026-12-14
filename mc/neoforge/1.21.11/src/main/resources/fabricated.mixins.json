@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "ServerConfigurationPacketListenerImplMixin",
+    "EarlyConfigurationTasksMixin",
     "ServerCommonPacketListenerDisconnectMixin",
     "MinecraftServerMixin",
     "PlayerListViewMixin",
@@ -56,6 +57,7 @@
     "NetworkRegistryHandlersAccessor",
     "NetworkRegistryUnregisteredPayloadMixin",
     "VanillaNamespacePayloadMixin",
+    "PayloadDecodeSkipMixin",
     "GenericPacketSplitterMeasureMixin",
     "PacketEncoderMeasuredMixin",
     "NetworkRegistryMixin",

@@ -93,7 +93,9 @@ public final class ItemApiTest implements ModInitializer {
 			List<String> failed = new ArrayList<>();
 			ItemStack stack = new ItemStack(item);
 			if (!idOk) failed.add("item_id");
-			if (stack.getEquipmentSlot() != EquipmentSlot.HEAD) failed.add("equipment_slot");
+			// Vanilla hands the entity to the damage hook only for players, and 26.4 asks an entity for an item's slot.
+			Player player = FakePlayerFactory.getMinecraft(level);
+			if (ItemApiTestCompat.equipmentSlot(player, stack) != EquipmentSlot.HEAD) failed.add("equipment_slot");
 			if (!Objects.equals(item.getCraftingRemainder((ItemInstance) stack), Items.MILK_BUCKET.getCraftingRemainder())) failed.add("crafting_remainder");
 			// The stack's own, which both Fabric's FabricItemStack and NeoForge's ItemInstanceExtension declare.
 			if (!Objects.equals(stack.getCraftingRemainder(), Items.MILK_BUCKET.getCraftingRemainder())
@@ -104,9 +106,7 @@ public final class ItemApiTest implements ModInitializer {
 			if (!stack.supportsEnchantment(sharpness) || new ItemStack(Items.STICK).supportsEnchantment(sharpness)) failed.add("allow_enchanting");
 			if (stack.get(DataComponents.RARITY) != Rarity.EPIC) failed.add("default_components");
 			if (!"VANILLA".equals(sharpnessSource) || !sharpness.value().effects().has(EnchantmentEffectComponents.PREVENT_ARMOR_CHANGE)) failed.add("enchantment_modify");
-			if (!"fabricated_creator".equals(item.getCreatorModId(server.registryAccess(), stack))) failed.add("creator_namespace");
-			// Vanilla hands the entity to the damage hook only for players.
-			Player player = FakePlayerFactory.getMinecraft(level);
+			if (!"fabricated_creator".equals(ItemApiTestCompat.creatorModId(server, item, stack))) failed.add("creator_namespace");
 			player.setItemSlot(EquipmentSlot.MAINHAND, stack);
 			stack.hurtAndBreak(5, player, EquipmentSlot.MAINHAND);
 			if (!DAMAGED_IN.equals(List.of(EquipmentSlot.MAINHAND)) || stack.getDamageValue() != 0) failed.add("custom_damage");

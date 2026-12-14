@@ -22,6 +22,7 @@ import java.util.List;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 
+import io.github.cmdralph.fabricated.neoforge.fluid.FluidCompat;
 import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
@@ -50,7 +51,7 @@ public class EmptyBucketStorage implements InsertionOnlyStorage<FluidVariant> {
 
 		if (!context.getItemVariant().isOf(Items.BUCKET)) return 0;
 
-		Item fullBucket = resource.getFluid().getBucket();
+		Item fullBucket = FluidCompat.bucketItem(resource.getFluid());
 
 		// Make sure the resource is a correct fluid mapping: the fluid <-> bucket mapping must be bidirectional.
 		if (fullBucket instanceof BucketItemAccessor accessor && resource.isOf(accessor.fabric_getContent())) {

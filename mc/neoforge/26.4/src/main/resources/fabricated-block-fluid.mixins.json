@@ -1,0 +1,26 @@
+{
+  "required": true,
+  "package": "net.fabricmc.fabric.mixin.block",
+  "compatibilityLevel": "JAVA_21",
+  "mixinextras": {
+    "minVersion": "0.5.0"
+  },
+  "mixins": [
+    "fluid.EntityFluidInteractionMixin",
+    "fluid.EntityMixin",
+    "fluid.FluidMixin",
+    "fluid.FluidPropertiesMixin",
+    "fluid.LivingEntityAccessor",
+    "fluid.LivingEntityMixin",
+    "fluid.TrackerAccessor"
+  ],
+  "client": [
+    "client.fluid.LocalPlayerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "overwrites": {
+    "requireAnnotations": true
+  }
+}

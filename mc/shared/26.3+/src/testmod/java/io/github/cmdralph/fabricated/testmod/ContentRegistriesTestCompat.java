@@ -19,7 +19,7 @@ import net.minecraft.world.level.levelgen.blockpredicates.BlockPredicate;
 
 /**
  * {@link ContentRegistriesTest}'s registrations under 26.3's API (composting, stripping and fuel are data-driven there),
- * with block transformer registrations and their modify event.
+ * with block transformer registrations and their modify event, and the land path type check ({@link LandPathTypeTestCompat}).
  */
 final class ContentRegistriesTestCompat {
 	private static final BlockTransformer.BlockTransformData REGISTERED = BlockTransformer.BlockTransformData
@@ -35,6 +35,7 @@ final class ContentRegistriesTestCompat {
 
 	static void init(ResourceKey<GameEvent> event) {
 		VibrationFrequencyRegistry.register(event, 7);
+		LandPathTypeTestCompat.init();
 		OxidizableBlocksRegistry.registerWaxable(Blocks.STONE, Blocks.SMOOTH_STONE);
 		BlockTransformerHelper.registerShovel(REGISTERED);
 		BlockTransformerEvents.MODIFY.register((key, transforms, source, registries) -> {
@@ -46,5 +47,6 @@ final class ContentRegistriesTestCompat {
 		Registry<BlockTransformer> transformers = server.registryAccess().lookupOrThrow(Registries.BLOCK_TRANSFORMER);
 		if (!transformers.getOrThrow(BlockTransformers.SHOVEL).value().transforms().contains(REGISTERED)) failed.add("block_transformer_registered");
 		if (!transformers.getOrThrow(BlockTransformers.HOE).value().transforms().contains(ADDED)) failed.add("block_transformer_modify");
+		LandPathTypeTestCompat.check(server);
 	}
 }

@@ -7,7 +7,7 @@ same change as the work, and stays forward-looking.
 
 ## Goals
 
-Fabricated runs Fabric mods on NeoForge and Forge, for Minecraft 1.19.2 to 26.3. Every change serves four goals:
+Fabricated runs Fabric mods on NeoForge and Forge, for Minecraft 1.19.2 to 26.4 (26.4 on NeoForge so far). Every change serves four goals:
 
 - **Lightweight:** no dependency beyond what the platform ships, translation cached between launches, a small jar and
   little RAM and CPU.
@@ -94,7 +94,7 @@ that fixes or closes it.
 | CORPUS-38 | P3, UNVERIFIED | Fabric Language Kotlin (Forge corpus runs) | The linkage check lists `KotlinLanguageAdapter -> missing class net.fabricmc.loader.language.LanguageAdapter`, Fabric Loader's old adapter interface, which Fabricated doesn't provide. Kotlin mods load through its current adapter; whether any mod still names the old one is UNVERIFIED. | Provide the old interface if a mod needs it. |
 | CORPUS-66 | — (CI only) | The 1.21.1 advanced corpus client's run (Origins) | The 1.21.1 advanced client reached its world (extended run 41539993361: the player's chunk loaded after 600 ticks) and then ran to the 10-minute limit: Origins opened its `ChooseOriginScreen` as the player joined, and mc-runtime-test waits for no screen before it finishes ("Screen not yet null"). As on Fabric, the screen waits for a player's choice. CORPUS-64's crash had hidden it. | Not Fabricated's. Open for CI's harness: the run should not wait on a mod's screen asking the player to choose (a corpus check that the world was reached, or Origins' choice made for the test), so the run says what loads. |
 | HUD-9 | P2 on NeoForge 21.1 with Apoli (its air bubble sprites) and Puzzles Lib (its air supply value), on every NeoForge version with GlitchCore (UNVERIFIED for the 26.x methods) | `ReplacedMethods` (STRUCT-1), NeoForge's split HUD methods (HUD-8) | A hook at a call or a read NeoForge's own layer method makes in vanilla's place, with vanilla's code around it (vanilla's `renderPlayerHealth` air bubbles are NeoForge 21.1's `renderAirLevel`, read in 21.1.265's `Gui`), is left out as one of HUD-8's, where it might move to that method as STRUCT-1 moves one into a method the platform replaced: the call's arguments are the same, and the layer runs where vanilla's code would. Not judged: an alignment of a part of vanilla's method with NeoForge's method, and GlitchCore's hooks there keep state with a start hook of vanilla's whole method. | Open: a split method's part, with a proof that the layer's code is vanilla's part and runs once per frame where vanilla's did |
-| LAMBDA-15 | P2, UNVERIFIED | JEI's `KeyBindsListEntryMixin` on NeoForge 26.2 and 26.3 | NeoForge's `KeyBindsList` entry's reset button lambda keeps vanilla's `setKey` call (beside its own `setToDefault`, read in NeoForge's 26.2.x and 26.3.x patches), and JEI's wrapper of it is left out ("does not occur in that method"): the lambda NeoForge's build creates in vanilla's place may take `this`, which LAMBDA-5's alignment then doesn't find. NeoForge 26.2 and 26.3 don't build locally, and their client classes weren't read. | Open: read the lambda in a 26.2 build |
+| LAMBDA-15 | P2, UNVERIFIED | JEI's `KeyBindsListEntryMixin` on NeoForge 26.2 and 26.3 | NeoForge's `KeyBindsList` entry's reset button lambda keeps vanilla's `setKey` call (beside its own `setToDefault`, read in NeoForge's 26.2.x and 26.3.x patches), and JEI's wrapper of it is left out ("does not occur in that method"): the lambda NeoForge's build creates in vanilla's place may take `this`, which LAMBDA-5's alignment then doesn't find. Their client classes weren't read. | Open: read the lambda in a 26.2 build |
 | SCREEN-4 | P3, UNVERIFIED | FancyMenu's `MixinFabricTitleScreen` on NeoForge 1.21.11 to 26.3 and Forge 47 to 66 | Its condition on vanilla's drawing of the title screen's version string (`drawString`, 26.x `GuiGraphicsExtractor.text`) is left out on every platform and version the release ran, with no reason given. On NeoForge 21.1 the platform draws its branding lines through `BrandingControl` in that place, named a known limit (SCREEN-3); the other versions' title screens weren't read. | Open: read each version's `TitleScreen`, and name the limit where the platform draws its branding there too |
 | SIG-4 | P3, mod-specific | Xaero's Minimap's `MixinOptionalGuiRenderer` on NeoForge 1.21.11 | Its `@ModifyVariable` of `GuiRenderer.preparePictureInPictureState(PictureInPictureRenderState, int)` is left out: NeoForge gave the method other parameters (the report names them). Xaero's mods are All Rights Reserved: no patch of the mod. | Open: whether SIG-1's bridge for a method given more parameters can take a `@ModifyVariable` |
 | KEYMAP-1 | P3 | Fabric mods' accessors to `KeyMapping.MAP` (OneConfig's keybind registry) | NeoForge retyped the field to `KeyMappingLookup`, so a `Map` accessor is left out and its callers throw `NoSuchMethodError`. OneConfig catches it (warning that its keybinds may shadow Minecraft's) and leaves the Controls screen mirrors of its keybinds registered with Minecraft's keybinds, which on Fabric it takes out again as it makes each one (`MinecraftKeybindBridgeImpl.detached`, read in its source and in its 1.21.1 jar in extended run 41496005222). They don't shadow Minecraft's there: the mirrors have OneConfig's own names, and NeoForge's lookup keeps every binding of a key, where vanilla's map keeps the last. P3 since then (was P2). | Open, documented in `COMPATIBILITY.md`: a `Map` view of NeoForge's lookup, served for such an accessor, would take the mirrors out as on Fabric; built if a mod needs it for more than that. |
@@ -117,8 +117,8 @@ Open with no ID of their own, each left by a fixed finding:
   method as Forge has it, and a hook of that check, which applies, doesn't run for them (the report's note of it names
   them). Next: read Forge's plant types and `mayPlaceOn` of `StemBlock` and `PitcherCropBlock` (47 to 66) and, where
   their checks are vanilla's, put the check back for them too.
-- **What SEAM-9 leaves of vanilla's fluid checks** on NeoForge 21.1 to 26.3 and Forge 47 to 66: the platforms ask
-  their fluid types where vanilla asks for water or lava (NeoForge 26.x whether a type is water-like, which a mod's
+- **What SEAM-9 leaves of vanilla's fluid checks** on NeoForge 21.1 to 26.4 and Forge 47 to 66: the platforms ask
+  their fluid types (NeoForge 26.4 the fluids) where vanilla asks for water or lava (NeoForge 26.x whether a type is water-like, which a mod's
   fluid may be) and push an entity through every fluid type at once in code of their own, so Lithium's fluid pushing
   caches, Wilder Wild's mesoglea, FrozenLib's water-like fluids, Expandability's swimming events and Milk Lib's effect
   clearing (Forge 47) have no call that is vanilla's for a mod's fluid, and the pushing none at all. On Forge 64 to 66
@@ -228,8 +228,8 @@ Candidates outside the steps above, each waiting for a mod or a report that need
   `destroyBlock` declares otherwise.
 - Item checks, what SEAM-6 leaves: vanilla's `stack.is(...)` of shears, a rod and a shield is put back where the
   platform asks the stack's `canPerformAction` for the stacks keeping its default, and the elytra layer's for the layers
-  keeping `shouldRender`; an item overriding `canPerformAction` (vanilla's tools among them) is asked as the platform
-  has it, without Fabric mods' hooks. NeoForge and Forge 47 to 64 shear mobs from the shears item through their
+  keeping `shouldRender`; an item overriding `canPerformAction` (vanilla's tools among them), or of a class
+  NeoForge 26.4's default answers yes for, is asked as the platform has it, without Fabric mods' hooks. NeoForge and Forge 47 to 64 shear mobs from the shears item through their
   shearable extension, which posts their events, where vanilla's `mobInteract` checks for shears: hooks of that check
   stay left out (a known limit: BCLib's sheep and snow golem hooks), and BCLib's mooshroom hook wraps the bowl check
   alone where the shears check is gone, with no report line. The held item and item frame renderers ask whether the
@@ -241,6 +241,9 @@ Candidates outside the steps above, each waiting for a mod or a report that need
   overriding the extension (a native mod's block or item) is asked as the platform has it, without Fabric mods' hooks.
   `Leashable.angularFriction` (1.21.11 on) is an interface's method, which can't keep the answers of a block's class:
   hooks of vanilla's friction there stay left out (a known limit); a helper class holding the answers could take them.
+  NeoForge 26.4 plays an entity's step and fall sounds through the state's `playStepSound` and `playFallSound`, as 26.3's
+  classes do in the same shape, so hooks of vanilla's `getSounds(level)` there stay left out (a known limit); nor does a
+  block item call vanilla's `getPlaceSound(BlockSoundSet)`, whose hooks never run (a known limit).
   From 1.21.11 NeoForge's `attack` makes the sweep's box for an overload of its own and doesn't call vanilla's
   `doSweepAttack`, whose hooks apply and never run: pre-flight notes them, a known limit the report names; putting the
   call back would need `attack` to call vanilla's `doSweepAttack` for the stacks keeping NeoForge's default. The
@@ -263,8 +266,6 @@ Candidates outside the steps above, each waiting for a mod or a report that need
 
 ## Unverified
 
-- Whether NeoForge 26.2 and 26.3 build locally: NeoForge's source transformer (JST 2.0.10) didn't apply an access
-  transformer line to the anonymous class `HolderSet$1` in earlier local builds, while CI builds both.
 - The Mixin behaviour version NeoForge 21.1's FML 4 applies a config at (`mixin_lowest=0.16.4` assumes its own Mixin's),
   and the one Forge 47 accepts (`0.8.5`).
 - FC-7 on Windows (junctions), and an in-game allocation baseline for the chunk meshing path (CI has no GPU or

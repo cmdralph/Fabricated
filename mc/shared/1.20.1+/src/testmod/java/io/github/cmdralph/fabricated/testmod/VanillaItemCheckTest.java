@@ -33,8 +33,8 @@ import net.minecraft.world.level.block.state.BlockState;
  * {@code mixin.ShearsCheckMixin} wraps the tripwire's check for shears in {@code playerWillDestroy}, as BCLib's and
  * Porting Lib's wrap it, letting a stick disarm a tripwire while the check asks it to. Once the server has started, a fake
  * player holding a stick, then dirt, then shears, takes a tripwire: the stick must disarm it through the hook, the dirt
- * must not, each asking the hook once; vanilla's shears, which override the platform's default, must disarm it as the
- * platform has it, without the hook. With Fabric API's fake player, so on Forge only with Fabric API. Where a native mod's
+ * must not, each asking the hook once; vanilla's shears, which the platform answers yes for (by an override of its default
+ * up to NeoForge 26.3, by its default's switch on the item's class from 26.4), must disarm it as the platform has it, without the hook. With Fabric API's fake player, so on Forge only with Fabric API. Where a native mod's
  * mixin hooks the platform's code there, Fabricated keeps the class as the platform has it, as its report says and the
  * class shows (no helper of Fabricated's in it): the check is then SKIPPED, naming the mixin.
  */
@@ -94,7 +94,7 @@ public final class VanillaItemCheckTest implements ModInitializer {
 				asked = ASKED.get();
 				if (disarms(level, pos, player, Items.DIRT)) failures.add("dirt disarmed the tripwire");
 				if (ASKED.get() != asked + 1) failures.add("the hook of vanilla's shears check ran " + (ASKED.get() - asked) + " times for the dirt");
-				// Shears, which override the platform's default: the platform's own check disarms it, without the hook.
+				// Shears, which the platform answers yes for (an override, or from NeoForge 26.4 its default's class switch): the platform's own check disarms it, without the hook.
 				asked = ASKED.get();
 				if (!disarms(level, pos, player, Items.SHEARS)) failures.add("shears didn't disarm the tripwire");
 				if (ASKED.get() != asked) failures.add("the hook of vanilla's shears check ran for the shears, which the platform asks itself");

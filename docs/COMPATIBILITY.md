@@ -8,64 +8,66 @@ isn't supported says why, in the notes under the matrix.
 
 ✅ supported, checked by a CI gate · ◐ supported with a gap (note) · ❌ unsupported (note gives the reason) ·
 ⚪ supported, not yet checked in CI · ❔ not checked in CI, and whether it works is unknown (the note says what is
-missing) · — doesn't exist there
+missing) · — doesn't exist there. In the NeoForge 26.4 column, which no CI run has covered (note 25), `local run,
+2026-12-13` marks a server check made on a developer's machine, and `UNVERIFIED in game` one that needs a
+client, which no one has run.
 
-| | NeoForge 1.21.1 | NeoForge 1.21.11 | NeoForge 26.1.2 | NeoForge 26.2 | NeoForge 26.3 | Forge 1.19.2 (beta) | Forge 1.20.1 | Forge 1.21.1 | Forge 1.21.11 | Forge 26.1.2 | Forge 26.2 | Forge 26.3 |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Loader build CI pins | 21.1.265 | 21.11.45 | 26.1.2.116 | 26.2.0.90 | 26.3.0.95 | 43.5.2 | 47.4.28 | 52.1.21 | 61.2.4 | 64.1.5 | 65.1.5 | 66.1.0 |
-| Fabric API CI pins | 0.116.17 | 0.141.6 | 0.155.3 | 0.161.0 | 0.164.0 | 0.77.0 | 0.92.12 | 0.116.17 | 0.141.6 | 0.155.3 | 0.161.0 | 0.164.0 |
-| Loader versions the jar requires (its `mods.toml`) | `[21.1,21.2)` | `[21.11,21.12)` | `[26.1.2,26.1.3)` | `[26.2,26.3)` | `[26.3,26.4)` | `[43,)` | `[47,)` | `[52,)` | `[61,)` | `[64,)` | `[65,)` | `[66,)` |
-| Minecraft versions the jar requires | `[1.21.1,1.21.2)` | `[1.21.11,1.21.12)` | `[26.1,26.2)` | `[26.2,26.3)` | `[26.3,26.4)` | `[1.19.2,1.19.3)` | `[1.20.1,1.20.2)` | `[1.21.1,1.21.2)` | `[1.21.11,1.21.12)` | `[26.1,26.2)` | `[26.2,26.3)` | `[26.3,26.4)` |
-| Fabric mods' names | Intermediary, remapped | Intermediary, remapped | Mojang | Mojang | Mojang | Intermediary, remapped to SRG | Intermediary, remapped to SRG | Intermediary, remapped | Intermediary, remapped | Mojang | Mojang | Mojang |
-| **Loading** | | | | | | | | | | | | |
-| Discovery, translation, the cache, the report | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `main`, `client`, `server` and custom entrypoints | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `preLaunch` | ◐ 1 | ◐ 1 | ◐ 1 | ◐ 1 | ◐ 1 | ◐ 1 | ◐ 1 | ◐ 1 | ◐ 1 | ◐ 1 | ◐ 1 | ◐ 1 |
-| Fabric Loader's public API | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Dependencies, nested jars, packages shared by mods | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Mixins: pre-flight, its repairs, MixinExtras | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Access wideners, class tweakers, injected interfaces, `@Environment` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `config/fabricated.json` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| The `/fabricated` command | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Refusals with an error naming the jars (Sinytra Connector, two Fabricated jars) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| A mixin that failed as Mixin applied it left out from the next launch; the [diagnostics block](#troubleshooting-the-diagnostics-block) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Fabric API** | | | | | | | | | | | | |
-| Every module of the official jar loads, server and client | ✅ 2 | ✅ 2 | ✅ 2 | ✅ 2 | ✅ 2 | ✅ 2 | ✅ 2 | ✅ 2 | ✅ 2 | ✅ 2 | ✅ 2 | ✅ 2 |
-| Networking: play and configuration payloads | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Networking: login queries | ❌ 3 | ❌ 3 | ❌ 3 | ❌ 3 | ❌ 3 | ❔ 3 | ❔ 3 | ❔ 3 | ❔ 3 | ❔ 3 | ❔ 3 | ❔ 3 |
-| Registries, registry sync, resource and data packs, load conditions | ✅ | ✅ | ✅ | ✅ | ✅ | ◐ 4 | ◐ 4 | ◐ 4 | ◐ 4 | ◐ 4 | ◐ 4 | ◐ 4 |
-| Item, block, entity, interaction and lifecycle events | ✅ | ✅ | ✅ | ✅ | ✅ | ◐ 4 | ◐ 4 | ◐ 4 | ◐ 4 | ◐ 4 | ◐ 4 | ◐ 4 |
-| Fabric fluids as the platform's fluid types | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Biome modifications: features, spawns, climate | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Transfer API and the platform's item and fluid handlers, on blocks and in items | ✅ | ✅ | ✅ | ✅ | ✅ | ◐ 5 | ◐ 5 | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Team Reborn Energy and the platform's energy | ⚪ 6 | ⚪ 6 | ⚪ 6 | ⚪ 6 | ⚪ 6 | ❌ 6 | ❌ 6 | ❌ 6 | ❌ 6 | ❌ 6 | ❌ 6 | ❌ 6 |
-| Client modules: key mappings, HUD, screens, client commands | ✅ | ◐ 7 | ✅ | ✅ | ✅ | ◐ 7 | ◐ 7 | ◐ 7 | ◐ 7 | ✅ | ✅ | ✅ |
-| Fabric mods' hooks inside the HUD method | ✅ | ✅ | ✅ | ✅ | ✅ | ◐ 8 | ◐ 8 | ✅ | ◐ 8 | ◐ 8 | ◐ 8 | ◐ 8 |
-| Fabric mods' layers added to vanilla's HUD layer stacks in `Gui`'s constructor | ✅ 20 | — | — | — | — | — | — | ✅ | — | — | — | — |
-| Mod Menu config screens in the platform's mod list | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Fabric mods' plugins for JEI, REI, Jade, WTHIT and Simple Voice Chat | ✅ | ✅ | ✅ | ✅ | ✅ 9 | ✅ | ✅ | ✅ 17 | ✅ 17 | ✅ 17 | ✅ 17 | ✅ 17 |
-| Platform mods' properties as Fabric custom values, and the reverse | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ | ⚪ | ⚪ | ⚪ | ⚪ | ⚪ | ⚪ |
-| **Fabric's renderer API and models** | | | | | | | | | | | | |
-| Model loading: plugins, modifiers, Fabric model formats | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ 23 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Fabric block models in chunk sections, and nested in vanilla models | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Moving blocks and the breaking overlay | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Fabric item models | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Blocks drawn as entities (a minecart's block) | ◐ 10 | ✅ | ✅ | ✅ | ✅ | ◐ 10 | ◐ 10 | ⚪ | ✅ | ✅ | ✅ | ✅ |
-| A model that throws is drawn by the platform from then on | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Level-aware particle sprites | ⚪ | ⚪ | ◐ 11 | ◐ 11 | ◐ 11 | ⚪ | ⚪ | ⚪ | ✅ | ✅ | ✅ | ✅ |
-| Another registered renderer (Sodium's, Forgified Fabric API's) | ✅ | ✅ | ✅ | ✅ | ✅ | ◐ 22 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Other mods** | | | | | | | | | | | | |
-| Forgified Fabric API beside Fabricated | ✅ 12 | — | ✅ 12 | ✅ 12 | — | — | ✅ 12 | ❌ 13 | ❌ 13 | ❌ 13 | ❌ 13 | ❌ 13 |
-| Sodium and Iris for the platform | ✅ 21 | ✅ 21 | ✅ | ✅ | ✅ | — 14 | — 14 | — 14 | — 14 | — 14 | — 14 | — 14 |
-| The Fabric builds of Sodium and Iris, with a shader pack | ✅ | ✅ | ✅ | ✅ | ✅ | ◐ 22 | ✅ 19 | ✅ 19 | ✅ 19 | ✅ 19 | ✅ 19 | ✅ 19 |
-| Essential's Fabric build | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| malilib, MiniHUD, Tweakeroo, Litematica | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Flashback | ✅ | ✅ | ✅ | ✅ | ✅ | — | — | ✅ | ✅ | ✅ | ✅ | ✅ |
-| OneConfig and PolyPlus | ✅ | ✅ | ✅ | ✅ | ✅ | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 |
-| Continuity (connected textures through the renderer API) | ✅ | ✅ | ✅ | ✅ | ✅ | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 |
-| Popular Fabric mods (the corpora) | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 24 | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 |
-| **Tests** | | | | | | | | | | | | |
-| One test-mod suite for every loader with this Minecraft version | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ 16 | ✅ 16 | ✅ 16 | ✅ 16 | ✅ 16 | ✅ 16 | ✅ 16 |
+| | NeoForge 1.21.1 | NeoForge 1.21.11 | NeoForge 26.1.2 | NeoForge 26.2 | NeoForge 26.3 | NeoForge 26.4 (beta) | Forge 1.19.2 (beta) | Forge 1.20.1 | Forge 1.21.1 | Forge 1.21.11 | Forge 26.1.2 | Forge 26.2 | Forge 26.3 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Loader build CI pins | 21.1.265 | 21.11.45 | 26.1.2.116 | 26.2.0.90 | 26.3.0.95 | 26.4.0.31-beta 25 | 43.5.2 | 47.4.28 | 52.1.21 | 61.2.4 | 64.1.5 | 65.1.5 | 66.1.0 |
+| Fabric API CI pins | 0.116.17 | 0.141.6 | 0.155.3 | 0.161.0 | 0.169.4 | 0.169.4 | 0.77.0 | 0.92.12 | 0.116.17 | 0.141.6 | 0.155.3 | 0.161.0 | 0.164.0 |
+| Loader versions the jar requires (its `mods.toml`) | `[21.1,21.2)` | `[21.11,21.12)` | `[26.1.2,26.1.3)` | `[26.2,26.3)` | `[26.3,26.4)` | `[26.4,26.5)` | `[43,)` | `[47,)` | `[52,)` | `[61,)` | `[64,)` | `[65,)` | `[66,)` |
+| Minecraft versions the jar requires | `[1.21.1,1.21.2)` | `[1.21.11,1.21.12)` | `[26.1,26.2)` | `[26.2,26.3)` | `[26.3,26.4)` | `[26.4,26.5)` | `[1.19.2,1.19.3)` | `[1.20.1,1.20.2)` | `[1.21.1,1.21.2)` | `[1.21.11,1.21.12)` | `[26.1,26.2)` | `[26.2,26.3)` | `[26.3,26.4)` |
+| Fabric mods' names | Intermediary, remapped | Intermediary, remapped | Mojang | Mojang | Mojang | Mojang | Intermediary, remapped to SRG | Intermediary, remapped to SRG | Intermediary, remapped | Intermediary, remapped | Mojang | Mojang | Mojang |
+| **Loading** | | | | | | | | | | | | | |
+| Discovery, translation, the cache, the report | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ local run, 2026-12-13 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `main`, `client`, `server` and custom entrypoints | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ local run, 2026-12-13, client UNVERIFIED in game | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `preLaunch` | ◐ 1 | ◐ 1 | ◐ 1 | ◐ 1 | ◐ 1 | ◐ 1 local run, 2026-12-13 | ◐ 1 | ◐ 1 | ◐ 1 | ◐ 1 | ◐ 1 | ◐ 1 | ◐ 1 |
+| Fabric Loader's public API | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ local run, 2026-12-13 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Dependencies, nested jars, packages shared by mods | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ local run, 2026-12-13 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Mixins: pre-flight, its repairs, MixinExtras | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ local run, 2026-12-13, client UNVERIFIED in game | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Access wideners, class tweakers, injected interfaces, `@Environment` | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ local run, 2026-12-13, client UNVERIFIED in game | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `config/fabricated.json` | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ local run, 2026-12-13 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| The `/fabricated` command | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ local run, 2026-12-13 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Refusals with an error naming the jars (Sinytra Connector, two Fabricated jars) | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ local run, 2026-12-13 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| A mixin that failed as Mixin applied it left out from the next launch; the [diagnostics block](#troubleshooting-the-diagnostics-block) | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ local run, 2026-12-13 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **Fabric API** | | | | | | | | | | | | | |
+| Every module of the official jar loads, server and client | ✅ 2 | ✅ 2 | ✅ 2 | ✅ 2 | ✅ 2 | ⚪ 2 local run, 2026-12-13, client UNVERIFIED in game | ✅ 2 | ✅ 2 | ✅ 2 | ✅ 2 | ✅ 2 | ✅ 2 | ✅ 2 |
+| Networking: play and configuration payloads | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ local run, 2026-12-13, client UNVERIFIED in game | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Networking: login queries | ❌ 3 | ❌ 3 | ❌ 3 | ❌ 3 | ❌ 3 | ❌ 3 | ❔ 3 | ❔ 3 | ❔ 3 | ❔ 3 | ❔ 3 | ❔ 3 | ❔ 3 |
+| Registries, registry sync, resource and data packs, load conditions | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ local run, 2026-12-13, client UNVERIFIED in game | ◐ 4 | ◐ 4 | ◐ 4 | ◐ 4 | ◐ 4 | ◐ 4 | ◐ 4 |
+| Item, block, entity, interaction and lifecycle events | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ local run, 2026-12-13 | ◐ 4 | ◐ 4 | ◐ 4 | ◐ 4 | ◐ 4 | ◐ 4 | ◐ 4 |
+| Fabric fluids as the platform's fluid types | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ 26 local run, 2026-12-13 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Biome modifications: features, spawns, climate | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ local run, 2026-12-13 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Transfer API and the platform's item and fluid handlers, on blocks and in items | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ local run, 2026-12-13 | ◐ 5 | ◐ 5 | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Team Reborn Energy and the platform's energy | ⚪ 6 | ⚪ 6 | ⚪ 6 | ⚪ 6 | ⚪ 6 | ⚪ 6 | ❌ 6 | ❌ 6 | ❌ 6 | ❌ 6 | ❌ 6 | ❌ 6 | ❌ 6 |
+| Client modules: key mappings, HUD, screens, client commands | ✅ | ◐ 7 | ✅ | ✅ | ✅ | ⚪ UNVERIFIED in game | ◐ 7 | ◐ 7 | ◐ 7 | ◐ 7 | ✅ | ✅ | ✅ |
+| Fabric mods' hooks inside the HUD method | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ UNVERIFIED in game | ◐ 8 | ◐ 8 | ✅ | ◐ 8 | ◐ 8 | ◐ 8 | ◐ 8 |
+| Fabric mods' layers added to vanilla's HUD layer stacks in `Gui`'s constructor | ✅ 20 | — | — | — | — | — | — | — | ✅ | — | — | — | — |
+| Mod Menu config screens in the platform's mod list | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ UNVERIFIED in game | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Fabric mods' plugins for JEI, REI, Jade, WTHIT and Simple Voice Chat | ✅ | ✅ | ✅ | ✅ | ✅ 9 | ⚪ 27 UNVERIFIED in game | ✅ | ✅ | ✅ 17 | ✅ 17 | ✅ 17 | ✅ 17 | ✅ 17 |
+| Platform mods' properties as Fabric custom values, and the reverse | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ local run, 2026-12-13 | ⚪ | ⚪ | ⚪ | ⚪ | ⚪ | ⚪ | ⚪ |
+| **Fabric's renderer API and models** | | | | | | | | | | | | | |
+| Model loading: plugins, modifiers, Fabric model formats | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ UNVERIFIED in game | ⚪ 23 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Fabric block models in chunk sections, and nested in vanilla models | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ UNVERIFIED in game | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Moving blocks and the breaking overlay | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ UNVERIFIED in game | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Fabric item models | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ UNVERIFIED in game | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Blocks drawn as entities (a minecart's block) | ◐ 10 | ✅ | ✅ | ✅ | ✅ | ⚪ UNVERIFIED in game | ◐ 10 | ◐ 10 | ⚪ | ✅ | ✅ | ✅ | ✅ |
+| A model that throws is drawn by the platform from then on | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ UNVERIFIED in game | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Level-aware particle sprites | ⚪ | ⚪ | ◐ 11 | ◐ 11 | ◐ 11 | ⚪ UNVERIFIED in game | ⚪ | ⚪ | ⚪ | ✅ | ✅ | ✅ | ✅ |
+| Another registered renderer (Sodium's, Forgified Fabric API's) | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ UNVERIFIED in game | ◐ 22 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **Other mods** | | | | | | | | | | | | | |
+| Forgified Fabric API beside Fabricated | ✅ 12 | — | ✅ 12 | ✅ 12 | — | ❔ UNVERIFIED in game | — | ✅ 12 | ❌ 13 | ❌ 13 | ❌ 13 | ❌ 13 | ❌ 13 |
+| Sodium and Iris for the platform | ✅ 21 | ✅ 21 | ✅ | ✅ | ✅ | ⚪ 27 UNVERIFIED in game | — 14 | — 14 | — 14 | — 14 | — 14 | — 14 | — 14 |
+| The Fabric builds of Sodium and Iris, with a shader pack | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ 27 UNVERIFIED in game | ◐ 22 | ✅ 19 | ✅ 19 | ✅ 19 | ✅ 19 | ✅ 19 | ✅ 19 |
+| Essential's Fabric build | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ UNVERIFIED in game | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| malilib, MiniHUD, Tweakeroo, Litematica | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ UNVERIFIED in game | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Flashback | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ UNVERIFIED in game | — | — | ✅ | ✅ | ✅ | ✅ | ✅ |
+| OneConfig and PolyPlus | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ UNVERIFIED in game | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 |
+| Continuity (connected textures through the renderer API) | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ UNVERIFIED in game | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 |
+| Popular Fabric mods (the corpora) | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 | ⚪ UNVERIFIED in game | ◐ 24 | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 |
+| **Tests** | | | | | | | | | | | | | |
+| One test-mod suite for every loader with this Minecraft version | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ local run, 2026-12-13, client UNVERIFIED in game | ✅ 16 | ✅ 16 | ✅ 16 | ✅ 16 | ✅ 16 | ✅ 16 | ✅ 16 |
 
 Notes:
 
@@ -89,7 +91,7 @@ Notes:
    1.19.2, 1.20.1, 1.21.1 and 1.21.11 the checks cover the HUD callback, key bindings and screen input only.
 8. A Fabric mod's mixin inside vanilla's HUD method that wraps or redirects one of its calls applies but never runs:
    Forge's HUD layers skip that code (on Forge 1.19.2 and 1.20.1 only hooks at the method's start and end run).
-9. WTHIT has no build for 26.3; the other plugin hosts are checked.
+9. WTHIT has no build for 26.3; the other plugin hosts are checked. On 26.4 see note 27.
 10. A minecart's block comes from vanilla's quads, as upstream draws it on these versions, so a model with only Fabric
     quads is invisible there, as on Fabric.
 11. Seen from inside a block, the screen effect takes the model's plain particle sprite, not Fabric's level-aware one
@@ -146,6 +148,16 @@ Notes:
     BetterNether, BetterEnd, Friends and Foes, TerraBlender, Better Mineshafts and seven mods' client entrypoints there
     is fixed (CORPUS-117 to CORPUS-119, CORPUS-123, CORPUS-125 to CORPUS-128). The known limits and the open ones are
     under *Unsupported on Forge*.
+25. NeoForge's 26.4 line is a beta (it has no stable tag): Fabricated builds against 26.4.0.31-beta, which is the pin, with
+    Fabric API 0.169.4+26.4. CI has not run on it yet, so every cell of this column is ⚪,
+    including the server cells (`local run, 2026-12-13`: made locally, each to be replaced by CI's result). No client
+    has run in a game: every mixin of both sides, client and server, was checked statically against the patched 26.4 game
+    by Mixin's own transformer, and every client cell says `UNVERIFIED in game`.
+26. NeoForge 26.4 has no fluid types: it keeps a fluid's behaviour on the fluid itself. Fabricated answers Fabric API's
+    fluid extension (`FabricFluid`) and NeoForge's hooks on `Fluid` for the fluids of Fabric mods (*Minecraft 26.4*).
+27. For 26.4 CI is set up to run JEI, Jade and Simple Voice Chat as plugin hosts (Modrinth has no REI or WTHIT build for
+    it), Sodium for NeoForge (there is no Iris build for NeoForge 26.4) and the Fabric builds of Sodium and Iris; none
+    of these runs has been made.
 
 ## How CI tests it
 
@@ -176,7 +188,8 @@ The module tables were first taken from CI run [38491176425](https://github.com/
 | 1.21.11 | 21.11.45 | 0.141.6+1.21.11 | ✅ every server and client check | ✅ boots, all test-mod checks still pass |
 | 26.1.2 | 26.1.2.116 | 0.155.3+26.1.2 | ✅ every server and client check | ✅ boots, all test-mod checks still pass |
 | 26.2 | 26.2.0.90 | 0.161.0+26.2 | ✅ every server and client check | ✅ boots, all test-mod checks still pass |
-| 26.3 | 26.3.0.95 | 0.164.0+26.3 | ✅ every server and client check | ✅ boots, all test-mod checks still pass |
+| 26.3 | 26.3.0.95 | 0.169.4+26.3 | ✅ every server and client check with 0.164.0+26.3 in CI; with 0.169.4 the server's in a local run (2026-12-13), the client's `UNVERIFIED in game` | ✅ boots, all test-mod checks still pass (the same local run) |
+| 26.4 (beta) | 26.4.0.31-beta | 0.169.4+26.4 | ⚪ server checks: local run, 2026-12-13; client checks: UNVERIFIED in game | ⚪ local run, 2026-12-13 |
 
 "Boots with Fabric API" means the server starts with the full official Fabric API jar installed. Modules
 that can't work on NeoForge are disabled before any code runs (see below); one that can do without a mixin NeoForge's
@@ -204,6 +217,14 @@ Fabric block models are drawn in chunk sections. On the dedicated server no Fabr
 NeoForge's 26.3 line left beta (its `26.3.0-stable` tag), so its job is a gate like the others; until then it was
 marked experimental, and passed every check on `26.3.0.69-beta`. Its client opens its window with SDL3 over EGL, so CI installs Mesa's EGL library for it.
 
+NeoForge's 26.4 line is still a beta: it has no stable tag, and Fabricated is pinned to `26.4.0.31-beta`
+(`neoforge_version_range` and `minecraft_version_range` are `[26.4,26.5)`; it runs on Java 25 as 26.1 to 26.3 do, and
+reads Fabric mods' names as Mojang's). No CI run exists for it: where a section below says CI checks something "on every
+version", that means 1.21.1 to 26.3. Its server checks pass in a local run (2026-12-13), and no
+client has run in a game (`UNVERIFIED in game`): the mixins of both sides were checked statically against the patched 26.4
+game, with Mixin's own transformer. Its CI is set up (`ci/runs.tsv`, the plugin hosts and renderers pinned in its
+`gradle.properties`) but has not run; what differs from 26.1 to 26.3 for a Fabric mod is under *Minecraft 26.4* below.
+
 ## NeoForge: Fabric API modules
 
 How to read the table:
@@ -216,54 +237,55 @@ How to read the table:
 - **unsupported**: deliberately not loaded.
 - **—**: the module doesn't exist in that Fabric API version.
 
-| Module | 1.21.1 | 1.21.11 | 26.1.2 | 26.2 | 26.3 |
-|---|---|---|---|---|---|
-| fabric-api-base | native | native | native | native | native |
-| fabric-crash-report-info-v1 | native | native | native | native | native |
-| fabric-biome-api-v1 | native | native (see below) | native | native | native |
-| fabric-block-getter-api-v2 / block-view-api-v2 | loads | loads | loads | loads | loads |
-| fabric-message-api-v1 | loads | loads | loads | loads | loads |
-| fabric-rendering-fluids-v1 | loads | loads | loads | loads | loads |
-| fabric-serialization-api-v1 | — | loads | loads | loads | loads |
-| fabric-transitive-access-wideners-v1 | loads | loads | loads | loads | loads |
-| fabric-game-rule-api-v1 | loads | loads | loads | loads | loads |
-| fabric-permission-api-v1 | — | — | loads | loads | loads |
-| fabric-lifecycle-events-v1 | native | native | native | native | native |
-| fabric-networking-api-v1 | native | native | native | native | native |
-| fabric-registry-sync-v0 | native | native | native | native | native |
-| fabric-resource-loader-v1 | — | native | native | native | native |
-| fabric-resource-loader-v0 | native | loads | loads | loads | loads |
-| fabric-item-api-v1 | native | native | native | native | native |
-| fabric-block-api-v1 | native | native | native | native | native |
-| fabric-transfer-api-v1 | native | native | native | native | native |
-| fabric-content-registries-v0 | native | native | native | native | native |
-| fabric-object-builder-api-v1 | native | native | native | native | native |
-| fabric-entity-events-v1 | native | native | native | native | native |
-| fabric-events-interaction-v0 | native | native | native | native | native |
-| fabric-dimensions-v1 | loads | loads | loads | loads | loads |
-| fabric-loot-api-v3 | native (v2 loads too) | native (v2 loads too) | native | native | native |
-| fabric-resource-conditions-api-v1 | loads | loads | loads | loads | loads |
-| fabric-tag-api-v1 | loads | loads | loads | loads | loads |
-| fabric-advancement-api-v1 | — | — | — | loads | loads |
-| fabric-menu-api-v1 / screen-handler-api-v1 | native | native | native | native | native |
-| fabric-api-lookup-api-v1 | native | native | native | native | native |
-| fabric-command-api-v2 | loads | loads | loads | loads | loads |
-| fabric-convention-tags-v2 (and v1) | loads | loads | loads | loads | loads |
-| fabric-data-attachment-api-v1 | loads | loads | loads | loads | loads |
-| fabric-particles-v1 | native | loads | loads | loads | loads |
-| fabric-recipe-api-v1 | loads (see below) | loads | loads | loads | loads |
-| fabric-creative-tab-api-v1 / item-group-api-v1 | loads | loads | loads | loads | loads |
-| fabric-debug-api-v1 | — | — | loads | loads | loads |
-| fabric-key-binding-api-v1 | native (see below) | client | — | — | — |
-| fabric-key-mapping-api-v1 / key-binding-api-v1, screen-api-v1, rendering-v1, sound-api-v1, model-loading-api-v1 | client | client | client | client | client |
-| fabric-rendering-v1 on the client | loads (see below) | loads (see below) | loads (see below) | loads (see below) | loads (see below) |
-| fabric-screen-api-v1, sound-api-v1 on the client | loads (see below) | loads (see below) | loads (see below) | loads (see below) | loads (see below) |
-| fabric-model-loading-api-v1 on the client | loads (see below) | loads (see below) | loads (see below) | loads (see below) | loads (see below) |
-| fabric-renderer-api-v1, fabric-renderer-indigo | client (see below) | client (see below) | client (see below) | client (see below) | client (see below) |
-| fabric-data-generation-api-v1 (its classes; it generates nothing unless `fabric-api.datagen` is set; its tag appender mixins, and on 26.3 its loot sub-provider mixins, are left out) | loads | loads | loads | loads | loads |
-| fabric-gametest-api-v1, client-gametest | unsupported | unsupported | unsupported | unsupported | unsupported |
-| 0.116's deprecated modules: fabric-command-api-v1, fabric-commands-v0, fabric-rendering-data-attachment-v1 | loads | — | — | — | — |
-| 0.116's client-only modules: fabric-client-tags-api-v1 and the deprecated fabric-blockrenderlayer-v1, fabric-keybindings-v0, fabric-renderer-registries-v1, fabric-rendering-v0 | client; load on the client | — | — | — | — |
+| Module | 1.21.1 | 1.21.11 | 26.1.2 | 26.2 | 26.3 | 26.4 |
+|---|---|---|---|---|---|---|
+| fabric-api-base | native | native | native | native | native | native |
+| fabric-crash-report-info-v1 | native | native | native | native | native | native |
+| fabric-biome-api-v1 | native | native (see below) | native | native | native | native |
+| fabric-block-getter-api-v2 / block-view-api-v2 | loads | loads | loads | loads | loads | loads |
+| fabric-message-api-v1 | loads | loads | loads | loads | loads | loads |
+| fabric-mod-protocol-api-v1 | — | — | — | — | loads | loads |
+| fabric-rendering-fluids-v1 | loads | loads | loads | loads | loads | loads |
+| fabric-serialization-api-v1 | — | loads | loads | loads | loads | loads |
+| fabric-transitive-access-wideners-v1 | loads | loads | loads | loads | loads | loads |
+| fabric-game-rule-api-v1 | loads | loads | loads | loads | loads | loads |
+| fabric-permission-api-v1 | — | — | loads | loads | loads | loads |
+| fabric-lifecycle-events-v1 | native | native | native | native | native | native |
+| fabric-networking-api-v1 | native | native | native | native | native | native |
+| fabric-registry-sync-v0 | native | native | native | native | native | native |
+| fabric-resource-loader-v1 | — | native | native | native | native | native |
+| fabric-resource-loader-v0 | native | loads | loads | loads | loads | loads |
+| fabric-item-api-v1 | native | native | native | native | native | native |
+| fabric-block-api-v1 | native | native | native | native | native | native |
+| fabric-transfer-api-v1 | native | native | native | native | native | native |
+| fabric-content-registries-v0 | native | native | native | native | native | native |
+| fabric-object-builder-api-v1 | native | native | native | native | native | native |
+| fabric-entity-events-v1 | native | native | native | native | native | native |
+| fabric-events-interaction-v0 | native | native | native | native | native | native |
+| fabric-dimensions-v1 | loads | loads | loads | loads | loads | loads |
+| fabric-loot-api-v3 | native (v2 loads too) | native (v2 loads too) | native | native | native | native |
+| fabric-resource-conditions-api-v1 | loads | loads | loads | loads | loads | loads |
+| fabric-tag-api-v1 | loads | loads | loads | loads | loads | loads |
+| fabric-advancement-api-v1 | — | — | — | loads | loads | loads |
+| fabric-menu-api-v1 / screen-handler-api-v1 | native | native | native | native | native | native |
+| fabric-api-lookup-api-v1 | native | native | native | native | native | native |
+| fabric-command-api-v2 | loads | loads | loads | loads | loads | loads |
+| fabric-convention-tags-v2 (and v1) | loads | loads | loads | loads | loads | loads |
+| fabric-data-attachment-api-v1 | loads | loads | loads | loads | loads | loads |
+| fabric-particles-v1 | native | loads | loads | loads | loads | loads |
+| fabric-recipe-api-v1 | loads (see below) | loads | loads | loads | loads | loads |
+| fabric-creative-tab-api-v1 / item-group-api-v1 | loads | loads | loads | loads | loads | loads |
+| fabric-debug-api-v1 | — | — | loads | loads | loads | loads |
+| fabric-key-binding-api-v1 | native (see below) | client | — | — | — | — |
+| fabric-key-mapping-api-v1 / key-binding-api-v1, screen-api-v1, rendering-v1, sound-api-v1, model-loading-api-v1 | client | client | client | client | client | client |
+| fabric-rendering-v1 on the client | loads (see below) | loads (see below) | loads (see below) | loads (see below) | loads (see below) | loads (see below) |
+| fabric-screen-api-v1, sound-api-v1 on the client | loads (see below) | loads (see below) | loads (see below) | loads (see below) | loads (see below) | loads (see below) |
+| fabric-model-loading-api-v1 on the client | loads (see below) | loads (see below) | loads (see below) | loads (see below) | loads (see below) | loads (see below) |
+| fabric-renderer-api-v1, fabric-renderer-indigo | client (see below) | client (see below) | client (see below) | client (see below) | client (see below) | client (see below) |
+| fabric-data-generation-api-v1 (its classes; it generates nothing unless `fabric-api.datagen` is set; its tag appender mixins, on 26.3 and 26.4 its loot sub-provider mixins, and on 26.4 its two model provider mixins are left out) | loads | loads | loads | loads | loads | loads |
+| fabric-gametest-api-v1, client-gametest | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported |
+| 0.116's deprecated modules: fabric-command-api-v1, fabric-commands-v0, fabric-rendering-data-attachment-v1 | loads | — | — | — | — | — |
+| 0.116's client-only modules: fabric-client-tags-api-v1 and the deprecated fabric-blockrenderlayer-v1, fabric-keybindings-v0, fabric-renderer-registries-v1, fabric-rendering-v0 | client; load on the client | — | — | — | — | — |
 
 ### Minecraft 1.21.1
 
@@ -348,6 +370,67 @@ ones that exist in 0.116 (`fabric-resource-loader-v0` stands for v1, which 0.116
   `fabric:all_mods_loaded` named such a mod wasn't loaded (COND-1). A file whose conditions Fabric API can't parse is
   left as it is, as Fabric API keeps it without deciding, so a mod that can read them still decides.
 
+### Minecraft 26.4
+
+26.4 runs Fabric API 0.169.4 on NeoForge 26.4.0.31-beta, a beta line with no CI run (note 25 of the matrix): its server
+checks were run locally (2026-12-13), and no client has run in a game, so what is said of the client
+here is read in the code and the mixins' checks against the patched game, `UNVERIFIED in game`. Its 47 modules are planned as
+26.3's are (a native module stays native, the rest load). These are the differences for a Fabric mod from 26.2; what
+Fabric API 0.169 itself brought is on 26.3 too, with its 0.169.4 (land path types, data-driven biome modifiers, key
+mapping contexts, the decode predicates, generated events and mod protocols):
+
+- **Fluids**: NeoForge 26.4 has no fluid types: a fluid's behaviour is on the fluid, and Fabric API's own fluid
+  extension (`FabricFluid`, in `fabric-block-api-v1`) is what Fabric mods' fluids implement. Fabricated answers it, and
+  NeoForge's hooks on `Fluid`, for a Fabric mod's fluid only (its namespace is a Fabric mod's, or its class comes from
+  a Fabric mod's jar), so every other fluid behaves as without Fabricated. See *Fabric mods' fluids* below.
+- **Land path types**: `LandPathTypeRegistry` and its two mixins (`PathfindingContextMixin`, `WalkNodeEvaluatorMixin`)
+  are upstream's, and the first answers nothing while no mod registered a type. A Fabric fluid leaves its path types to
+  vanilla's, which go by tags.
+- **Biome modifications**: the biome modifier Fabricated declares also runs the data-driven modifiers
+  data packs declare (`fabric:biome_modifier`), in one pass with the code-made ones, in Fabric's order, through NeoForge's
+  biome modifier phases; `NoiseBasedChunkGenerator` hands the world's seed to the climate sampler the terrain is built
+  with, as upstream's mixin does.
+- **Terrain** (`fabric-renderer-indigo`, client, `UNVERIFIED in game`): Indigo's `SectionCompilerMixin` and
+  `SectionBufferBuilderMixin` are left out. Fabricated's own
+  hook puts the quads Fabric's renderer finishes into NeoForge's section buffers (`SectionQuads`); moving blocks and the
+  breaking overlay go through Fabricated's hooks as on 26.2 and 26.3.
+- **HUD elements** (client, `UNVERIFIED in game`): they run from NeoForge's HUD layers as on 26.1 to 26.3, and their
+  per-frame update from a hook on the HUD's own update, which upstream's HUD mixin made.
+- **Particles** (client, `UNVERIFIED in game`): the providers a Fabric mod registered with `fabric-particles-v1` reach
+  the game's provider registry where the particle resources build their lookup, as upstream's mixin does there: the
+  registry is opened for that call and frozen again.
+- **Key mappings** (client, `UNVERIFIED in game`): a key press reaches only the mappings whose Fabric context is active,
+  a release reaches all of them.
+- **Creative inventory** (client, `UNVERIFIED in game`): with `fabric-creative-tab-api-v1` installed, Fabric's pages
+  replace NeoForge's: NeoForge's page buttons and counter are hidden, the tabs come in Fabric's order, and NeoForge's own
+  before and after orderings of tabs don't apply. Without that module NeoForge's pages stay.
+- **`/fabricated` on a server**: Minecraft 26.4's server turns the command tree into the one it sends to players
+  as it builds the commands, and takes only requirements that are permission checks, so the subcommands need the owner
+  permission level (4), and refuse a player who has it when they run: they are in a level 4 player's completions, and
+  say that only the console may run them (local run, 2026-12-13).
+- **Networking**: `PayloadTypeRegistry` has overloads taking a decode predicate, which skip a packet where the
+  predicate fails and keep the connection, as upstream's registry does (NET-16; check `payload-decode-predicate`, local
+  run, 2026-12-13). A payload so large that NeoForge splits it is asked about once its parts are joined, not at the
+  first one, and NeoForge logs an error with a stack trace for each one refused; the connection stays.
+- **Events**: Fabric API generates the invokers of its events (`EventFactory.create`, from Fabric API 0.168) as hidden
+  classes in the package of the listener interface. Each mod is a module of its own here, so Fabricated defines a class
+  in that package to take the lookup from, and the events of a mod in a module of its own work (EVENT-1, check
+  `generated-event-invokers`, local run, 2026-12-13).
+- **Argument types**: Fabric API 26.4 has no `ArgumentTypeRegistry`: a mod registers its argument type in the game's
+  registry as it does any entry, which NeoForge syncs.
+- **Mod protocols**: `fabric-mod-protocol-api-v1` loads from the plan unchanged: the protocol a mod's descriptor declares
+  and the one its main entrypoint registers are in the registry and in the server's status (LOADER-7, check
+  `mod-protocols`, local run, 2026-12-13).
+- **Commands**: `fabric-command-api-v2` loads without upstream's early checks of a command's requirement and suggestions,
+  which hook Brigadier's builders, a library NeoForge loads without mixin support (LIB-4): a command whose requirement or
+  suggestions the game can't use fails as the game builds its commands. Registering commands and entity selector
+  options works.
+- **Data generation**: its two client model provider mixins (`ModelProviderMixin`,
+  `ModelProviderItemInfoCollectorMixin`) are left out, with the tag appender and loot sub-provider ones.
+- **Registries**: NeoForge 26.4 has no `GameData`: the bootstrap's freeze of the built-in registries waits for the main
+  entrypoints on `BuiltinRegistryBuilder` and runs from NeoForge's freeze of them, as on Fabric (CORPUS-32).
+- **Plugin hosts and renderer mods**: see note 27 of the matrix.
+
 ### Why modules are disabled
 
 Pre-flight reads NeoForge's patched Minecraft bytecode and checks each Fabric API mixin against it. The
@@ -407,7 +490,7 @@ failures fall into a few groups:
   Fabricated adds vanilla's map back next to NeoForge's, forwarding to it. On 1.21.11 the module also reads a
   networking-internal interface of upstream's networking module, which Fabricated provides as upstream does (the
   module then always sends the particle encoding every client reads).
-- **NeoForge calls a different overload**: on 26.3 NeoForge loads the reloadable registries through its own
+- **NeoForge calls a different overload**: on 26.3 and 26.4 NeoForge loads the reloadable registries through its own
   `RegistryDataLoader.load` overload (with the updated tags), so `fabric-advancement-api-v1`'s reload mixin finds
   nothing to wrap. Fabricated wraps NeoForge's call instead and runs upstream's reload hooks around it
   (advancement modifications see the registries being loaded; `AdvancementEvents.ALL_LOADED` fires).
@@ -595,7 +678,7 @@ registries:
 | `RegistryAttribute.SYNCED` | NeoForge's sync flag; registries NeoForge syncs also report `SYNCED` |
 | `RegistryEntryAddedCallback` | NeoForge's registry add callback |
 | `RegistryIdRemapCallback` | NeoForge's clear and bake callbacks around applying a registry snapshot (for example the server's ids on joining it) |
-| `DynamicRegistries.register` / `registerSynced` (and `registerReloadable` on 26.3) | NeoForge's data-pack registry lists |
+| `DynamicRegistries.register` / `registerSynced` (and `registerReloadable` on 26.3 and 26.4) | NeoForge's data-pack registry lists |
 | `FabricRegistry#addAlias` | NeoForge's registry aliases |
 
 Differences from upstream:
@@ -709,7 +792,7 @@ overrides of `FabricItem` take effect wherever NeoForge asks.
 | `ItemClickBehaviorCallback` (26.2+) | `ItemStackedOnOtherEvent` | |
 | `ItemTooltipCallback` (client) | `ItemTooltipEvent` | |
 | `FabricComponentMapBuilder`, `FabricTooltipFlag`, `Properties.itemId`/`modelId` | added by Fabricated's mixins | NeoForge already gives the builder `get` |
-| `EnchantmentEvents.MODIFY` (and `MODIFY_WITH_LOOKUP` on 26.x), 26.3's `BlockTransformerEvents.MODIFY` and `BlockTransformerHelper` | Fabricated's hook where vanilla reads each data pack registry entry, as upstream | a changed entry is sent to clients in full |
+| `EnchantmentEvents.MODIFY` (and `MODIFY_WITH_LOOKUP` on 26.x), 26.3's and 26.4's `BlockTransformerEvents.MODIFY` and `BlockTransformerHelper` | Fabricated's hook where vanilla reads each data pack registry entry, as upstream | a changed entry is sent to clients in full |
 
 CI checks, on every version: equipment slot, crafting remainder, the allow-enchanting event, custom damage
 (through a player), a default component change, the creator mod and an enchantment modified as it loads; on 26.x
@@ -759,7 +842,7 @@ code; Fabricated replaces it:
 | `LootTableEvents.MODIFY_DROPS` | upstream's mixin | NeoForge's global loot modifiers run after it |
 | `FabricLootTableBuilder`, `FabricLootPoolBuilder` | upstream's mixins | |
 
-On 26.3, NeoForge's event offers the loading context only as a `HolderGetter.Provider`: the registry lookup Fabric's
+On 26.3 and 26.4, NeoForge's event offers the loading context only as a `HolderGetter.Provider`: the registry lookup Fabric's
 events receive there can get entries and tags (loot tables included) but lists none.
 
 CI checks, on every version: dirt's table is modified with source `VANILLA`, `REPLACE` and `ALL_LOADED` run, and
@@ -775,20 +858,20 @@ code they rely on, Fabricated bridges the gap:
 | `CompostableRegistry` (`CompostingChanceRegistry` on 1.21.11), up to 26.2 | NeoForge's composter asks its data map; an item the data map leaves out gets the chance Fabric's registry stored | data packs win; villagers only compost data-map items |
 | `VibrationFrequencyRegistry` (`SculkSensorFrequencyRegistry` on 1.21.11) | NeoForge's frequency lookup falls back to the table Fabric's registry writes | data packs win |
 | `FuelValueEvents` (`FuelRegistryEvents` on 1.21.11), up to 26.2 | run on NeoForge's fuel builder, after its furnace fuel data map | `BUILD`, then `EXCLUSIONS`; vanilla's non-flammable wood exclusion is already in the data map |
-| Flammable, strippable, tillable, flattenable, oxidizable and waxable blocks, path types, villager interactions, pot patterns, brewing | upstream's mixins | NeoForge falls back to the vanilla tables these write; on 26.3, where NeoForge reads oxidation and waxing from its data maps only, Fabricated adds that fallback |
-| `EntityFluidInteractionRegistry` (26.x) | upstream's mixins, without three injectors | UNVERIFIED: what the interactions registered here do in a Fabric fluid is not tested. Until Fabric fluids had fluid types (see *Fabric mods' fluids* below), an entity touching one crashed the game; swimming, jumping out of it, drowning and boats floating follow those types now, which NeoForge's rewritten code asks |
-| Oxidation and wax scraping (26.3) | added to the axe's block transformer, as upstream | see `BlockTransformerHelper` under `fabric-item-api-v1` |
+| Flammable, strippable, tillable, flattenable, oxidizable and waxable blocks, path types, villager interactions, pot patterns, brewing | upstream's mixins | NeoForge falls back to the vanilla tables these write; on 26.3 and 26.4, where NeoForge reads oxidation and waxing from its data maps only, Fabricated adds that fallback |
+| `EntityFluidInteractionRegistry` (26.1.2 to 26.3; Fabric API 26.4 has none, see *Fabric mods' fluids*) | upstream's mixins, without three injectors | UNVERIFIED: what the interactions registered here do in a Fabric fluid is not tested. Until Fabric fluids had fluid types (see *Fabric mods' fluids* below), an entity touching one crashed the game; swimming, jumping out of it, drowning and boats floating follow those types now, which NeoForge's rewritten code asks |
+| Oxidation and wax scraping (26.3, 26.4) | added to the axe's block transformer, as upstream | see `BlockTransformerHelper` under `fabric-item-api-v1` |
 
-On 26.3, composting, stripping and fuel are data-driven in vanilla, and Fabric API has no registries for them.
+On 26.3 and 26.4, composting, stripping and fuel are data-driven in vanilla, and Fabric API has no registries for them.
 
 CI checks, on every version: a flammable block, a waxable pair and a custom game event's vibration frequency take
 effect; up to 26.2 also a compostable item, a strippable block and a fuel value.
 
 ### Native `fabric-biome-api-v1`
 
-NeoForge reads a biome's climate, effects, generation settings and mob spawns (on 26.3 its environment attributes, mob
+NeoForge reads a biome's climate, effects, generation settings and mob spawns (on 26.3 and 26.4 its environment attributes, mob
 spawns among them, instead of the spawn settings) from its own modifiable biome info, made when the biome is built,
-and keeps the biome's fields for the climate and the effects (on 26.3 the attributes too) private for its coremod.
+and keeps the biome's fields for the climate and the effects (on 26.3 and 26.4 the attributes too) private for its coremod.
 Upstream's module replaces those fields: on NeoForge that changes nothing NeoForge reads, and it fails when it runs: on
 26.3 adding a spawn crashed world creation (`IllegalAccessError` on the attribute map, BIOME-1), and before 26.3 a
 weather change reads the private climate field, as the 1.21.11 corpus server's attribute change did before BIOME-2
@@ -798,7 +881,8 @@ Fabricated ships the module on every version:
 | Part | On NeoForge |
 |---|---|
 | `BiomeModifications` | applied by a NeoForge biome modifier (`fabricated:fabric_biome_api`, declared by Fabricated's data pack) on NeoForge's builders, as the server starts: additions in NeoForge's `ADD` phase, removals in `REMOVE`, replacements in `MODIFY`, post-processing in `AFTER_EVERYTHING`; selectors see the biome as it was built, as upstream's do |
-| Mob spawns and spawn costs | NeoForge's spawn builder. On 26.3 NeoForge writes it into the biome's `NATURAL_MOB_SPAWNS` attribute as an overlay; a mod setting that attribute itself replaces the builder's spawns and costs. For a biome whose spawns aren't an overlay (which NeoForge then leaves alone), the spawns are read from the attribute and set on it, as upstream does |
+| Data-driven modifiers (`fabric:biome_modifier`, 26.3 and 26.4 with Fabric API 0.169) | the same NeoForge biome modifier: data packs declare them, and they run in its one pass with the ones mods make in code, in Fabric's order, each applied once (the server's checks are local runs, 2026-12-13) |
+| Mob spawns and spawn costs | NeoForge's spawn builder. On 26.3 and 26.4 NeoForge writes it into the biome's `NATURAL_MOB_SPAWNS` attribute as an overlay; a mod setting that attribute itself replaces the builder's spawns and costs. For a biome whose spawns aren't an overlay (which NeoForge then leaves alone), the spawns are read from the attribute and set on it, as upstream does |
 | Environment attributes (1.21.11, 26.1.2, 26.2) | NeoForge's biome info doesn't hold them there: they are replaced on the biome, as upstream replaces them, and a biome whose attributes changed is then sent to clients rather than read from their own copy (NeoForge's own check compares its info, which doesn't hold them; upstream sends every biome it modifies) |
 | `NetherBiomes`, `TheEndBiomes` | upstream's biome source mixins, unchanged |
 
@@ -900,6 +984,27 @@ share one type, registered under the source's id, with the block's light and nam
 one; a placed fluid block asks NeoForge's fluid interactions about itself without crashing; a pig falls through a
 column of the untagged fluid as through air.
 
+**On 26.4** NeoForge has no fluid types and none is made: it keeps a fluid's behaviour on the fluid itself, and Fabricated
+answers Fabric API's own fluid extension, `FabricFluid` (with its properties on the fluid's `Fluid.Properties`, and the
+entity extensions `EntityFluidExtension` and `LivingEntityFluidExtension`), through hooks on `Fluid`. A fluid counts as
+Fabric's when the namespace of its id is a Fabric mod's or its class comes from a Fabric mod's jar: vanilla's, NeoForge's and NeoForge mods' fluids keep NeoForge's
+answers.
+
+| NeoForge or Fabric asks | Answer for a Fabric fluid |
+|---|---|
+| name, light, sound of a bucket emptying | Fabric's `FluidVariantAttributes`; NeoForge 26.4 has no hook for temperature or viscosity, so those aren't passed on |
+| putting out fire, hydrating farmland | yes for a fluid tagged `minecraft:water`, no for any other |
+| moving down by sneaking, drowning, boats floating | yes in a water-tagged fluid, else what the fluid's Fabric properties allow (`allowMovingDown`, `canDrownIn`, `supportsBoats`) |
+| sprinting | in water, or where the properties allow it, with the entity's eyes in the fluid |
+| an entity's movement | the fluid's `handleEntityTravelInFluid`: water's and lava's are vanilla's, a water fluid's moves as in water, any other as in lava; a fluid declining it (answering false) falls back to lava's movement, as upstream |
+| an item's movement | the fluid the item floats highest in decides it: its `getItemEntityMovementMultiplier`, and without one the item falls as through air |
+| entering and leaving | `onEntityFluidEnter` and `onEntityFluidExit`, when the game notes the entity entering or leaving it |
+| path types | vanilla's |
+
+The player's sinking in a fluid that
+allows moving down and the sprint check are client code (`UNVERIFIED in game`); the server's checks are local runs
+(local run, 2026-12-13).
+
 ### Native `fabric-menu-api-v1` (`fabric-screen-handler-api-v1` on 1.21.1 and 1.21.11)
 
 NeoForge replaced the `openMenu` upstream's mixins target with its own, which already lets a menu provider send
@@ -932,7 +1037,7 @@ Upstream's module loads, without the mixins that target code NeoForge rewrote:
 - **Block colors** (1.21.11): NeoForge keeps block color providers in a map by block instead of vanilla's
   id-indexed one; `ColorProviderRegistry.BLOCK.get` reads NeoForge's map.
 - **Picture-in-picture renderers** (`PictureInPictureRendererRegistry`): NeoForge rebuilt the GUI renderer around
-  its own renderer pools. On 26.2 and 26.3, Fabricated registers the renderers Fabric mods registered with NeoForge,
+  its own renderer pools. On 26.2, 26.3 and 26.4, Fabricated registers the renderers Fabric mods registered with NeoForge,
   which creates and pools them as it does its own. On 1.21.11 and 26.1.2, Fabric's renderers need the game
   renderer's submit queue, which doesn't exist yet when NeoForge gathers its renderers, so they are not used.
 - **Debug options screen**: keeps vanilla's sorting and search instead of upstream's namespace-aware ones.
@@ -966,7 +1071,7 @@ model among its parts, is drawn by Fabric's renderer: in the world (into the chu
 (pushed by a piston, falling) and with the breaking overlay. Every other block keeps NeoForge's renderer, so NeoForge's
 model data, tints, face culling and ambient occlusion per part still apply to it; upstream's hooks that send *every*
 block through Fabric's renderer in those places are left out for that reason. A glowing moving block's outline is
-drawn by Fabric's renderer too, into the outline's buffers (26.2 and 26.3; 26.1.2 draws no outline around moving
+drawn by Fabric's renderer too, into the outline's buffers (26.2, 26.3 and 26.4; 26.1.2 draws no outline around moving
 blocks). Other block outlines still come from a model's parts as NeoForge sees them. Where NeoForge asks whether a
 block is translucent (the pass its selection outline is drawn in, and a moving block's), it gets the model's
 context-free material flags, not Fabric's level-aware `materialFlags`, as upstream's redirects at vanilla's calls are
@@ -1517,8 +1622,8 @@ was translated against (its method gone, or its first call passing another value
 throws instead: the game starts, and only a call of the invoker fails, with an error saying why, which the log gives as
 the class loads and the report once loading completes. `FireBlock.checkBurnOut` qualifies on NeoForge
 21.1, 21.11 and 26.1.2 and Forge 43 and 47 (as `tryCatchFire`), 52, 61, 64, 65 and 66 (their classes read; NeoForge
-26.2's and 26.3's patches make the same change): the side goes only to the block state's `getFlammability` and
-`onCaughtFire`, whose defaults pass it to the block's, which ignore it, and the bridge passes `Direction.WEST`, which
+26.2's, 26.3's and 26.4's patches make the same change): the side goes only to the block state's `getFlammability` (26.4:
+`getBurnOdds`) and `onCaughtFire`, whose defaults pass it to the block's, which ignore it, and the bridge passes `Direction.WEST`, which
 the fire's tick passes for the block east of it. Supplementaries' lit lumisene sets the blocks around it alight, as the
 platform's own fire spread does, which differs from vanilla's (read in their classes):
 
@@ -1551,7 +1656,7 @@ Vanilla's piston stickiness methods, `PistonStructureResolver.isSticky` and `can
 mixin hooks one of them (an injector naming it, a shadow of it), answering as NeoForge's code does, so the mod's hooks
 of them apply as on Fabric (SEAM-1: Carpet's, FrozenLib's and Moonlight's sticky blocks). A Fabric mod's mixin of the
 resolver that hooks neither (Lithium's) leaves it as NeoForge has it. NeoForge's own sticky blocks
-and slime and honey stick as before. NeoForge 26.2 and 26.3 keep both methods. The report notes each hook of one; on
+and slime and honey stick as before. NeoForge 26.2 to 26.4 keep both methods. The report notes each hook of one; on
 26.1.2, where NeoForge's line check asks the first block twice, a resolver rewritten for such hooks asks both ways
 there, as NeoForge 26.2 does, and one that isn't asks as NeoForge does. Carpet's hook keeping the line's positions finds
 other locals in NeoForge 21.1 to 26.1.2, whose `addBlockLine` declares its old state before vanilla's position, so
@@ -1571,7 +1676,7 @@ vanilla's one removal by ordinal 0 (at the call or after it) picks it in both th
 where it goes back. Where putting the calls back fails as pre-flight reads the class, the report names the class and
 the error, and the class loads as NeoForge has it.
 
-Vanilla's harvest check, `player.hasCorrectToolForDrops(state)`, which NeoForge 21.1 to 26.3 ask through the block
+Vanilla's harvest check, `player.hasCorrectToolForDrops(state)`, which NeoForge 21.1 to 26.4 ask through the block
 state's `canHarvestBlock` in the server's `destroyBlock` and through `EventHooks.doPlayerHarvestCheck` in
 `BlockBehaviour.getDestroyProgress`, is put back there where a Fabric mod's mixin hooks it (SEAM-4: Apoli's harvest
 power, in both places, and with it its block-break action, SHARE-2): in `destroyBlock` for the blocks whose classes keep
@@ -1588,7 +1693,7 @@ asks it there too) is left out, a known limit the report names (SEAM-4). NeoForg
 NeoForge's own overload, `hasCorrectToolForDrops(state, level, pos)`, which isn't put back: a hook of vanilla's call
 there is left out with pre-flight's usual reason (no Fabric mod in the corpora hooks it).
 
-Vanilla's item checks, which NeoForge 21.1 to 26.3 ask through the stack's `canPerformAction` of an item ability, are
+Vanilla's item checks, which NeoForge 21.1 to 26.4 ask through the stack's `canPerformAction` of an item ability, are
 put back where a Fabric mod's mixin hooks one of them, for the stacks whose classes keep NeoForge's default (SEAM-6):
 `stack.is(Items.SHEARS)` in the beehive's harvest, the pumpkin's carving and the tripwire's disarming (BCLib's shears
 hooks, which let the items of the common shears tag act as shears there), `stack.is(Items.FISHING_ROD)` in the fishing
@@ -1596,7 +1701,8 @@ hook's check of the player's hands (and on the 1.21.1 client in the line's hand)
 in a player's shield damage and a piglin's shield. NeoForge's default answers no for those abilities, as vanilla's check
 does for every item but vanilla's shears, rod and shield, which override it: an item overriding `canPerformAction`
 (vanilla's tools, BCLib's own shears, which are `ShearsItem`s, and NeoForge mods' tools) is asked as NeoForge has it,
-without the hook. On 26.x vanilla's check is `TypedInstance.is(T)`, which the hooks name as `is(Object)`. A NeoForge
+without the hook. On 26.4 the default itself answers yes by the item's class (any `ShearsItem` or `FishingRodItem`, which
+no longer override it): an item it answers yes for is asked as NeoForge has it too. On 26.x vanilla's check is `TypedInstance.is(T)`, which the hooks name as `is(Object)`. A NeoForge
 mod's mixin of the `canPerformAction` call, of its defaults or of `ItemStack.is` keeps the class as NeoForge has it.
 NeoForge shears a sheep, a snow golem, a bogged and (1.21.1) a mooshroom from the shears item, through `IShearable`,
 where vanilla's `mobInteract` checks for shears and then shears the mob: a Fabric mod's hook of that check, or of the
@@ -1609,14 +1715,16 @@ a `MapItem` or a `CrossbowItem`, and the 1.21.1 item frame renderer whether it i
 are too, where vanilla asks for its own map and crossbow: hooks of those checks are left out, a known limit the report
 names (Apoli's held item transforms).
 
-Where vanilla asks a block state or a stack itself, NeoForge 21.1 to 26.3 ask an extension of it taking more, whose
+Where vanilla asks a block state or a stack itself, NeoForge 21.1 to 26.4 ask an extension of it taking more, whose
 default leads back to vanilla's code; vanilla's call is put back where a Fabric mod's mixin hooks it, for the objects
 whose classes keep NeoForge's defaults (SEAM-8): the block's `getFriction()` in the movement of living entities, items,
 experience orbs, boats and (1.21.1) flying mobs (FrozenLib's friction API, which Wilder Wild's blocks use, Spell
 Engine's and Artifacts' friction hooks), the state's `getSoundType()` in a block's placing (Wilder Wild's snowlogged
 blocks), a horse's steps, a sniffer's digging and, on the client, a block's hit and break sounds (on 1.21.1 an entity's
 step and fall sounds too: from 1.21.11 NeoForge makes the fall sound through the state's `playFallSound(level, pos,
-entity)`, and the step sound keeps vanilla's call), the piglin's check of gold armour (1.21.1, BetterNether's
+entity)`, and the step sound keeps vanilla's call; on 26.4, whose sounds are the block's sound set, `getSounds(level)` in
+a block's placing, a sniffer's digging, a fall on honey, sculk's growth and the client's break sounds, and
+`getSoundsAsHolder(level)` in a horse's steps), the piglin's check of gold armour (1.21.1, BetterNether's
 piglin-neutral armour) or of the safe armour tag (`makesPiglinsNeutral`), the sweep attack's box on 1.21.1
 (`getSweepHitBox`, Pehkui's scaled sweep) and an item's enchantment level (`getEnchantmentLevel`, Apoli's enchantment
 level power), after which NeoForge's level event is posted as its default does. A block or item overriding the extension
@@ -1629,7 +1737,10 @@ no such lambda, so beside it `LivingEntity` keeps NeoForge's calls and the repor
 classes are put back). From 1.21.11 `Leashable.angularFriction`, an interface's method, asks the state's friction too: a
 hook of vanilla's call there is left out, a known limit the report names. From 1.21.11 NeoForge's `attack` makes the
 sweep's box for an overload of its own, which isn't put back: a hook of vanilla's box in `doSweepAttack` applies there,
-but vanilla's method isn't called, which pre-flight notes, a known limit the report names.
+but vanilla's method isn't called, which pre-flight notes, a known limit the report names. On 26.4 an entity's step and
+fall sounds go through the state's `playStepSound` and `playFallSound`, so a hook of vanilla's `getSounds(level)` there is
+left out, and a block item's placing through a `getPlaceSound` overload of its own, so a hook of vanilla's applies and
+doesn't run: both known limits the report names.
 
 The shovel's `useOn` on 1.21.1 to 26.2 asks the block state's `getToolModifiedState` of NeoForge's flatten action where
 vanilla looks the block up in its `FLATTENABLES` map, and of its douse action where vanilla checks for a lit campfire and
@@ -1666,15 +1777,15 @@ What this can't match of Fabric, seen in a reference pack (2026-10-28) and in th
   lookup of its own, answering a container or an item handler, where vanilla's `getAttachedContainer` and
   `getSourceContainer` were. FrozenLib's hooks of them are left out, a known limit the report names (SEAM-14): hoppers
   move items to and from the containers FrozenLib's hopper API keeps them from.
-- **Fluid checks and pushing.** NeoForge asks its fluid types where vanilla asks for water or lava, and pushes an entity
-  through every fluid type at once, in code of its own (on 26.x in `EntityFluidInteraction`). Hooks of vanilla's calls
+- **Fluid checks and pushing.** NeoForge asks its fluid types (on 26.4, which has none, the fluids) where vanilla asks for
+  water or lava, and pushes an entity through every one at once, in code of its own (on 26.x in `EntityFluidInteraction`). Hooks of vanilla's calls
   there are left out, a known limit the report names (SEAM-9): Lithium's fluid pushing caches (entities are pushed as
   NeoForge has it, without them), Wilder Wild's mesoglea and FrozenLib's water-like fluids in entities' fluid checks, and
   Expandability's swimming and fluid pushing events. Those calls aren't put back: NeoForge's answer for a mod's fluid
   isn't vanilla's, and its pushing isn't vanilla's code. Vanilla's eye check, `isEyeInFluid(FluidTags.WATER)`, goes back
   in the mining speed and the HUD's air bubbles on 26.x for an entity whose eyes are in vanilla's water, lava or no fluid,
-  or in water NeoForge's check takes whatever else is there, where it answers what NeoForge's check of its fluid types
-  does (SEAM-9): Artifacts' underwater mining speed and FrozenLib's air bubbles apply; with a mod's fluid alone at the
+  or (up to 26.3) in water NeoForge's check takes whatever else is there, where it answers what NeoForge's check of its
+  fluid types, or on 26.4 of the fluids themselves, does (SEAM-9): Artifacts' underwater mining speed and FrozenLib's air bubbles apply; with a mod's fluid alone at the
   eyes, NeoForge's check runs, without the hooks.
 
 - **A field NeoForge retyped.** NeoForge makes `KeyMapping.MAP` its own `KeyMappingLookup`, not vanilla's `Map`, so an
@@ -2704,13 +2815,15 @@ Modrinth in CI (never redistributed):
   shader pack, and Sodium alone on 1.21.11 (see *Renderer mods*). Their Fabric builds load by default and are gated on
   every version, with and without the shader pack. Sodium Extra and Reese's Sodium Options (Fabric addons) next to
   Sodium for NeoForge: gated on 26.1.2 and 26.2; informational on 26.3, where their builds ask for a newer Sodium than
-  the one CI pins.
+  the one CI pins. On 26.4 CI is set up for Sodium for NeoForge (Iris has no NeoForge build for 26.4) and for the
+  Fabric builds of both, and none has run.
 - **Continuity** (connected textures through Fabric's renderer API, with its default resource pack): gated on every
   version it has a build for; its connected textures reach a chunk section.
 - **Forgified Fabric API's renderer** beside Fabricated's seams, where Modrinth has a build of it (1.21.1, 26.1.2 and
   26.2): gated; every test block comes through its renderer, none through Fabricated's.
 - **The NeoForge builds of JEI, REI, Jade, WTHIT and Simple Voice Chat**, pinned per version, with the test mod's
-  plugins declared the Fabric way: gated. Each creates and calls its plugin on every version (WTHIT has no 26.3 build).
+  plugins declared the Fabric way: gated. Each creates and calls its plugin on every version (WTHIT has no 26.3 build; on
+  26.4 REI has none either, CI is set up for JEI, Jade and Simple Voice Chat, and no run has been made).
 - **OneConfig and PolyPlus** (Fabric only), gated where Modrinth has builds for the version (every version since
   v0.6.0-beta): the client reaches its world with no Fabric mod disabled. Their nested
   Kotlin, Compose and MixinSquared jars split packages between jars, which Fabricated now serves from one module.

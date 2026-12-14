@@ -29,7 +29,6 @@ import net.minecraft.network.protocol.common.custom.DiscardedPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ConfigurationTask;
 import net.minecraft.server.network.ServerConfigurationPacketListenerImpl;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.neoforged.api.distmarker.Dist;
@@ -58,11 +57,6 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
  */
 public final class NetworkingBridge {
 	private static final Logger LOGGER = LoggerFactory.getLogger("Fabricated");
-	/**
-	 * The NeoForge configuration-task events being dispatched, by connection, so Fabric's {@code addTask} can join the
-	 * right one. Keyed by listener because several players can be configured at the same time.
-	 */
-	private static final Map<ServerConfigurationPacketListenerImpl, RegisterConfigurationTasksEvent> CURRENT_TASKS = new ConcurrentHashMap<>();
 	/** Fabric payload types in the {@code minecraft} namespace, which NeoForge keeps for vanilla's own (NET-4). */
 	private static final Set<Identifier> VANILLA_NAMESPACE = ConcurrentHashMap.newKeySet();
 
@@ -105,31 +99,15 @@ public final class NetworkingBridge {
 		if (dist.isClient()) ClientNetworkingBridge.register();
 	}
 
-	/** Fabric's {@code ServerConfigurationPacketListenerImpl.addTask}; only valid while configuration tasks are collected. */
-	public static void addConfigurationTask(ServerConfigurationPacketListenerImpl listener, ConfigurationTask task) {
-		RegisterConfigurationTasksEvent event = CURRENT_TASKS.get(listener);
-		if (event == null) {
-			throw new IllegalStateException("On NeoForge, Fabric configuration tasks can only be added from "
-					+ "ServerConfigurationConnectionEvents.BEFORE_CONFIGURE or CONFIGURE (task " + task.type().id() + ")");
-		}
-		event.register(task);
-	}
-
 	/** Called when a connection closes during configuration (see {@code ServerCommonPacketListenerDisconnectMixin}). */
 	public static void onConfigurationDisconnect(ServerConfigurationPacketListenerImpl listener) {
 		ServerConfigurationConnectionEvents.DISCONNECT.invoker().onConfigureDisconnect(listener, ServerConfigurationNetworking.getServer(listener));
 	}
 
+	/** Where NeoForge gathers mods' configuration tasks, after the game's; BEFORE_CONFIGURE has its own point ({@code EarlyConfigurationTasksMixin}). */
 	private static void configure(RegisterConfigurationTasksEvent event) {
 		if (!(event.getListener() instanceof ServerConfigurationPacketListenerImpl listener)) return;
-		MinecraftServer server = ServerConfigurationNetworking.getServer(listener);
-		CURRENT_TASKS.put(listener, event);
-		try {
-			ServerConfigurationConnectionEvents.BEFORE_CONFIGURE.invoker().onSendConfiguration(listener, server);
-			ServerConfigurationConnectionEvents.CONFIGURE.invoker().onSendConfiguration(listener, server);
-		} finally {
-			CURRENT_TASKS.remove(listener);
-		}
+		ServerConfigurationConnectionEvents.CONFIGURE.invoker().onSendConfiguration(listener, ServerConfigurationNetworking.getServer(listener));
 	}
 
 	private static void registerPayloads(RegisterPayloadHandlersEvent event, Consumer<String> problems) {

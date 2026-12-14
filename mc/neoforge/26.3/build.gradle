@@ -4,3 +4,19 @@ plugins {
 }
 
 apply from: rootProject.file('mc/mc.gradle')
+
+// The test mod's check of Fabric API's mod protocols, which only Fabric API 0.169 and later for 26.3 and 26.4 have: one its descriptor declares.
+testmodDescriptor.testmod << [
+        entrypoints: [main: ['io.github.cmdralph.fabricated.testmod.ModProtocolTest', 'io.github.cmdralph.fabricated.testmod.DecodePredicateTest']],
+        custom: ['fabric:mod_protocol_v1': [id: 'fabricated_testmod:declared', name: 'Fabricated Test Mod', version: '1.2.3']],
+]
+
+// Fabric API 0.169 for 26.3 changed two classes that common26to263 also holds, where 26.1.2 and 26.2 keep the old ones: the
+// payload type registry (decode predicates) and the pathfinding hook (the land path type registry's table moved to its
+// own class). common263 has the versions 26.3 and 26.4 share, so the old ones are left out here.
+sourceSets.main.java.exclude { element ->
+    element.file.path.contains("${File.separator}common26to263${File.separator}") && element.path in [
+            'net/fabricmc/fabric/impl/networking/PayloadTypeRegistryImpl.java',
+            'net/fabricmc/fabric/mixin/content/registry/PathfindingContextMixin.java',
+    ]
+}

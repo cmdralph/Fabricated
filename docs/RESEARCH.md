@@ -20,11 +20,11 @@
 
 ---
 
-## 1. Version matrix (Minecraft 1.21.11 → 26.3)
+## 1. Version matrix (Minecraft 1.21.11 → 26.4)
 
 ### 1.1 NeoForge lines in range
 
-The NeoForge repository has exactly four release branches in range. Its "stable" marker tags show which lines have left beta.
+The NeoForge repository has exactly five release branches in range. Its "stable" marker tags show which lines have left beta.
 
 | MC version(s) | NeoForge branch | NeoForge version scheme | Stable? | FML | Java | NeoForge's own Gradle | ModDevGradle (NeoForge repo) | Mixin (Fabric fork) | MixinExtras | Obfuscated MC? |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -32,11 +32,11 @@ The NeoForge repository has exactly four release branches in range. Its "stable"
 | **26.1 / 26.1.1 / 26.1.2** | `26.1.x` | 4 components: `26.1.2.N` (e.g. Connector builds against `26.1.2.100`) | ✅ (`26.1.2-stable`) | 11.0.15 | **25** | 9.2.0 | 2.0.140 | 0.17.4+mixin.0.8.7 | 0.5.5 | **No.** First unobfuscated release, with parameter names included. |
 | **26.2** | `26.2.x` | `26.2.0.N` (a tracker reports `26.2.0.89`, *unverified*) | ✅ (`26.2.0-stable`) | 11.0.16 | 25 | 9.7.0 | 2.0.142 | 0.17.4+mixin.0.8.7 | 0.5.5 | No |
 | **26.3** | `26.3.x` | `26.3.0.N` (CI's newest-build check finds `26.3.0.95`; earlier builds were `26.3.0.N-beta`) | ✅ (`26.3.0-stable`) | 12.0.10 | 25 | 9.7.0 | 2.0.142 | 0.17.4+mixin.0.8.7 | 0.5.5 | No |
+| **26.4** | `26.4.x` | `26.4.0.N-beta` (2026-12-13: `26.4.0.31-beta`; API still changing) | ❌ (no `26.4.0-stable` tag yet) | 13.0.0 | 25 | 9.8.1 | 2.0.150 | 0.17.5+mixin.0.8.7 | 0.5.5 | No |
 
 Notes:
 * NeoForge's git has marker tags `26.1.0` and `26.1.1`, so NeoForge builds existed for 26.1 and 26.1.1, but the maintained branch is now 26.1.**2**. Fabricated should target **26.1.2** and treat 26.1/26.1.1 as "may work, untested".
-* ModDevGradle (MDG) is version-agnostic. One MDG version (2.0.142) can build against every line; Connector uses 2.0.141 for 26.1.2 and the 1.21.x branch uses 2.0.140.
-* `minecraft 26.4` snapshots already exist (Fabric API has `+26.4` tags). They're **out of scope** for this request.
+* ModDevGradle (MDG) is version-agnostic. One MDG version can build against every line (2.0.150 since 26.4, whose LWJGL 3.4.3 has modules only Mojang's maven holds, which MDG's repository filter takes there since then); Connector uses 2.0.141 for 26.1.2 and the 1.21.x branch uses 2.0.140.
 * NeoForge 1.21.11 renamed `ResourceLocation` → `Identifier`. 26.1 renamed `GuiGraphics` → `GuiGraphicsExtractor` and added `ItemStackTemplate`/`FluidStackTemplate` (from the NeoForge release posts). These renames are why MC-facing code must be per-version (see the architecture doc).
 
 ### 1.2 Fabric side
@@ -48,6 +48,7 @@ Notes:
 | 26.1 / 26.1.1 / 26.1.2 | `0.145.1+26.1`, `0.145.4+26.1.1`, `0.155.3+26.1.2` | 45 | **official = Mojang names**, no remapping at all | `classTweaker v1 official` (not remapped) | Fabric dropped Yarn and Intermediary support. New Loom doesn't remap. Mods built for ≤1.21.11 must be recompiled. |
 | 26.2 | `0.161.0+26.2` | 45 | official | `classTweaker v1 official` | |
 | 26.3 | `0.162.0+26.3` | 45 | official | `classTweaker v1 official` | |
+| 26.4 | `0.169.4+26.4` | 46 | official | `classTweaker v1 official` | Adds `fabric-mod-protocol-api-v1`; its fluid API moved from `fabric-content-registries-v0` to `fabric-block-api-v1`. |
 
 * **Fabric Loader** latest is `0.19.5` (git tags; on 2026-10-25 `0.20.1`, with the same public API, Mixin
   `0.17.5+mixin.0.8.7` and a behaviour version 0.17.5 for mods declaring 0.20.0 or later). It ships `net.fabricmc:sponge-mixin:0.17.4+mixin.0.8.7`, MixinExtras 0.5.5, `class-tweaker 0.3.0` and `tiny-remapper 0.14.1`.
@@ -69,7 +70,7 @@ Notes:
 | MC | NeoForge runtime names | Fabric mod names | Translation needed | Where the mapping data comes from (offline) |
 |---|---|---|---|---|
 | 1.21.11 | Mojang (since NeoForge 1.20.5) | intermediary | **intermediary → Mojang** | `intermediary/1.21.11.tiny` (official→intermediary, **CC0**, ~4.4 MB, bundled) **composed with** Mojang's `client-1.21.11-mappings.txt` / `server-…` (Mojang→official). The NeoForge 1.21.11 installer already downloads this file into `libraries/net/minecraft/client/1.21.11/` (`DOWNLOAD_MOJMAPS` step), so Fabricated reads it **locally** and never redistributes Mojang mappings. |
-| 26.1.x / 26.2 / 26.3 | Mojang (unobfuscated) | Mojang (unobfuscated) | **None** (identity) | – (Intermediary has no 26.x files, which confirms it's discontinued) |
+| 26.1.x / 26.2 / 26.3 / 26.4 | Mojang (unobfuscated) | Mojang (unobfuscated) | **None** (identity) | – (Intermediary has no 26.x files, which confirms it's discontinued) |
 
 Mojang's mappings carry a restrictive licence. Fabric's wiki says "use them at your own risk", and redistribution is the concern. The design above avoids redistribution entirely.
 
@@ -77,7 +78,7 @@ Mojang's mappings carry a restrictive licence. Fabric's wiki says "use them at y
 
 ## 2. NeoForge loader internals that matter (FancyModLoader)
 
-Diffing FML between the last 10.x commit (used by NeoForge 1.21.11) and `main` (12.x, 26.3) shows the SPI Fabricated needs is **unchanged in code** across the entire range. The only difference is a nullability-annotation import (`org.jetbrains` → `org.jspecify`):
+Diffing FML between the last 10.x commit (used by NeoForge 1.21.11) and `main` (12.x, 26.3) shows the SPI Fabricated needs is **unchanged in code** across the entire range, and 13.0 (26.4) changes one line of `FMLLoader` beside it. The only difference is a nullability-annotation import (`org.jetbrains` → `org.jspecify`):
 
 | SPI type | Purpose for Fabricated | 10.0.36 → 12.x |
 |---|---|---|
@@ -180,7 +181,7 @@ Other loader facts:
 | Item | Choice | Why |
 |---|---|---|
 | Gradle | **9.7.0** wrapper | Matches NeoForge 26.2/26.3. ≥ 9.1 is required for Java 25. |
-| Build plugin | **ModDevGradle 2.0.142** (`net.neoforged.moddev`) for every NeoForge project, and its `legacyforge` plugin for Forge 43 and 47; **ForgeGradle 7.0.40** for Forge 52 and 61 to 66 (§8, D5) | Version-agnostic, and used by both NeoForge and Connector. NeoGradle isn't needed. |
+| Build plugin | **ModDevGradle 2.0.150** (`net.neoforged.moddev`) for every NeoForge project, and its `legacyforge` plugin for Forge 43 and 47; **ForgeGradle 7.0.40** for Forge 52 and 61 to 66 (§8, D5) | Version-agnostic, and used by both NeoForge and Connector. NeoGradle isn't needed. |
 | Java | Toolchain **21** for `core` and the 1.21.1 and 1.21.11 projects, **25** for the 26.x projects, **17** for Forge 43's and 47's (each version project's `java_version`, which its `loader` and in-game mod compile for). `core`, `api` and `fabric-loader-api` compile their main code at **release 17** (tests at 21) | Matches each loader line's requirement. The shared modules' bytecode runs on every line, and on 1.19.2's and 1.20.1's Java 17 (§8, D2). |
 | Runtime dependencies | **None beyond what NeoForge already ships** (ASM, Gson, Mixin, MixinExtras, night-config, SLF4J/log4j) | Lightweight requirement. |
 | Test dependencies | JUnit Jupiter (Maven Central) | |
@@ -216,7 +217,7 @@ The owner's decisions after the platform evaluation. The evidence for each fact 
 
 | Branch | Platform | Build plugin | Java | Runtime names | CI target |
 |---|---|---|---|---|---|
-| `main` | NeoForge 21.1, 21.11, 26.1, 26.2, 26.3 | ModDevGradle 2.0.142 (`net.neoforged.moddev`) | 21 (1.21.1, 1.21.11), 25 (26.x) | Mojang | NeoForge installers, HeadlessMC, mc-runtime-test |
+| `main` | NeoForge 21.1, 21.11, 26.1, 26.2, 26.3, 26.4 | ModDevGradle 2.0.150 (`net.neoforged.moddev`) | 21 (1.21.1, 1.21.11), 25 (26.x) | Mojang | NeoForge installers, HeadlessMC, mc-runtime-test |
 | `forge-legacy` | Forge 43.5 (1.19.2, in beta), Forge 47.4 (1.20.1) | ModDevGradle `net.neoforged.moddev.legacyforge` (`legacyForge { version = project.forge_version }`: `1.19.2-43.5.2`, `1.20.1-47.4.28`; reobfuscated to SRG, mixin refmaps); on Gradle 9.7 since #71 (R1) | 17 | Mojang classes, SRG members (`f_…_`, `m_…_`) from MCPConfig | Forge installers from `maven.minecraftforge.net`, HeadlessMC, mc-runtime-test's LexForge builds |
 | `forge` | Forge 52 (1.21.1), 61 (1.21.11), 64 to 66 (26.1.2 to 26.3) | ForgeGradle 7.0.40 (D5) | 21 (1.21.1, 1.21.11), 25 (26.x) | Mojang | Forge installers |
 

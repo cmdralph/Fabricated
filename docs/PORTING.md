@@ -3,7 +3,7 @@
 Status: **in progress**: both Forge targets run the game on dedicated servers and clients, `forge` at F4 and
 `forge-legacy` at L4 (§7 has the detail; `COMPATIBILITY.md`'s support matrix compares the platforms). Written
 2026-10-21; the owner's decisions are in §8 and `RESEARCH.md` §8. Of §6's seams on `main`, items 1 to 4 are done, and
-item 5's descriptor part. NeoForge stays the primary platform: Minecraft 1.21.1, 1.21.11, 26.1.2, 26.2 and 26.3, all
+item 5's descriptor part. NeoForge stays the primary platform: Minecraft 1.21.1, 1.21.11, 26.1.2, 26.2, 26.3 and 26.4, all
 five on stable NeoForge lines. This document
 says what of the engine carries over to Minecraft Forge for 1.20.1 and other legacy versions (branch
 `forge-legacy`) and for the versions `main` covers (branch `forge`), what the build needs, what must change on `main` first, and in which order the work goes.
@@ -13,7 +13,7 @@ Facts about other projects cite their repository, ref and file; what could not b
 
 | Branch | Platform | Phase | Its CI and documents |
 |---|---|---|---|
-| `main` | NeoForge 1.21.1, 1.21.11, 26.1.2, 26.2, 26.3 | active, the primary platform | `ci.yml`, the same workflow on every branch, with `ci/neoforge`; the root `README.md` |
+| `main` | NeoForge 1.21.1, 1.21.11, 26.1.2, 26.2, 26.3, 26.4 | active, the primary platform | `ci.yml`, the same workflow on every branch, with `ci/neoforge`; the root `README.md` |
 | `forge` | Minecraft Forge 52 for 1.21.1, 61 for 1.21.11 and 64 to 66 for 26.1.2 to 26.3 | F4: native modules on Forge's events (§7) | `ci.yml`, with `ci/forge`; `COMPATIBILITY.md`'s *Forge* section |
 | `forge-legacy` | Minecraft Forge for 1.20.1 (Forge 47.4, §3.1) and 1.19.2 (Forge 43.5, §3.3) | L4: native modules on Forge 47's events (§7); 1.19.2 in beta | `ci.yml`, with `ci/forge-legacy`; `COMPATIBILITY.md`'s *Forge* section |
 
@@ -338,8 +338,8 @@ providers)? (10) Where can a locator read the program arguments?
 `-Pfabricated.platforms` picks among them). Each applies its platform's build plugin (`net.neoforged.moddev`, `net.minecraftforge.gradle` or
 `net.neoforged.moddev.legacyforge`) and the shared `mc/mc.gradle`. That script takes the platform from the folder,
 and the shared source folders from the version's `shared_sources` property, under `mc/<platform>/` (NeoForge's
-`common`, `common121`, `common12111`, `common26`, `common26early`, `common26late`), or from the repository root for an entry with a slash
-(`mc/forge-shared`, the code both Forge platforms compile as it is); a version whose game classes have older names
+`common`, `common121`, `common12111`, `common26`, `common26early`, `common26late`, `common263`, and `commonto263`, `common12111to263` and `common26to263`), or from the
+repository root for an entry with a slash (`mc/forge-shared`, the code both Forge platforms compile as it is); a version whose game classes have older names
 compiles a renamed copy of them (`renamed_classes`, 1.21.1's `Identifier=ResourceLocation`). It applies `mc/platform-<platform>.gradle` (the plugin's
 settings, the mod descriptor, `gameDependencies`), builds the in-game mod as `game-mod.jar` and merges `loader`
 (`loader/common` and `loader/neoforge`, or `loader/forge-shared` for both Forge platforms: their discovery classes and
@@ -349,7 +349,7 @@ CI is one workflow and harness for every platform (§6, item 4): each platform's
 names its build tasks, its installer and how it launches the game.
 
 **1.20.1 with ModDevGradle's `legacyforge` plugin.** MDG ships `net.neoforged.moddev.legacyforge` at the same
-version as the main plugin (our 2.0.142 has it): "support for developing mods against MinecraftForge and Vanilla
+version as the main plugin (our 2.0.150 has it): "support for developing mods against MinecraftForge and Vanilla
 Minecraft versions 1.17 up to 1.20.1", configured as `legacyForge { version = "1.20.1-47.3.0" }`, NeoForge 47.1
 through `setNeoForgeVersion`. It reobfuscates the `jar` task to SRG (`reobfJar`; other jars through
 `obfuscation.reobfuscate(...)`), and mixin refmaps come from `mixin { add sourceSets.main, '<name>.refmap.json' }`
