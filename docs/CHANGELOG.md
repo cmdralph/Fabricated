@@ -43,9 +43,10 @@ What changed, and how it was verified, newest first. What is open and what comes
   as one Fabric API's decode predicate refuses does on 26.3 and 26.4, is ignored, as on Fabric. NeoForge disconnected
   the player.
 - **FLUID-6** (P2), fixed on every Forge version and NeoForge 1.21.1 to 26.3: in a Fabric mod's fluid tagged
-  `minecraft:water`, mobs that breathe under water (fish, guardians, turtles, the undead) keep their air instead of
-  drowning, and a vehicle that dismounts under water, such as a horse or a pig, throws its rider off, as in water. On
-  26.4 both go for a Fabric fluid that drowns entities by `canDrownIn` too (the rider on NeoForge 26.4 as well).
+  `minecraft:water`, mobs that breathe under water (guardians, turtles, the undead) keep their air instead of drowning,
+  and a vehicle that dismounts under water, such as a horse or a pig, throws its rider off, as in water. On 26.4 the
+  same holds in a Fabric fluid that drowns entities by `canDrownIn`. Fish, which manage their own air, still lose it in
+  such a fluid on Forge 1.19.2 to 1.21.11 and NeoForge 1.21.1 (FLUID-7, open).
 - **SCREEN-5** (P3), fixed on NeoForge 1.21.11 to 26.4 and Forge 61 to 67: where another mod cancels drawing a screen
   (`ScreenEvent.Render.Pre`), Fabric API's `ScreenEvents.afterExtract` (`afterRender` on 1.21.11) no longer runs without
   the `beforeExtract` it belongs to: both platforms post their event after the drawing for a cancelled one too.
@@ -65,14 +66,16 @@ What changed, and how it was verified, newest first. What is open and what comes
 - **Build:** ModDevGradle 2.0.150, which 26.4 needs. NeoForge's versions compile against the game as NeoForge's
   installer patches it, locally as in CI, so 26.2 and later build locally too.
 - **Verified:** the build of every NeoForge and Forge version, core's, the loader API's and the API's tests, CI's script
-  tests and the mixin inventory (Forge's configs checked on the `forge` branch's sources); a local run of every server
-  scenario on NeoForge 26.4 and 26.3 and on Forge 26.4 and 26.3 (2026-12-13), and of the server, Fabric API and stand-in
+  tests and the mixin inventory, on every platform branch; a local run of every server scenario on NeoForge 26.4 and
+  26.3 and on Forge 26.4, 26.3, 1.20.1 and 1.19.2 (2026-12-13 and 12-14), and of the server, Fabric API and stand-in
   scenarios on 1.21.1, 1.21.11, 26.1.2 and 26.2 on both; NeoForge 26.3's Fabric API scenario with 0.164.0's jar (all but
   the mod protocol check, whose module it hasn't got). The checks of EVENT-1, LOADER-7, LIB-4 and NET-16 failed without
-  the fix on NeoForge. Without the game: Fabricated's mixins against each NeoForge version's patched classes, client and
-  server, and Fabric API's jar through the whole translation on NeoForge 26.1.2 to 26.4 and on Forge 26.3 and 26.4,
-  which disables no module. No client has run in a game with these changes, on NeoForge or Forge, and CI hasn't run
-  them yet.
+  the fix on NeoForge, and FLUID-6's on NeoForge 1.21.1 and 26.3 and on Forge 1.19.2, 1.20.1, 1.21.1 and 26.3. Without
+  the game: Fabricated's mixins against each NeoForge version's patched classes, client and server; Fabric API's jar
+  through the whole translation on NeoForge 26.1.2 to 26.4 and on Forge 26.3 and 26.4, which disables no module; and
+  Forge's HUD bridge over Forge's own HUD layers on 26.3 and 26.4, where the elements 26.4's new methods and 26.3's new
+  element lost are drawn again. SCREEN-5 and the breaking overlay are read in the code alone. No client has run in a
+  game with these changes, on NeoForge or Forge, and CI hasn't run them yet.
 
 ## 2026-12-07: ImmediatelyFast's access widener on Forge 43, members Minecraft ships under their official names, members the platforms name apart (CORPUS-130, REMAP-7)
 

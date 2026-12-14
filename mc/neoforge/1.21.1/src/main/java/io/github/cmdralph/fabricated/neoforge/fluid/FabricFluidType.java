@@ -193,7 +193,7 @@ public final class FabricFluidType extends FluidType {
 
 	/**
 	 * Whether the entity drowns with its eyes in the fluid, which is water to it: one that can't breathe under water.
-	 * NeoForge asks {@code canBreatheUnderwater} itself only for its own water, as vanilla does for the water tag, so fish,
+	 * NeoForge asks {@code canBreatheUnderwater} itself only for its own water, as vanilla does for the water tag, so
 	 * guardians, turtles and the undead keep their air here, as they do in water. NeoForge's air code leaves the water
 	 * breathing effect and creative players to itself.
 	 */
