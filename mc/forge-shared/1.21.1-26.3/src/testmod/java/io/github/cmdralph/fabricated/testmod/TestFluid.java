@@ -2,6 +2,9 @@ package io.github.cmdralph.fabricated.testmod;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -25,6 +28,22 @@ abstract class TestFluid extends FlowingFluid {
 
 	TestFluid(FluidTest.Family family) {
 		this.family = family;
+	}
+
+	/** A family's source fluid. */
+	static TestFluid source(FluidTest.Family family) {
+		return new Source(family);
+	}
+
+	/** A family's flowing fluid: up to 26.3 a fluid of its own. */
+	static TestFluid flowing(FluidTest.Family family, TestFluid source) {
+		return new Flowing(family);
+	}
+
+	/** Registers a family's fluids, after the block and the bucket are made. */
+	static void register(FluidTest.Family family, TestFluid source, TestFluid flowing, String name) {
+		Registry.register(BuiltInRegistries.FLUID, family.id, source);
+		Registry.register(BuiltInRegistries.FLUID, Identifier.fromNamespaceAndPath("fabricated_testmod", name + "_flowing"), flowing);
 	}
 
 	@Override

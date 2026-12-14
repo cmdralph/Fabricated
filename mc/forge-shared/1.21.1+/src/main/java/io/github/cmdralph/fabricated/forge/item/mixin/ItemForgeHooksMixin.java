@@ -12,7 +12,7 @@ import net.minecraftforge.common.extensions.IForgeItem;
 /**
  * Answers Forge's item hooks from Fabric's item API ({@link ItemHooks}): the equipment slot and the creator mod. Each
  * version's {@code ItemEnchantingHookMixin} answers the enchanting table's check, whose hook Forge 52 gives the
- * enchantment and Forge 61 to 66 its holder. Only adds methods to {@code Item}; an item overriding them keeps its own.
+ * enchantment and Forge 61 to 67 its holder. Only adds methods to {@code Item}; an item overriding them keeps its own.
  */
 @Mixin(Item.class)
 abstract class ItemForgeHooksMixin implements IForgeItem {

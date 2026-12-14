@@ -22,8 +22,9 @@ import net.minecraftforge.registries.IForgeRegistry;
 
 /**
  * A bucket made for a fluid not registered yet ({@link EarlyRegistryObjects}, CORPUS-73): Forge's patch of vanilla's
- * constructor, on every Forge version, looks the fluid's delegate up and threw. Such a bucket keeps the fluid itself;
- * one made for a registered fluid keeps Forge's delegate. The supplier is Forge's field, set last in the constructor.
+ * constructor, on every Forge version up to 66, looks the fluid's delegate up and threw (Forge 67 resolves it when the
+ * bucket is asked for its fluid). Such a bucket keeps the fluid itself; one made for a registered fluid keeps Forge's
+ * delegate. The supplier is Forge's field, set last in the constructor.
  */
 @Mixin(BucketItem.class)
 abstract class BucketItemEarlyFluidMixin {

@@ -17,7 +17,7 @@ import net.minecraftforge.common.IPlantable;
  * A block of the platform's kind for the vanilla block breaking and harvest checks ({@link VanillaBreakTest}, SEAM-3;
  * {@link VanillaHarvestTest}, SEAM-4): it overrides Forge's {@code onDestroyedByPlayer}, leaving amethyst where a
  * player breaks it, {@code canHarvestBlock}, answering its harvest check itself, and {@code getFriction}, answering its
- * friction itself ({@link VanillaFrictionTest}, SEAM-8). Forge 66 has no {@code getToolModifiedState}: 26.3's shovels
+ * friction itself ({@link VanillaFrictionTest}, SEAM-8). Forge 66 and 67 have no {@code getToolModifiedState}: the shovels of 26.3 and 26.4
  * flatten through their item's data, and {@link VanillaShovelTest} checks nothing there. It overrides
  * {@code canSustainPlant} and {@code isFertile} too, answering a crop's soil checks itself ({@link VanillaGrowthTest},
  * SEAM-12).

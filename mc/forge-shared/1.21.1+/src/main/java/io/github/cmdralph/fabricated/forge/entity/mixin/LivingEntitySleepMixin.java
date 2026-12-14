@@ -17,7 +17,7 @@ import net.minecraft.world.level.block.state.BlockState;
 /**
  * Runs Fabric's bed occupation and sleeping direction events at Forge's calls ({@link SleepEvents}): its
  * {@code setBedOccupied} as an entity lies down ({@code startSleeping}, named alone: it answers whether the entity lay
- * down on Forge 66, nothing before) and wakes up (the lambda of {@code stopSleeping}, whose number differs between
+ * down on Forge 66 and 67, nothing before) and wakes up (the lambda of {@code stopSleeping}, whose number differs between
  * versions), and its answer to {@code getBedOrientation}.
  */
 @Mixin(LivingEntity.class)

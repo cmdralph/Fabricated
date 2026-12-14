@@ -1,28 +1,32 @@
 package io.github.cmdralph.fabricated.testmod;
 
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
-import io.netty.channel.ChannelHandlerContext;
-import io.netty.channel.ChannelInboundHandlerAdapter;
+import io.netty.channel.Channel;
+import io.netty.channel.ChannelInitializer;
 import io.netty.channel.embedded.EmbeddedChannel;
 
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.context.PacketContext;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.network.Connection;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.PacketDecoder;
+import net.minecraft.network.UnconfiguredPipelineHandler;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.network.protocol.configuration.ConfigurationProtocols;
+import net.minecraft.network.protocol.configuration.ServerConfigurationPacketListener;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -55,6 +59,7 @@ public final class DecodePredicateTest implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		if (!FabricLoader.getInstance().isModLoaded(MODULE)) return;
 		PayloadTypeRegistry.serverboundConfiguration().register(TYPE, CODEC, context -> {
 			ASKED.add(context.orElseThrow(PacketContext.CONNECTION));
 			return allowed;
@@ -64,15 +69,17 @@ public final class DecodePredicateTest implements ModInitializer {
 
 	private static List<String> check() {
 		List<String> failed = new ArrayList<>();
-		List<Object> received = new ArrayList<>();
+		List<ServerboundCustomPayloadPacket> received = new ArrayList<>();
 		Connection connection = new Connection(PacketFlow.SERVERBOUND);
-		EmbeddedChannel channel = new EmbeddedChannel(new PacketDecoder<>(ConfigurationProtocols.SERVERBOUND), new ChannelInboundHandlerAdapter() {
+		// The pipeline as the game sets it up: Fabric API gives the decoder its connection as the protocol is set.
+		EmbeddedChannel channel = new EmbeddedChannel(new ChannelInitializer<>() {
 			@Override
-			public void channelRead(ChannelHandlerContext ctx, Object message) {
-				received.add(message);
+			protected void initChannel(Channel ch) {
+				ch.pipeline().addLast("decoder", new UnconfiguredPipelineHandler.Inbound()).addLast("packet_handler", connection);
 			}
-		}, connection);
+		});
 		try {
+			connection.setupInboundProtocol(ConfigurationProtocols.SERVERBOUND, listener(received));
 			receive(channel, 1, false);
 			if (!ASKED.equals(List.of(connection))) failed.add("the predicate is asked " + ASKED.size() + " time(s), or for another connection");
 			if (decoded != 0 || !received.isEmpty()) failed.add("a refused payload is decoded");
@@ -81,7 +88,7 @@ public final class DecodePredicateTest implements ModInitializer {
 				return failed;
 			}
 			receive(channel, 2, true);
-			if (decoded != 1 || !(received.size() == 1 && received.getFirst() instanceof ServerboundCustomPayloadPacket packet && packet.payload().equals(new Number(2)))) {
+			if (decoded != 1 || received.size() != 1 || !received.getFirst().payload().equals(new Number(2))) {
 				failed.add("an allowed payload doesn't arrive: " + received);
 			}
 		} catch (RuntimeException e) {
@@ -91,6 +98,16 @@ public final class DecodePredicateTest implements ModInitializer {
 			channel.close();
 		}
 		return failed;
+	}
+
+	/** A listener of the configuration phase that keeps the payloads it is handed, its other answers the interface's own. */
+	private static ServerConfigurationPacketListener listener(List<ServerboundCustomPayloadPacket> received) {
+		return (ServerConfigurationPacketListener) Proxy.newProxyInstance(DecodePredicateTest.class.getClassLoader(),
+				new Class<?>[] {ServerConfigurationPacketListener.class}, (proxy, method, args) -> {
+					if (method.isDefault()) return InvocationHandler.invokeDefault(proxy, method, args);
+					if (args != null && args[0] instanceof ServerboundCustomPayloadPacket packet) received.add(packet);
+					return method.getReturnType() == boolean.class ? true : null;
+				});
 	}
 
 	/** Has the channel receive a payload as a client sends it. */

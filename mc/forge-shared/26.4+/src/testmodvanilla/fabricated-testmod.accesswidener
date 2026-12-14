@@ -1,0 +1,1 @@
+accessible method net/minecraft/world/entity/ai/village/poi/PoiTypes register (Lnet/minecraft/resources/ResourceKey;Ljava/util/Set;II)Lnet/minecraft/core/Holder;

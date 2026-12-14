@@ -62,7 +62,7 @@ def servingGroups = { String folder -> rootProject.file(folder).listFiles().find
 // replaced (commonto263, common12111to263 and common26to263). Forge's are named alike. An entry with a slash is
 // a path from the repository root, for a folder two platforms share, with its groups that serve the version:
 // mc/forge-shared holds the code every Forge version compiles as it is, Forge 47's and 52's in its group 1.20.1-1.21.1,
-// Forge 52's and 61 to 66's in 1.21.1+, and those Forge 43 (1.19.2) shares in the groups that start at 1.19.2.
+// Forge 52's and 61 to 67's in 1.21.1+, and those Forge 43 (1.19.2) shares in the groups that start at 1.19.2.
 def platform = projectDir.parentFile.name
 if (!(platform in ['neoforge', 'forge', 'forge-legacy'])) {
     throw new GradleException("${projectDir} is not in a platform's folder: mc/neoforge, mc/forge or mc/forge-legacy")
@@ -104,7 +104,7 @@ def testJava = { String sourceSet -> renamedJava(sourceSet, testSources.collect 
 // The loader classes come in two variants per folder, as the version's `loader_variant` property names it, beside the
 // folder's src/main, which is both's. NeoForge's: those of FML 10 and later, on FML's own jar contents and class
 // processors (loader/neoforge/src/fml, the default), and those of NeoForge 21.1's FML 4, which runs on ModLauncher
-// (src/modlauncher). Forge's: those of Forge 52 and 61 to 66, on securemodules, Mixin 0.8.7 and Mojang's names
+// (src/modlauncher). Forge's: those of Forge 52 and 61 to 67, on securemodules, Mixin 0.8.7 and Mojang's names
 // (loader/forge-shared/src/modern, the default), and those of Forge 43 and 47, on securejarhandler, Mixin 0.8.5 and
 // SRG's names (src/fml47).
 def loaderDir = platform == 'neoforge' ? 'loader/neoforge' : 'loader/forge-shared'

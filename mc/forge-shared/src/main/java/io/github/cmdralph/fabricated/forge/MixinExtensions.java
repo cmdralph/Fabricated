@@ -26,10 +26,10 @@ import io.github.cmdralph.fabricated.loader.FabricClassTransforms;
 import io.github.cmdralph.fabricated.loader.FabricatedState;
 
 /**
- * Fabricated's Mixin extensions on Forge 43, 47, 52 and 61 to 66: one declares default bridges after a class's mixins
+ * Fabricated's Mixin extensions on Forge 43, 47, 52 and 61 to 67: one declares default bridges after a class's mixins
  * apply (CORPUS-63, as on NeoForge 21.1), one records again, expanded, the frames of the methods whose locals Mixin
  * would count wrong in a class a Fabric mod's mixin targets, before they apply ({@link RecordedFrameRepair}, CORPUS-79,
- * where Mixin needs it: Forge 52 and 61 to 66), and one, after they apply, calls the interface mixins' injector
+ * where Mixin needs it: Forge 52 and 61 to 67), and one, after they apply, calls the interface mixins' injector
  * handlers Mixin merged as methods ({@link InterfaceInjects}, INTERFACE-1, where translation made them so: Forge 43 and
  * 47) and hands a constructor's arguments to the one it calls, for the handlers pre-flight moved there
  * ({@link ConstructorHandoffs}, IRIS-1), and one opens the vanilla methods Fabricated's own mixins restore, which Fabric
@@ -37,7 +37,7 @@ import io.github.cmdralph.fabricated.loader.FabricatedState;
  * ModLauncher, where Mixin is a launch plugin and no transformer
  * from the mods folder runs after it; a Mixin extension runs as Mixin applies mixins to a class, before and after they
  * apply, and nowhere else: the loader's transformer declares the bridges before Mixin for the classes no mixin targets.
- * Shared by Forge 43, 47, 52 and 61 to 66.
+ * Shared by Forge 43, 47, 52 and 61 to 67.
  */
 final class MixinExtensions {
 	private static final Logger LOGGER = LoggerFactory.getLogger("Fabricated");
@@ -48,7 +48,7 @@ final class MixinExtensions {
 	/**
 	 * Registers the extensions with Mixin's transformer, those with work to do: the bridges where a Fabric mod brings
 	 * any, the frame repair where any Fabric mod loads and Mixin records frames unexpanded
-	 * ({@link RecordedFrameRepair#needed}: Forge 52 and 61 to 66), the handlers' calls where any Fabric mod loads
+	 * ({@link RecordedFrameRepair#needed}: Forge 52 and 61 to 67), the handlers' calls where any Fabric mod loads
 	 * (translation makes interface mixins' handlers where Mixin applies no injector in an interface mixin, Forge 43 and
 	 * 47, and pre-flight constructors' hand-offs where Forge moved a constructor's code), and the restored methods'
 	 * access where any Fabric mod loads, the mods that call them. Called from Fabricated's
