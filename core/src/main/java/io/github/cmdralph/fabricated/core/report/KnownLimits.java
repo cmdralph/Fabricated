@@ -123,7 +123,7 @@ public final class KnownLimits {
 					Pattern.compile("target=\"Lnet/minecraft/world/entity/Mob;(?:checkSpawnRules|checkSpawnObstruction|m_5545_|m_6914_)\\("),
 					"NeoForge and Forge run spawn checks through their own event, so Fabric hooks of those checks can't apply;"
 							+ " use the mod's NeoForge or Forge build (SPAWN-1)"),
-			// A wrapper of the screen's render call where Forge 65 and 66 draw the screen in ForgeLayerInstance.drawScreen.
+			// A wrapper of the screen's render call where Forge 65 to 67 draw the screen in ForgeLayerInstance.drawScreen.
 			new Limit(Set.of("Forge"), null,
 					Pattern.compile("in extractRenderState expects @At\\(\"INVOKE\", target=\"Lnet/minecraft/client/gui/screens/Screen;"
 							+ "extractRenderStateWithTooltipAndSubtitles\\("),
@@ -157,7 +157,8 @@ public final class KnownLimits {
 					"the platform's KeyboardHandler hands a typed character to the screen as a Screen where vanilla's hands it on as a"
 							+ " GuiEventListener, so a hook replacing that listener with another can't apply there (CORPUS-57)"),
 			// A wrapper of vanilla's tooltip call in a container screen's renderTooltip (extractTooltip), which Forge 61 to 66
-			// make through their overload taking the item, which works out the tooltip's style from it.
+			// make through their overload taking the item, which works out the tooltip's style from it. Forge 67's container screens
+			// draw their slots' tooltips through vanilla's SlotWidget, which Forge doesn't patch: there is no such call to hook.
 			new Limit(Set.of("Forge"), null,
 					Pattern.compile("^@(?:WrapOperation|Redirect|WrapWithCondition) in (?:renderTooltip|extractTooltip) expects @At\\(\"INVOKE\", target=\"Lnet/minecraft/client/gui/(?:GuiGraphics|GuiGraphicsExtractor);"
 							+ "setTooltipForNextFrame\\(Lnet/minecraft/client/gui/Font;Ljava/util/List;Ljava/util/Optional;IILnet/minecraft/resources/Identifier;"),
@@ -250,6 +251,12 @@ public final class KnownLimits {
 			new Limit(Set.of("NeoForge"), null,
 					Pattern.compile("applies in getPlaceSound\\([^)]*\\)\\S*, vanilla's method, which NeoForge's BlockItem never calls"),
 					"NeoForge places a block with the sound of an overload of getPlaceSound of its own, so hooks in vanilla's getPlaceSound apply there but"
+							+ " never run (SEAM-8)", true),
+			// The same on Forge 67, whose BlockItem keeps vanilla's getPlaceSound of a sound set and places a block with its overload taking the
+			// state, the level, the position, the player and the sound set.
+			new Limit(Set.of("Forge"), null,
+					Pattern.compile("applies in getPlaceSound\\([^)]*\\)\\S*, vanilla's method, which Forge's BlockItem never calls"),
+					"Forge places a block with the sound of an overload of getPlaceSound of its own, so hooks in vanilla's getPlaceSound apply there but"
 							+ " never run (SEAM-8)", true),
 			// An invoker of a vanilla method of the game's the platform gave a parameter vanilla's never had, or replaced with a
 			// method taking one (Forge 43's and 47's FireBlock.tryCatchFire), where Fabricated gives it no fixed value of it (the

@@ -55,7 +55,7 @@ import org.objectweb.asm.tree.VarInsnNode;
  *
  * <p>Block breaking (SEAM-3): vanilla's {@code destroyBlock} (the server's and the client's) removes the block with
  * {@code level.removeBlock(pos, false)} (the server's, then {@code block.destroy}) or
- * {@code level.setBlock(pos, fluid.createLegacyBlock(), 11)} (the client's); NeoForge 21.1 to 26.4 and Forge 47 to 66 call
+ * {@code level.setBlock(pos, fluid.createLegacyBlock(), 11)} (the client's); NeoForge 21.1 to 26.4 and Forge 47 to 67 call
  * the state's {@code onDestroyedByPlayer} there (the server through a private {@code removeBlock} of theirs), whose
  * default makes those calls (NeoForge's) or {@code playerWillDestroy} and the {@code setBlock} (Forge's). What vanilla
  * doesn't call there (the block's {@code getBlock}, Forge's server reading the state and its {@code playerWillDestroy},
@@ -73,7 +73,7 @@ import org.objectweb.asm.tree.VarInsnNode;
  * that method (and in {@code destroyBlock} the blocks keeping the default).
  *
  * <p>Item checks (SEAM-6): where vanilla asks {@code stack.is(Items.SHEARS)} (the beehive's harvest, the pumpkin's
- * carving, the tripwire's disarming; on Forge 65 and 66 a sheep's, a snow golem's and a mooshroom's shearing too),
+ * carving, the tripwire's disarming; on Forge 65 to 67 a sheep's, a snow golem's and a mooshroom's shearing too),
  * {@code stack.is(Items.FISHING_ROD)} (whether a fishing hook's player still holds a rod, and on the client which hand
  * the line comes from) or {@code stack.is(Items.SHIELD)} (a shield's damage, a piglin's shield; up to 1.21.1), NeoForge
  * asks the stack's {@code canPerformAction(ability)} and Forge its {@code canPerformAction(toolAction)}. Their defaults
@@ -98,13 +98,16 @@ import org.objectweb.asm.tree.VarInsnNode;
  * block's friction ({@code state.getBlock().getFriction()}, the state's {@code getFriction(level, pos, entity)}) in the
  * movement of living entities, items, experience orbs, boats and flying mobs; the state's sound type ({@code
  * getSoundType()}, its {@code getSoundType(level, pos, entity)}) in a block's placing, an entity's step and fall sounds, a
- * horse's steps, a sniffer's digging and, on the client, a block's hit and break sounds (NeoForge 26.4's sound sets, which
- * replace the sound types: the state's {@code getSounds(level)} and {@code getSoundsAsHolder(level)}, its {@code
- * getSounds(level, pos, entity)} and {@code getSoundsAsHolder(level, pos, entity)}, which lead through the state's
- * {@code getSoundsKey} to the block's {@code getSounds(state, level, pos, entity)} and back to vanilla's; the call keeps
- * its level operand, so there the check is made after it, and the state's class and the block's must keep every getter
- * between; its entities' step and fall sounds, which the state plays through its {@code playStepSound} and {@code
- * playFallSound}, aren't put back, their classes not telling whether vanilla's call names the sound set); the piglin's check of gold or
+ * horse's steps, a sniffer's digging and, on the client, a block's hit and break sounds (NeoForge 26.4's and Forge 67's sound
+ * sets, which replace the sound types: the state's {@code getSounds(level)} and {@code getSoundsAsHolder(level)}, its {@code
+ * getSounds(level, pos, entity)} and {@code getSoundsAsHolder(level, pos, entity)}, which on NeoForge lead through the state's
+ * {@code getSoundsKey} to the block's {@code getSounds(state, level, pos, entity)} and on Forge straight to the block's {@code
+ * getSounds} and {@code getSoundsAsHolder} of the same operands, and back to vanilla's; the call keeps its level operand, so
+ * there the check is made after it, and the state's class and the block's must keep every getter between, those of the
+ * platform the game runs on, which the list names for both as a game class can't tell; NeoForge's entities' step and fall
+ * sounds, which the state plays through its {@code playStepSound} and {@code playFallSound}, aren't put back, their classes
+ * not telling whether vanilla's call names the sound set, Forge's, which ask the state's sound set themselves, are); the
+ * piglin's check of gold or
  * safe armour (the stack's {@code makesPiglinsNeutral(entity)}); the sweep attack's box (the stack's {@code
  * getSweepHitBox(player, target)}); and on NeoForge an item's enchantment level ({@code getEnchantmentLevel(enchantment)},
  * whose default posts NeoForge's level event with the item's level). The object the platform's code pushes is kept and
@@ -211,9 +214,9 @@ final class VanillaCalls {
 	 * interfaces of the same methods, where a class's code can't tell its platform (SEAM-8's: NeoForge's FlyingMob names
 	 * nothing of NeoForge's), which the class then finds as it runs, NeoForge's first ({@code altState} and
 	 * {@code altBlock}, else null). Where the platform's default leads through several methods of the state and of its block
-	 * (NeoForge 26.4's sound sets), the object's class is asked of those alone, as one answer for the class: {@code stateKept}
+	 * (the sound sets of NeoForge 26.4 and Forge 67), the object's class is asked of those alone, as one answer for the class: {@code stateKept}
 	 * and {@code blockKept}, each a member whose owner is the class or interface declaring it, which the object's class must not
-	 * declare again; else both are empty.
+	 * declare again (the members of both platforms' interfaces: the game has one platform's); else both are empty.
 	 */
 	record Extension(String stateInterface, String blockInterface, String name, String desc, String entry, String field, Holder holder, String first,
 			Member stateKeeps, String altState, String altBlock, List<Member> stateKept, List<Member> blockKept) {
@@ -380,11 +383,11 @@ final class VanillaCalls {
 		/** The state's {@code getSoundType()}, as vanilla's step, fall, placing and hit sounds read it. */
 		SOUND("blocks", "block", "the block state's getSoundType(level, pos, entity)"),
 		/**
-		 * NeoForge 26.4's {@code state.getSounds(level, pos, entity)} (sound types are data-driven sound sets there): the place gets
+		 * NeoForge 26.4's and Forge 67's {@code state.getSounds(level, pos, entity)} (sound types are data-driven sound sets there): the place gets
 		 * vanilla's {@code state.getSounds(level)}, the level, which the platform's call takes first, kept.
 		 */
 		SOUNDS("blocks", "block", "the block state's getSounds(level, pos, entity)", 1),
-		/** NeoForge 26.4's {@code state.getSoundsAsHolder(level, pos, entity)}: vanilla's {@code state.getSoundsAsHolder(level)}. */
+		/** NeoForge 26.4's and Forge 67's {@code state.getSoundsAsHolder(level, pos, entity)}: vanilla's {@code state.getSoundsAsHolder(level)}. */
 		SOUNDS_HOLDER("blocks", "block", "the block state's getSoundsAsHolder(level, pos, entity)", 1),
 		/** 1.20.1's gold check of the stack's item: an {@code ArmorItem} whose {@code getMaterial() == ArmorMaterials.GOLD}. */
 		GOLD("items", "item", "the stack's makesPiglinsNeutral(entity)"),
@@ -419,7 +422,7 @@ final class VanillaCalls {
 		 */
 		FORGE_FARMLAND("soils", "soil", "the soil state's canSustainPlant(level, pos, facing, plantable)"),
 		/**
-		 * Forge 64 to 66's (SEAM-12): vanilla's {@code soil.is(BlockTags.GROWS_CROPS)}, for the crops keeping their checks and
+		 * Forge 64 to 67's (SEAM-12): vanilla's {@code soil.is(BlockTags.GROWS_CROPS)}, for the crops keeping their checks and
 		 * the soils that are no farmland block or are tagged so ({@link VanillaCalls#VANILLA_SOIL}).
 		 */
 		GROWS_CROPS("soils", "soil", "the soil state's canSustainPlant(level, pos, facing, plantable)"),
@@ -457,7 +460,7 @@ final class VanillaCalls {
 			this.kept = kept;
 		}
 
-		/** Whether it is NeoForge 26.4's call of a block state's sound set. */
+		/** Whether it is NeoForge 26.4's or Forge 67's call of a block state's sound set. */
 		boolean sounds() {
 			return this == SOUNDS || this == SOUNDS_HOLDER;
 		}
@@ -606,7 +609,7 @@ final class VanillaCalls {
 			itemChecks(BLOCKS + "BeehiveBlock", "useItemOn", "m_6227_", SHEARS, "SHEARS_HARVEST", true),
 			itemChecks(BLOCKS + "PumpkinBlock", "useItemOn", "m_6227_", SHEARS, "SHEARS_CARVE", true),
 			itemChecks(BLOCKS + "TripWireBlock", "playerWillDestroy", "m_5707_", SHEARS, "SHEARS_DISARM", true),
-			// Forge 65 and 66 only: NeoForge and Forge 47 to 64 shear these mobs from the shears item instead (NOT_PUT_BACK).
+			// Forge 65 to 67 only: NeoForge and Forge 47 to 64 shear these mobs from the shears item instead (NOT_PUT_BACK).
 			itemChecks(ANIMALS + "sheep/Sheep", "mobInteract", "m_6071_", SHEARS, "SHEARS_HARVEST", false),
 			itemChecks(ANIMALS + "golem/SnowGolem", "mobInteract", "m_6071_", SHEARS, "SHEARS_HARVEST", false),
 			itemChecks(ANIMALS + "cow/MushroomCow", "mobInteract", "m_6071_", SHEARS, "SHEARS_HARVEST", false),
@@ -683,31 +686,45 @@ final class VanillaCalls {
 	/** NeoForge 26.x: the stack's is {@code ItemInstanceExtension}'s, the item's taking an {@code ItemInstance}. */
 	private static final Extension NEOFORGE_ENCHANTMENT_26 = new Extension(NEOFORGE_EXT + "ItemInstanceExtension", NEOFORGE_EXT + "IItemExtension",
 			"getEnchantmentLevel", ENCHANTMENT_DESC, KEEPS_ENCHANTMENT, KNOWN_ENCHANTMENT, ITEM_OF_STACK, ITEM_INSTANCE);
-	// NeoForge 26.4 replaced SoundType with the data-driven BlockSoundSet: vanilla's state.getSounds(level) and
+	// NeoForge 26.4 and Forge 67 replaced SoundType with the data-driven BlockSoundSet: vanilla's state.getSounds(level) and
 	// getSoundsAsHolder(level), which lead through the state's getSounds() to the block's getSounds(state), are asked as the state's
-	// extension methods taking the position and the entity, which lead through its getSoundsAsHolder and getSoundsKey to the block's
-	// extension getSounds(state, level, pos, entity), whose default asks the state's getSounds() again (read in IBlockStateExtension
-	// and IBlockExtension of NeoForge 26.4.0.31). Both ends meet at vanilla's getSounds(state), so for a block keeping the extension's
-	// defaults the answers are equal, whatever it does to vanilla's.
+	// extension methods taking the position and the entity. NeoForge's lead through its getSoundsAsHolder and getSoundsKey to the
+	// block's extension getSounds(state, level, pos, entity), whose default asks the state's getSounds() again (read in
+	// IBlockStateExtension and IBlockExtension of NeoForge 26.4.0.31); Forge's lead straight to the block's getSounds(state, level,
+	// pos, entity) and getSoundsAsHolder(state, level, pos, entity), whose defaults ask vanilla's getSounds(level) and
+	// getSoundsAsHolder(level) (IForgeBlockState and IForgeBlock of Forge 67.0.4; Block no longer declares a sound getter of its
+	// own, as it did for the sound type up to 66). Both ends meet at vanilla's getSounds(state), so for a block keeping the
+	// extension's defaults the answers are equal, whatever it does to vanilla's.
 	private static final String BLOCK_SOUND_SET = "net/minecraft/world/level/block/sounds/BlockSoundSet";
 	private static final String STATE_EXT = NEOFORGE_EXT + "IBlockStateExtension";
 	private static final String BLOCK_EXT = NEOFORGE_EXT + "IBlockExtension";
+	private static final String FORGE_STATE_EXT = FORGE_EXT + "IForgeBlockState";
+	private static final String FORGE_BLOCK_EXT = FORGE_EXT + "IForgeBlock";
 	private static final String OPTIONAL_DESC = "Ljava/util/Optional;";
 	private static final String SOUNDS_DESC = "(" + LEVEL_READER + POS + ENTITY + ")L" + BLOCK_SOUND_SET + ";";
 	private static final String SOUNDS_HOLDER_DESC = "(" + LEVEL_READER + POS + ENTITY + ")" + OPTIONAL_DESC;
 	private static final String KEEPS_SOUNDS = "fabricated$keepsSoundsDefault";
 	private static final String KNOWN_SOUNDS = "fabricated$overridingSounds";
-	/** What the state's class must keep for the sound sets' defaults to answer vanilla's: the extension's three and vanilla's three. */
+	/**
+	 * What the state's class must keep for the sound sets' defaults to answer vanilla's: NeoForge's extension's three, Forge's two
+	 * and vanilla's three. A game class can't tell its platform (Sniffer names neither), so the list names both platforms'
+	 * interfaces and the check leaves out the ones the game hasn't got ({@link KeepsDefault#keepsMethodsNamed}).
+	 */
 	private static final List<Member> SOUNDS_STATE_KEPT = List.of(
 			new Member(STATE_EXT, "getSounds", null, SOUNDS_DESC),
 			new Member(STATE_EXT, "getSoundsAsHolder", null, SOUNDS_HOLDER_DESC),
 			new Member(STATE_EXT, "getSoundsKey", null, SOUNDS_HOLDER_DESC),
+			new Member(FORGE_STATE_EXT, "getSounds", null, SOUNDS_DESC),
+			new Member(FORGE_STATE_EXT, "getSoundsAsHolder", null, SOUNDS_HOLDER_DESC),
 			new Member(STATE_BASE, "getSounds", null, "()" + OPTIONAL_DESC),
 			new Member(STATE_BASE, "getSoundsAsHolder", null, "(" + LEVEL_READER + ")" + OPTIONAL_DESC),
 			new Member(STATE_BASE, "getSounds", null, "(" + LEVEL_READER + ")L" + BLOCK_SOUND_SET + ";"));
-	/** What the block's class must keep: the extension's key of the sound set the default of the state's asks. */
-	private static final List<Member> SOUNDS_BLOCK_KEPT = List.of(new Member(BLOCK_EXT, "getSounds", null, "(L" + STATE + ";" + LEVEL_READER + POS + ENTITY + ")"
-			+ OPTIONAL_DESC));
+	/** What the block's class must keep: NeoForge's extension's key of the sound set the default of the state's asks, and Forge's two getters it asks. */
+	private static final List<Member> SOUNDS_BLOCK_KEPT = List.of(
+			new Member(BLOCK_EXT, "getSounds", null, "(L" + STATE + ";" + LEVEL_READER + POS + ENTITY + ")" + OPTIONAL_DESC),
+			new Member(FORGE_BLOCK_EXT, "getSounds", null, "(L" + STATE + ";" + LEVEL_READER + POS + ENTITY + ")L" + BLOCK_SOUND_SET + ";"),
+			new Member(FORGE_BLOCK_EXT, "getSoundsAsHolder", null, "(L" + STATE + ";" + LEVEL_READER + POS + ENTITY + ")" + OPTIONAL_DESC));
+	/** The sound sets' default of either platform (NeoForge 26.4's the extension's own, Forge 67's the lists' other names). */
 	private static final Extension SOUNDS_26_4 = new Extension(STATE_EXT, BLOCK_EXT, "getSounds", SOUNDS_DESC, KEEPS_SOUNDS, KNOWN_SOUNDS, SOUNDS_STATE_KEPT,
 			SOUNDS_BLOCK_KEPT);
 	private static final Member STATE_FRICTION = new Member(STATE, "getFriction", null, FRICTION_DESC);
@@ -734,7 +751,7 @@ final class VanillaCalls {
 		return onReceiver(owner, method, srgMethod, desc, STATE_SOUND_TYPE, SOUND, OnReceiver.SOUND);
 	}
 
-	/** NeoForge 26.4's: the state's sound set of the platform's call {@code platform}, as {@code form} puts it back. */
+	/** NeoForge 26.4's and Forge 67's: the state's sound set of the platform's call {@code platform}, as {@code form} puts it back. */
 	private static PutBack sounds(String owner, String method, String desc, Member platform, Extension extension, OnReceiver form) {
 		return onReceiver(owner, method, null, desc, platform, extension, form);
 	}
@@ -747,8 +764,9 @@ final class VanillaCalls {
 	 * SEAM-8's rows, read in the platforms' classes against vanilla's: where vanilla asks the block's friction (its movement
 	 * of living entities, items, experience orbs, boats and, up to 1.21.1, flying mobs), the block state's sound type (a
 	 * block's placing, an entity's step and fall sounds, a horse's steps, a sniffer's digging; on the client the hit sound
-	 * of a block being broken and the level event's break sound; NeoForge 26.4's sound sets of the same places, and of a honey
-	 * block's landing and a sculk block's charge), whether a piglin's target wears gold (1.20.1, 1.21.1) or
+	 * of a block being broken and the level event's break sound; the sound sets of the same places on NeoForge 26.4 and Forge
+	 * 67, and on NeoForge 26.4 of a honey block's landing and a sculk block's charge, and on Forge 67 of an entity's step and
+	 * fall sounds), whether a piglin's target wears gold (1.20.1, 1.21.1) or
 	 * safe armour (1.21.11 on), the sweep attack's box (in {@code attack} up to 1.21.1, in {@code doSweepAttack} from
 	 * 1.21.11 on Forge) and, on NeoForge, an item's enchantment level. A row stands for both platforms, whose calls are
 	 * the same.
@@ -771,8 +789,11 @@ final class VanillaCalls {
 			sound(CLIENT_GAME_MODE, "continueDestroyBlock", "m_105283_", null),
 			sound("net/minecraft/client/renderer/LevelRenderer", "levelEvent", "m_234304_", null),
 			sound("net/minecraft/client/renderer/LevelEventHandler", "levelEvent", null, null),
-			// NeoForge 26.4: the sound sets, the level-sensitive getters asked where vanilla asks the state itself.
+			// The sound sets, the level-sensitive getters asked where vanilla asks the state itself: NeoForge 26.4's, and Forge 67's, whose
+			// Entity and LivingEntity ask them as 66's asked the sound type (NeoForge's have the state play the step and the fall sounds).
 			sounds("net/minecraft/world/item/BlockItem", "place"),
+			sounds(ENTITY_CLASS, "playStepSound", "(" + POS + "L" + STATE + ";)V", STATE_SOUNDS, SOUNDS_26_4, OnReceiver.SOUNDS),
+			sounds(ENTITIES + "LivingEntity", "playBlockFallSound", "()V", STATE_SOUNDS, SOUNDS_26_4, OnReceiver.SOUNDS),
 			sounds(ENTITIES + "animal/sniffer/Sniffer", "emitDiggingParticles"),
 			sounds("net/minecraft/client/renderer/LevelEventHandler", "levelEvent"),
 			sounds("net/minecraft/client/multiplayer/ClientLevel", "playBreakingSound"),
@@ -818,7 +839,7 @@ final class VanillaCalls {
 	// for farmland (1.19.2 to 1.21.11: soil.is(Blocks.FARMLAND); 26.1 on: soil.is(BlockTags.GROWS_CROPS)) and, on farmland,
 	// its moisture (soil.getValue(FarmBlock.MOISTURE) > 0; 26.1 on: soil.getValueOrElse(FarmlandBlock.MOISTURE, 0) > 0).
 	// Read in the platforms' classes (NeoForge 21.1.265, 21.11.45, 26.1.2.116, 26.2.0.90, 26.3.0.95 and 26.4.0.31; Forge 43.5.2 and
-	// 47.4.28 under SRG's names, 52.1.21, 61.2.4, 64.1.5, 65.1.5 and 66.1.0):
+	// 47.4.28 under SRG's names, 52.1.21, 61.2.4, 64.1.5, 65.1.5, 66.1.0 and 67.0.4):
 	// - NeoForge asks the soil state's canSustainPlant(level, pos, UP, plant), a TriState (NeoForge's on 21.1, Minecraft's from
 	//   21.11, which NeoForge gives isDefault and isTrue) whose default (IBlockExtension's)
 	//   is DEFAULT, for which 21.1 and 21.11 then ask soil.getBlock() instanceof FarmBlock and 26.x vanilla's own
@@ -826,12 +847,12 @@ final class VanillaCalls {
 	//   soil.getValue(MOISTURE) > 0 for a farm block (21.x's FarmBlock, 26.x's FarmlandBlock) and false otherwise.
 	// - Forge asks the soil state's canSustainPlant(level, pos, UP, (IPlantable) crop), Block's own method, which for a crop
 	//   (a CropBlock keeping its mayPlaceOn, VegetationBlock's or BushBlock's getPlant and IPlantable's getPlantType, the
-	//   plant type CROP) answers crop.mayPlaceOn(soil) || soil.is(FARMLAND) (64 to 66: soil.is(GROWS_CROPS)), CropBlock's
+	//   plant type CROP) answers crop.mayPlaceOn(soil) || soil.is(FARMLAND) (64 to 67: soil.is(GROWS_CROPS)), CropBlock's
 	//   mayPlaceOn being soil.is(FARMLAND) on 43 and 47, soil.getBlock() instanceof FarmBlock on 52 and 61 and instanceof
-	//   FarmlandBlock on 64 to 66; and its isFertile, whose default (IForgeBlock's) answers soil.getValue(MOISTURE) > 0 for
-	//   vanilla's farmland (43 to 52: soil.is(FARMLAND); 61: a FarmBlock; 64 to 66: a FarmlandBlock) and false otherwise.
+	//   FarmlandBlock on 64 to 67; and its isFertile, whose default (IForgeBlock's) answers soil.getValue(MOISTURE) > 0 for
+	//   vanilla's farmland (43 to 52: soil.is(FARMLAND); 61: a FarmBlock; 64 to 67: a FarmlandBlock) and false otherwise.
 	// So for a soil keeping the defaults the platform's answer is vanilla's where VANILLA_SOIL says (NeoForge 21.x and
-	// Forge 52 and 61: vanilla's farmland or no farm block; Forge 64 to 66: no farmland block, or tagged #grows_crops; Forge
+	// Forge 52 and 61: vanilla's farmland or no farm block; Forge 64 to 67: no farmland block, or tagged #grows_crops; Forge
 	// 43 and 47 always, for a crop keeping its checks), and vanilla's farmland check goes back there; NeoForge 26.x already
 	// makes it in its default's branch. The moisture check goes back for vanilla's farmland (VANILLA_FARMLAND), for which every
 	// default answers vanilla's getValue(MOISTURE) > 0 (the property is farmland's), and which vanilla's code always checks
@@ -1076,7 +1097,7 @@ final class VanillaCalls {
 	 */
 	private static PutBack variant(PutBack row, ClassNode node, boolean srg) {
 		if (row.code() == Code.ACTION && java25(node.version)) return row.with(NEOFORGE_ACTION_26, null);
-		// A crop's growth speed from 26.1 on: Forge 64 to 66's farmland check of #grows_crops, the moisture check's getValueOrElse.
+		// A crop's growth speed from 26.1 on: Forge 64 to 67's farmland check of #grows_crops, the moisture check's getValueOrElse.
 		if (row.form() == OnReceiver.FORGE_FARMLAND && java25(node.version)) return row.with(row.extension(), OnReceiver.GROWS_CROPS);
 		if (row.form() == OnReceiver.MOISTURE && java25(node.version)) return row.with(row.extension(), OnReceiver.MOISTURE_OR_ELSE);
 		// Only Forge 47 runs with SRG's names: its interfaces are named outright.
@@ -1172,7 +1193,7 @@ final class VanillaCalls {
 		List<MethodNode> helpers = null;
 		if (rows.stream().anyMatch(VanillaCalls::checks)) {
 			try {
-				helpers = keepsHelpers(node.name);
+				helpers = keepsHelpers(node.name, rows.stream().anyMatch(row -> row.extension() != null && row.extension().leadsThrough()));
 			} catch (RuntimeException e) {
 				return restored; // the check can't be copied: nothing is put back, in pre-flight's view as at load
 			}
@@ -1290,8 +1311,8 @@ final class VanillaCalls {
 				: row.form().action != null ? ", after " + row.loader() + "'s tool modification event and the held item's check of the action, as that"
 						+ " default makes them" : "";
 		String also = row.form().sounds() ? ", as is one whose state's class declares again any method the sound set is asked through (the state's"
-						+ " getSounds, getSoundsAsHolder or getSoundsKey with the level, position and entity, vanilla's getSounds or getSoundsAsHolder"
-						+ " with the level, or vanilla's getSounds())"
+						+ " getSounds or getSoundsAsHolder with the level, position and entity, on NeoForge its getSoundsKey too, vanilla's getSounds or"
+						+ " getSoundsAsHolder with the level, or vanilla's getSounds())"
 				: row.extension().stateKeeps() != null ? ", as is one whose state's class declares vanilla's getSoundType again"
 				: row.form() == OnReceiver.GOLD_HOLDER ? ", as is armour whose material the platform's check, by identity, and vanilla's Holder.is answer"
 						+ " differently for (gold's under another holder)"
@@ -2657,7 +2678,7 @@ final class VanillaCalls {
 	 * {@code mayPlaceOn} asks the same: {@code soil.getBlock() == Blocks.FARMLAND || !(soil.getBlock() instanceof FarmBlock)}.
 	 * Forge first asks that the crop is a {@code CropBlock} keeping {@code mayPlaceOn}, {@code getPlant} and
 	 * {@code getPlantType} ({@link #keepsCrop}), the plant type then CROP, whose check is vanilla's: on Forge 43 and 47, whose
-	 * {@code mayPlaceOn} is vanilla's {@code is(FARMLAND)}, nothing more; on Forge 64 to 66, whose {@code mayPlaceOn} asks
+	 * {@code mayPlaceOn} is vanilla's {@code is(FARMLAND)}, nothing more; on Forge 64 to 67, whose {@code mayPlaceOn} asks
 	 * {@code instanceof FarmlandBlock} and whose CROP check is vanilla's {@code is(GROWS_CROPS)}:
 	 * {@code !(soil.getBlock() instanceof FarmlandBlock) || soil.is(BlockTags.GROWS_CROPS)}.
 	 */
@@ -2817,11 +2838,12 @@ final class VanillaCalls {
 	}
 
 	/**
-	 * {@code private static boolean <entry>(BlockState state)}: {@link KeepsDefault#keepsMethods} of the state for the methods
+	 * {@code private static boolean <entry>(BlockState state)}: {@link KeepsDefault#keepsMethodsNamed} of the state for the methods
 	 * {@link Extension#stateKept} and of its block for {@link Extension#blockKept}, for an extension whose default leads through
-	 * several methods of each (NeoForge 26.4's sound sets): neither class declares any of them again over its base. The state's
-	 * class and the block's keep one answer each in the extension's field, which the classes asked of first return with nothing
-	 * made, as {@link #keepsDefault}'s are.
+	 * several methods of each (the sound sets of NeoForge 26.4 and Forge 67): neither class declares any of them again over its
+	 * base. The classes declaring them are named, not loaded by the game class's code, since the lists name both platforms'
+	 * and a game class can't tell which it runs on. The state's class and the block's keep one answer each in the extension's field,
+	 * which the classes asked of first return with nothing made, as {@link #keepsDefault}'s are.
 	 */
 	private static MethodNode keepsThrough(Extension extension, String owner, boolean srg) {
 		Holder holder = extension.holder();
@@ -2831,14 +2853,14 @@ final class VanillaCalls {
 		known(code, owner, extension.field(), holder.type());
 		askedFirst(code, owner, holder.type(), objectAndHolder(owner, holder), ASKED_BOTH);
 		code.add(new VarInsnNode(Opcodes.ALOAD, 0));
-		kept(code, extension.stateKept(), srg);
-		code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, owner, "fabricated$keepsMethods", KEEPS_METHODS, false));
+		kept(code, owner, extension.stateKept(), srg);
+		code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, owner, "fabricated$keepsMethodsNamed", KEEPS_METHODS_NAMED, false));
 		code.add(new JumpInsnNode(Opcodes.IFEQ, no));
 		code.add(new VarInsnNode(Opcodes.ALOAD, 1));
 		code.add(new VarInsnNode(Opcodes.ALOAD, 0));
 		code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, owner, holder.helper(), holder.helperDesc(), false));
-		kept(code, extension.blockKept(), srg);
-		code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, owner, "fabricated$keepsMethods", KEEPS_METHODS, false));
+		kept(code, owner, extension.blockKept(), srg);
+		code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, owner, "fabricated$keepsMethodsNamed", KEEPS_METHODS_NAMED, false));
 		code.add(new InsnNode(Opcodes.IRETURN));
 		code.add(no);
 		code.add(new FrameNode(Opcodes.F_NEW, 2, new Object[] {holder.type(), "java/lang/ClassValue"}, 0, new Object[0]));
@@ -2849,14 +2871,18 @@ final class VanillaCalls {
 		return method;
 	}
 
-	/** Pushes the arrays {@link KeepsDefault#keepsMethods} takes of the members: the classes declaring them, their names and their parameters' types. */
-	private static void kept(InsnList code, List<Member> members, boolean srg) {
+	/**
+	 * Pushes what {@link KeepsDefault#keepsMethodsNamed} takes of the members after the object: the game class, whose loader finds
+	 * theirs, the names of the classes declaring them, their names and their parameters' types.
+	 */
+	private static void kept(InsnList code, String owner, List<Member> members, boolean srg) {
+		code.add(new LdcInsnNode(Type.getObjectType(owner)));
 		code.add(new IntInsnNode(Opcodes.BIPUSH, members.size()));
-		code.add(new TypeInsnNode(Opcodes.ANEWARRAY, "java/lang/Class"));
+		code.add(new TypeInsnNode(Opcodes.ANEWARRAY, "java/lang/String"));
 		for (int i = 0; i < members.size(); i++) {
 			code.add(new InsnNode(Opcodes.DUP));
 			code.add(new IntInsnNode(Opcodes.BIPUSH, i));
-			code.add(new LdcInsnNode(Type.getObjectType(members.get(i).owner())));
+			code.add(new LdcInsnNode(members.get(i).owner().replace('/', '.')));
 			code.add(new InsnNode(Opcodes.AASTORE));
 		}
 		code.add(new IntInsnNode(Opcodes.BIPUSH, members.size()));
@@ -3191,9 +3217,12 @@ final class VanillaCalls {
 			+ "[Ljava/lang/Class;[Ljava/lang/Class;)Z";
 	private static final String KEEPS_METHOD = "(Ljava/lang/ClassValue;Ljava/lang/Object;Ljava/lang/Class;Ljava/lang/String;[Ljava/lang/Class;)Z";
 	private static final String KEEPS_METHODS = "(Ljava/lang/ClassValue;Ljava/lang/Object;[Ljava/lang/Class;[Ljava/lang/String;[[Ljava/lang/Class;)Z";
+	private static final String KEEPS_METHODS_NAMED = "(Ljava/lang/ClassValue;Ljava/lang/Object;Ljava/lang/Class;[Ljava/lang/String;[Ljava/lang/String;[[Ljava/lang/Class;)Z";
 	private static final String KEEPS_AND_METHOD = "(Ljava/lang/ClassValue;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Class;Ljava/lang/Class;Ljava/lang/String;"
 			+ "[Ljava/lang/Class;[Ljava/lang/Class;Ljava/lang/Class;Ljava/lang/String;[Ljava/lang/Class;)Z";
 	private static final String KEEPS_OWNER = Type.getInternalName(KeepsDefault.class);
+	/** {@link KeepsDefault}'s methods asking of classes by name, which only the rows leading through several methods need. */
+	private static final Set<String> NAMED_KEEPS = Set.of("keepsMethodsNamed", "classNamed");
 	private static volatile byte[] keepsClass;
 
 	/**
@@ -3201,9 +3230,10 @@ final class VanillaCalls {
 	 * {@code fabricated$keepsMethod}, {@code fabricated$asked}, {@code fabricated$overrides} and {@code fabricated$declares}, their calls of each other
 	 * the class's. They name only the JDK's classes. Read afresh for each class: a tree shared between threads isn't safe to
 	 * copy (ASM's {@code MethodNode.accept} resets and sets its labels' state as it goes), and translation reads classes in
-	 * parallel.
+	 * parallel. The ones asking of classes by name ({@link #NAMED_KEEPS}) are copied only where {@code named}: a class whose
+	 * rows lead through several methods (the sound sets) needs them, and the others stay as they were.
 	 */
-	private static List<MethodNode> keepsHelpers(String owner) {
+	private static List<MethodNode> keepsHelpers(String owner, boolean named) {
 		byte[] data = keepsClass;
 		if (data == null) {
 			try (java.io.InputStream in = KeepsDefault.class.getResourceAsStream(KeepsDefault.class.getSimpleName() + ".class")) {
@@ -3215,7 +3245,7 @@ final class VanillaCalls {
 		}
 		List<MethodNode> helpers = new ArrayList<>();
 		for (MethodNode helper : read(data, 0).methods) {
-			if ((helper.access & Opcodes.ACC_STATIC) == 0 || helper.name.startsWith("<")) continue;
+			if ((helper.access & Opcodes.ACC_STATIC) == 0 || helper.name.startsWith("<") || !named && NAMED_KEEPS.contains(helper.name)) continue;
 			helper.name = helperName(helper.name);
 			helper.access = Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC;
 			// Of KeepsDefault's source: its generic signature, its locals' names and its lines.
@@ -3575,11 +3605,13 @@ final class VanillaCalls {
 					"it makes the sweep attack's box in attack through the stack's getSweepHitBox(player, target) and hands it to an overload of"
 							+ " doSweepAttack of its own, so the hook never runs; Fabricated doesn't put vanilla's call back there (SEAM-8)"),
 			// NeoForge 26.4's BlockItem asks its overload taking the state, the level, the position and the player for the sound to place
-			// with, which asks the state's sound set itself; vanilla's, taking the sound set, is kept and called by no method of the class.
+			// with, which asks the state's sound set itself; Forge 67's asks its overload taking the sound set vanilla's call got too (the
+			// state, the level, the position, the player and the set). Vanilla's, taking the sound set, is kept and called by no method of the class.
 			new NeverCalled("net/minecraft/world/item/BlockItem", "getPlaceSound", (node, method) -> method.desc.startsWith("(L" + BLOCK_SOUND_SET + ";)")
-					&& node.methods.stream().anyMatch(m -> m.name.equals(method.name) && !m.desc.equals(method.desc) && Type.getArgumentTypes(m.desc).length == 4)
+					&& node.methods.stream().anyMatch(m -> m.name.equals(method.name) && !m.desc.equals(method.desc)
+							&& Type.getArgumentTypes(m.desc).length >= 4 && Type.getArgumentTypes(m.desc)[0].equals(Type.getObjectType(STATE)))
 					&& node.methods.stream().noneMatch(m -> m.instructions != null && calls(m, node.name, method.name).stream().anyMatch(call -> call.desc.equals(method.desc))),
-					"it places a block with the sound of its overload getPlaceSound(state, level, pos, player), which asks the state's getSounds(level, pos, entity),"
+					"it places a block with the sound of its overload of getPlaceSound taking the state, the level, the position and the player (on Forge the sound set too),"
 							+ " so the hook never runs; Fabricated doesn't put vanilla's call back there (SEAM-8)"));
 
 	/**
@@ -3690,7 +3722,7 @@ final class VanillaCalls {
 				// The platforms' lookup of the shovel's path, which their block extension's default makes.
 				case FLATTEN -> others.computeIfAbsent(SHOVEL, k -> new TreeSet<>()).add("getShovelPathingState");
 				// A crop's growth speed (SEAM-12). Vanilla's farmland check, BlockStateBase.is, which the defaults don't make for
-				// a farm block (NeoForge 21.x's and Forge 52's and 61's ask instanceof, Forge 64 to 66's mayPlaceOn too); and on
+				// a farm block (NeoForge 21.x's and Forge 52's and 61's ask instanceof, Forge 64 to 67's mayPlaceOn too); and on
 				// Forge the crop's checks Block's canSustainPlant asks, which the crops keeping them no longer reach: its
 				// mayPlaceOn, its plant (BushBlock's, from 1.21.5 VegetationBlock's, IPlantable's) and its plant type.
 				case FARMLAND -> others.computeIfAbsent(STATE_BASE, k -> new TreeSet<>()).addAll(List.of(IS_BLOCK.name(), IS_BLOCK.srgName()));
@@ -3763,7 +3795,7 @@ final class VanillaCalls {
 		Map<String, Set<String>> methods = new TreeMap<>();
 		for (PutBack row : PUT_BACKS) {
 			if (!row.owner().equals(owner)) continue;
-			// With the forms another era's class gives the row (variant): 26.x's moisture check, Forge 64 to 66's farmland check.
+			// With the forms another era's class gives the row (variant): 26.x's moisture check, Forge 64 to 67's farmland check.
 			List<PutBack> forms = new ArrayList<>(List.of(row));
 			if (row.form() == OnReceiver.MOISTURE) forms.add(row.with(row.extension(), OnReceiver.MOISTURE_OR_ELSE));
 			if (row.form() == OnReceiver.FORGE_FARMLAND) forms.add(row.with(row.extension(), OnReceiver.GROWS_CROPS));

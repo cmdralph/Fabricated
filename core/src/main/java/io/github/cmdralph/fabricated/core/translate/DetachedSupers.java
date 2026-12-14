@@ -24,7 +24,7 @@ import org.objectweb.asm.tree.MethodNode;
  * itself, and the call keeps its interface reference, which the JVM refuses as the call first runs ("must be Methodref
  * constant"). Fabric's Mixin leaves calls to an interface alone (FabricMC/Mixin#150, from 0.15.0). With the mixin's
  * superclass its target's, Mixin keeps the mixin's calls as they are. Fabric API's renderer gives {@code SimpleModelWrapper},
- * a record, a mixin extending {@code Object} that calls {@code BlockStateModelPart.super.emitQuads}: on Forge 64 to 66
+ * a record, a mixin extending {@code Object} that calls {@code BlockStateModelPart.super.emitQuads}: on Forge 64 to 67
  * every client with the Fabric API jar crashed as it drew the first block.
  */
 final class DetachedSupers {

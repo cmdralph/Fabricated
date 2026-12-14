@@ -46,7 +46,7 @@ import org.objectweb.asm.tree.VarInsnNode;
  * (NeoForge 26.2 to 26.4 keep the stickiness ones, their bodies asking the extensions).
  *
  * <p>Piston stickiness: vanilla's {@code PistonStructureResolver} asks its private static {@code isSticky(state)} and
- * {@code canStickToEachOther(state1, state2)}; NeoForge 21.1, 21.11 and 26.1.2 and Forge 47 to 66 ask
+ * {@code canStickToEachOther(state1, state2)}; NeoForge 21.1, 21.11 and 26.1.2 and Forge 47 to 67 ask
  * {@code state.isStickyBlock()} and {@code state1.canStickTo(state2) && state2.canStickTo(state1)} there instead (read in
  * their classes). NeoForge 26.1.2's {@code addBlockLine} asks {@code state1.canStickTo(state1)} for its second check, which
  * its other check and NeoForge 26.2 ask the other way: that form is restored as vanilla's call too, so a class rewritten

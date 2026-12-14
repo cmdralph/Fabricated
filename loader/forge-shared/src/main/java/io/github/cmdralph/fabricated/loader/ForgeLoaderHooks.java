@@ -62,7 +62,7 @@ public final class ForgeLoaderHooks {
 	/**
 	 * The loader {@link ProposedJars} goes in front of, for the classes of the packages no module of the game's layers
 	 * has: ModLauncher's boot layer's loader, with the launcher's libraries. Forge 47's ModLauncher makes it the game
-	 * loader's fallback, as NeoForge 21.1's does; Forge 61 to 66's leaves the fallback unset and looks in every parent
+	 * loader's fallback, as NeoForge 21.1's does; Forge 61 to 67's leaves the fallback unset and looks in every parent
 	 * layer's loader. Vanilla reaches the packages their modules don't export through it: Gson's
 	 * {@code com.google.gson.internal}, whose {@code Streams} reads a player's stats (GSON-1, GSON-2).
 	 */

@@ -86,6 +86,11 @@ class RestoredSeamsTest {
 	/** As {@link #breaking(Path, Map, String, String, boolean, Set, List, Map)}, the mixins targeting {@code target}. */
 	private static MixinPreflight checked(Path dir, Map<String, String> gameSources, String target, String members, String reader, boolean required,
 			Set<String> skip, List<PreflightFinding> findings, Map<String, byte[]> classes) throws Exception {
+		return checked("NeoForge", dir, gameSources, target, members, reader, required, skip, findings, classes);
+	}
+
+	private static MixinPreflight checked(String loader, Path dir, Map<String, String> gameSources, String target, String members, String reader, boolean required,
+			Set<String> skip, List<PreflightFinding> findings, Map<String, byte[]> classes) throws Exception {
 		Map<String, String> sources = new HashMap<>(gameSources);
 		sources.put("org/spongepowered/asm/mixin/injection/At.java", "package org.spongepowered.asm.mixin.injection; public @interface At { String value(); String target() default \"\";"
 				+ " int ordinal() default -1; }");
@@ -110,7 +115,7 @@ class RestoredSeamsTest {
 		classes.putAll(TestSources.compileWithLocals(dir, TestSources.MIXIN_ANNOTATIONS, sources));
 		ClassBytesSource game = VanillaSeams.over(classes::get);
 		MixinPreflight preflight = new MixinPreflight(new ClassIndex(game), InstalledClasses.NONE, classes::get, ClassBytesSource.EMPTY, false, true,
-				ClassBytesSource.EMPTY);
+				ClassBytesSource.EMPTY, loader);
 		MixinConfigFile config = MixinConfigFile.parse("{\"required\":" + required + ",\"package\":\"com.example.mixin\",\"mixins\":[\"Breaking\""
 				+ (reader != null ? ",\"Reader\"" : "") + "],\"injectors\":{\"defaultRequire\":1}}");
 		preflight.repairs("test.mixins.json", config, Refmap.EMPTY, skip, findings)
@@ -523,6 +528,29 @@ class RestoredSeamsTest {
 		assertEquals("Known limit: NeoForge places a block with the sound of an overload of getPlaceSound of its own, so hooks in vanilla's getPlaceSound apply there"
 				+ " but never run (SEAM-8)", KnownLimits.ofFinding("NeoForge", note));
 		assertNull(KnownLimits.ofFinding("Forge", note));
+	}
+
+	/**
+	 * SEAM-8: a hook in vanilla's getPlaceSound of a sound set, which Forge 67's BlockItem keeps and never calls (it hands the set to
+	 * its overload taking the state, the level, the position, the player and the set), applies and never runs: pre-flight's note says
+	 * so, which the known limits read on Forge and not on NeoForge.
+	 */
+	@Test
+	void aHookInVanillasGetPlaceSoundForgeNeverCallsIsNamed(@TempDir Path dir) throws Exception {
+		Map<String, String> game = new HashMap<>(io.github.cmdralph.fabricated.core.bytecode.ExtensionCallsTest.forge67Sources());
+		game.put("net/minecraft/server/level/ServerLevel.java", "package net.minecraft.server.level; public class ServerLevel { }");
+		String inject = " @Inject(method = \"getPlaceSound(Lnet/minecraft/world/level/block/sounds/BlockSoundSet;)Ljava/lang/Object;\", at = @At(\"HEAD\"))"
+				+ " private void place(CallbackInfoReturnable<Object> cir) { }";
+		List<PreflightFinding> findings = new java.util.ArrayList<>();
+		MixinPreflight preflight = checked("Forge", dir, game, "net.minecraft.world.item.BlockItem", inject, null, true, Set.of(), findings, new HashMap<>());
+		assertTrue(findings.stream().noneMatch(f -> f.severity() == Severity.LEFT_OUT || f.severity() == Severity.FAIL), findings.toString());
+		assertTrue(preflight.restoredSeams().isEmpty(), "nothing is put back for it");
+		PreflightFinding note = findings.stream().filter(f -> f.message().contains("never calls")).findFirst().orElseThrow(() -> new AssertionError(findings));
+		assertEquals(Severity.INFO, note.severity());
+		assertTrue(note.message().contains("vanilla's method, which Forge's BlockItem never calls") && note.message().endsWith("(SEAM-8)"), note.message());
+		assertEquals("Known limit: Forge places a block with the sound of an overload of getPlaceSound of its own, so hooks in vanilla's getPlaceSound apply there"
+				+ " but never run (SEAM-8)", KnownLimits.ofFinding("Forge", note));
+		assertNull(KnownLimits.ofFinding("NeoForge", note));
 	}
 
 	/**

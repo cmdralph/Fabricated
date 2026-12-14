@@ -28,7 +28,7 @@ import org.objectweb.asm.tree.VarInsnNode;
  * calling it calls a private method of the platform's in that call's place, and nowhere else (STRUCT-1). Vanilla's
  * {@code StructureTemplate.placeInWorld} places a template's entities with {@code placeEntities(level, pos, mirror,
  * rotation, pivot, box, finalize)}, which Forge 47, Forge 52 and NeoForge replaced with {@code addEntitiesToWorld(level,
- * pos, settings)}, and Forge 61 to 66 with a {@code placeEntities} taking the settings in the pivot's place: they run
+ * pos, settings)}, and Forge 61 to 67 with a {@code placeEntities} taking the settings in the pivot's place: they run
  * the structure processors on each entity and read the rest from the settings. YUNG's API and Friends and Foes port
  * that to Fabric with hooks there: an {@code @Inject} at the call moves to the platform's call, and one at the method's
  * start to the start of the platform's method, which runs once where vanilla's did; one at its end too, where the
@@ -43,7 +43,7 @@ import org.objectweb.asm.tree.VarInsnNode;
  * {@code checkBurnOut(level, pos, chance, random, age)}, which Forge 47 replaced with {@code tryCatchFire}, taking the
  * side the fire comes from too. An {@code @Inject} at the method's start, or at its end where the platform's returns as
  * vanilla's does, moves there; a handler taking vanilla's parameters only where every call works each out the same way.
- * One at a call stays out. Forge 52 to 66 and NeoForge keep the name ({@code checkBurnOut} taking the side), where the
+ * One at a call stays out. Forge 52 to 67 and NeoForge keep the name ({@code checkBurnOut} taking the side), where the
  * bridges for a method given more parameters take the hooks by name (SIG-1, SIG-2).
  * <p>
  * An {@code @Inject} at a call or a field access inside vanilla's method moves too where the platform's method has each
@@ -138,7 +138,7 @@ final class ReplacedMethods extends PreflightPart {
 			calls.add(call);
 			method = m;
 		}
-		// One keeping vanilla's name at several calls is vanilla's given more parameters (Forge 52 to 66's and NeoForge's
+		// One keeping vanilla's name at several calls is vanilla's given more parameters (Forge 52 to 67's and NeoForge's
 		// checkBurnOut, taking the side the fire comes from), whose hooks the bridges by name take (SIG-1, SIG-2).
 		if (method != null && calls.size() > 1 && method.name.equals(name)) return null;
 		if (method == null || (method.access & Opcodes.ACC_PRIVATE) == 0 || (method.access & Opcodes.ACC_STATIC) != (before.access & Opcodes.ACC_STATIC)

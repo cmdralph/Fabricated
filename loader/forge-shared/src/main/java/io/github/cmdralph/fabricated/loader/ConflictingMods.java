@@ -22,7 +22,7 @@ import io.github.cmdralph.fabricated.core.translate.ModsTomlWriter;
 import net.minecraftforge.fml.loading.EarlyLoadingException;
 
 /**
- * Sinytra Connector or a second Fabricated jar in the mods folder ({@link ConflictingJars}), on Forge 47 to 66 alike, as
+ * Sinytra Connector or a second Fabricated jar in the mods folder ({@link ConflictingJars}), on Forge 47 to 67 alike, as
  * NeoForge's locator checks: Fabricated then loads no Fabric mod, and its mod locator, which Forge runs before the
  * dependency locators, stops the launch with an error naming them. Connector is known by its mod id in
  * {@code META-INF/mods.toml} or its module name, a Fabricated jar by a class only Fabricated's jars have.
@@ -140,7 +140,7 @@ final class ConflictingMods {
 
 	/**
 	 * What the mod locator throws to refuse the launch. Forge's discovery error, which Forge's discovery collects, on
-	 * Forge 47 to 66 alike: the launch stops with the text, on the client on Forge's error screen, on the server in its log
+	 * Forge 47 to 67 alike: the launch stops with the text, on the client on Forge's error screen, on the server in its log
 	 * and crash report. Forge reads the text as a message pattern, so its quotes and braces are escaped. With a copy of
 	 * Fabric Loader in the mods folder, that screen's layer can't be built, so the launch stops at once instead
 	 * ({@link LaunchRefused}).
