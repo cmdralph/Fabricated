@@ -8,7 +8,9 @@ package io.github.cmdralph.fabricated.core.mixin;
  * @param name  member name, or {@code null} for a bare owner reference
  * @param desc  method descriptor (starting with {@code (}), field descriptor, or {@code null}
  * @param fuzzy whether the selector uses wildcards, quantifiers or regular expressions that this
- *              parser does not evaluate; fuzzy selectors are never reported as missing
+ *              parser does not evaluate; fuzzy selectors are never reported as missing. One that names a
+ *              member and limits its matches ({@code tick*}, {@code level{,1}:I}) has that name and descriptor,
+ *              all an accessor or a shadow reads of it, and no owner
  */
 public record MemberRef(String owner, String name, String desc, boolean fuzzy) {
 
@@ -16,9 +18,8 @@ public record MemberRef(String owner, String name, String desc, boolean fuzzy) {
 		// As Mixin: whitespace anywhere is ignored ("Owner.name (Desc)" is written in some mods).
 		String s = Refmap.stripped(selector);
 		if (s.isEmpty()) return new MemberRef(null, null, null, true);
-		if (s.startsWith("/") || s.contains("*") || s.contains("{") || s.startsWith("@")) {
-			return new MemberRef(null, null, null, true);
-		}
+		if (s.startsWith("/") || s.startsWith("@")) return new MemberRef(null, null, null, true);
+		if (s.contains("*") || s.contains("{")) return limited(s);
 		String owner = null;
 		int paren = s.indexOf('(');
 		int semicolon = s.indexOf(';');
@@ -44,6 +45,24 @@ public record MemberRef(String owner, String name, String desc, boolean fuzzy) {
 			return new MemberRef(owner, s.substring(0, colon), s.substring(colon + 1), false);
 		}
 		return new MemberRef(owner, s, null, false);
+	}
+
+	/**
+	 * A selector with a pattern in it. Mixin takes a limit on the matches ({@code *}, {@code {n}}, {@code {n,m}}) off the
+	 * end of the name, and an accessor finds its field by the name left: Essential 1.5.3's refmap limits each of its
+	 * fields so ({@code field_33816{,1}:Ljava/util/List;}, PRE-38). Any other pattern names no member.
+	 */
+	private static MemberRef limited(String s) {
+		int star = s.indexOf('*');
+		int brace = s.indexOf('{');
+		boolean braced = star < 0 || brace >= 0 && brace < star;
+		int start = braced ? brace : star;
+		int end = braced ? s.indexOf('}', brace) + 1 : star + 1;
+		String rest = s.substring(end);
+		boolean limit = end > 0 && (rest.isEmpty() || rest.startsWith("(") || rest.startsWith(":")) && !rest.contains("*") && !rest.contains("{");
+		MemberRef member = limit ? parse(s.substring(0, start) + rest) : null;
+		if (member == null || member.name == null || member.name.isEmpty()) return new MemberRef(null, null, null, true);
+		return new MemberRef(null, member.name, member.desc, true);
 	}
 
 	/** This selector's name, or {@code fallback} when it has none. */

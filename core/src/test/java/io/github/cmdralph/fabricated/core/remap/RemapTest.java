@@ -820,6 +820,9 @@ class RemapTest {
 		assertEquals("f_231640_:I", r.remap("comp_594:I"));
 		assertEquals("Lnet/minecraft/client/IntRange;f_231640_:I", r.remap("Lnet/minecraft/class_1;comp_594:I"));
 		assertEquals("m_214118_()I", r.remap("comp_594()I"));
+		// PRE-38: a limit on the matches may come between the two, as Essential 1.5.3's refmap has it.
+		assertEquals("f_231640_{,1}:I", r.remap("comp_594{,1}:I"));
+		assertEquals("m_214118_*()I", r.remap("comp_594*()I"));
 		assertEquals("comp_594", r.remap("comp_594"), "without a descriptor nothing tells them apart");
 	}
 

@@ -38,9 +38,12 @@ public final class TokenRemapper {
 	private static final Pattern NESTED_CLASS_TOKEN = Pattern.compile("(?<![A-Za-z0-9_/.$])(?:\\.?/|\\.)?+"
 			+ "(?<name>[A-Za-z_][A-Za-z0-9_]*+(?<sep>[/.])[A-Za-z_][A-Za-z0-9_]*+(?:\\k<sep>[A-Za-z_][A-Za-z0-9_]*+)*+(?:\\$class_\\d++)++)");
 	private static final Pattern MEMBER_TOKEN = Pattern.compile("(?<![A-Za-z0-9_$])(?:method|field|comp)_\\d+(?![A-Za-z0-9_])");
-	/** A member's descriptor in a selector, right after its name: a field's after a colon, or a method's. */
-	private static final Pattern FOLLOWING_DESCRIPTOR = Pattern.compile(
-			":(\\[*+(?:[ZBCSIJFD]|L[^;()]++;))|(\\((?:\\[*+(?:[ZBCSIJFD]|L[^;()]++;))*+\\)\\[*+(?:[ZBCSIJFDV]|L[^;()]++;))");
+	/**
+	 * A member's descriptor in a selector, right after its name or the limit on its matches there ({@code *}, {@code {,1}};
+	 * PRE-38): a field's after a colon, or a method's.
+	 */
+	private static final Pattern FOLLOWING_DESCRIPTOR = Pattern.compile("(?:\\*|\\{[0-9,]*+\\})?+(?:"
+			+ ":(\\[*+(?:[ZBCSIJFD]|L[^;()]++;))|(\\((?:\\[*+(?:[ZBCSIJFD]|L[^;()]++;))*+\\)\\[*+(?:[ZBCSIJFDV]|L[^;()]++;)))");
 	/** An owner in a member reference, {@code Lowner;}, starting where no identifier or path character comes before it. */
 	private static final String OWNER = "(?<![A-Za-z0-9_$/])L([A-Za-z_$][A-Za-z0-9_$]*+(?:/[A-Za-z_$][A-Za-z0-9_$]*+)++);";
 	/** {@code Lowner;name(desc)}, as refmaps and {@code @At} targets name a method. */

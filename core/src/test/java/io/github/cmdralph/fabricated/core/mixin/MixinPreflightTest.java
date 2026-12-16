@@ -13767,6 +13767,26 @@ class MixinPreflightTest {
 		return cw.toByteArray();
 	}
 
+	/**
+	 * PRE-38: Essential 1.5.3's refmap gives each field a limit on its matches ({@code field_33816{,1}:Ljava/util/List;}),
+	 * which an accessor doesn't read: the field is the one named before it.
+	 */
+	@Test
+	void anAccessorsFieldIsFoundWhereItsRefmapLimitsTheMatches() throws Exception {
+		String anonymous = "net/minecraft/core/Registry$Tags$2";
+		Map<String, byte[]> mod = Map.of("com/example/mixin/Limited", capturedFieldAccessor("com/example/mixin/Limited", anonymous, "drawables"));
+		MixinPreflight preflight = preflight(new ClassIndex(Map.of(anonymous, capturingClass(anonymous, "renderables"))::get), mod::get, ClassBytesSource.EMPTY, false);
+		MixinConfigFile config = MixinConfigFile.parse(config(true, "Limited"));
+		for (String limit : List.of("", "{,1}", "{1}", "*")) {
+			Refmap refmap = Refmap.parse("{\"mappings\":{\"com/example/mixin/Limited\":{\"drawables\":\"renderables" + limit + ":Ljava/util/Map;\"}}}");
+			assertEquals(List.of(), preflight.check("test.mixins.json", config, refmap, Set.of()), limit);
+		}
+		Refmap missing = Refmap.parse("{\"mappings\":{\"com/example/mixin/Limited\":{\"drawables\":\"gone{,1}:Ljava/util/Map;\"}}}");
+		List<PreflightFinding> findings = preflight.check("test.mixins.json", config, missing, Set.of());
+		assertEquals(Severity.FAIL, findings.getFirst().severity());
+		assertTrue(findings.getFirst().message().contains("target field gone does not exist"), findings.toString());
+	}
+
 	@Test
 	void accessorsOfACapturedVariableFollowTheGamesFieldName() throws Exception {
 		String anonymous = "net/minecraft/core/Registry$Tags$2";
@@ -15979,7 +15999,13 @@ class MixinPreflightTest {
 				MemberRef.parse("net/minecraft/world/level/Level.getBlockState (Lnet/minecraft/core/BlockPos;)V"), "whitespace is ignored, as Mixin does");
 		assertEquals(new MemberRef(null, "LOGGER", "Lorg/slf4j/Logger;", false), MemberRef.parse("LOGGER:Lorg/slf4j/Logger;"));
 		assertEquals(new MemberRef("a/b/C", "baz", "()V", false), MemberRef.parse("a.b.C.baz()V"));
-		assertTrue(MemberRef.parse("foo*").fuzzy());
+		// A limit on the matches ends the name, as in Mixin, and stays a pattern for what counts them (PRE-38).
+		assertEquals(new MemberRef(null, "foo", null, true), MemberRef.parse("foo*"));
+		assertEquals(new MemberRef(null, "foo", "I", true), MemberRef.parse("foo{,1}:I"));
+		assertEquals(new MemberRef(null, "foo", "(I)V", true), MemberRef.parse("La/B;foo{1,2}(I)V"));
+		for (String pattern : List.of("*", "{,1}", "foo{,1", "foo{,1}bar", "foo{,1}*", "*(I)V", "foo*(*)V", "")) {
+			assertEquals(new MemberRef(null, null, null, true), MemberRef.parse(pattern), pattern);
+		}
 		assertTrue(MemberRef.parse("/regex/").fuzzy());
 		assertTrue(MemberRef.parse("foo(I)").matchesMethod("foo", "(I)Z"), "descriptor without return type");
 		assertEquals("foo", MixinPreflight.inferAccessorName("getFoo"));

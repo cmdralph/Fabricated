@@ -3,6 +3,17 @@
 What changed, and how it was verified, newest first. What is open and what comes next is in
 [`roadmap.md`](roadmap.md); this file is the history.
 
+## 2026-12-16: Essential 1.5.3 no longer crashes the client on Minecraft 1.21.1 and 1.21.11 (PRE-38)
+
+- **PRE-38** (P0 for clients with Essential 1.5.3), fixed: its refmap limits how many members each field reference may
+  match (`field_33816{,1}:Ljava/util/List;`). Pre-flight read that as a pattern naming no field and left out the
+  accessors reading one, so the game crashed as it opened its first screen (`NoSuchMethodError: ... getDrawables()`).
+  The name before the limit is now read, as Mixin reads it, and so is the descriptor after it where the runtime names
+  apart what Intermediary names alike (REMAP-5).
+- **Verified:** core's tests, three of which failed before. Remapping and pre-flight of Essential 1.5.3's jar against
+  NeoForge 21.11.45's patched client leave out none of its accessors, where 33 findings left them out before, and
+  change no other finding. A client hasn't run it yet.
+
 ## 2026-11-19: OneConfig 1.8.0's UI works on NeoForge: a service a Fabric jar declares with another jar's classes (PKG-6)
 
 - **PKG-6** (P0 for clients with OneConfig 1.8.0), fixed: OneConfig 1.8.0's jar declares its UI bridges as services
