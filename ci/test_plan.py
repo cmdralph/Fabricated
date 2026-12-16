@@ -11,7 +11,8 @@ import plan
 PROPERTIES = {
     ("neoforge", "1.21.1"): "neoforge_version=21.1.265\njava_version=21\nci_plugin_hosts=jei@a rei@b\n",
     ("neoforge", "1.21.11"): "neoforge_version=21.11.45\njava_version=21\n",
-    ("neoforge", "26.1.2"): "neoforge_version=26.1.2.116\njava_version=25\nci_renderers=sodium@x iris@y\n",
+    ("neoforge", "26.1.2"): "neoforge_version=26.1.2.116\njava_version=25\nci_renderers=sodium@x iris@y\n"
+                            "ci_sodium_addons=sodium@p AANobbMI@f sodium-extra@q reeses-sodium-options@r\n",
     ("forge", "26.3"): "forge_version=66.1.0\njava_version=25\nci_plugin_hosts=wthit@w\n",
     ("forge-legacy", "1.19.2"): "forge_version=1.19.2-43.5.2\njava_version=17\n",
     ("forge-legacy", "1.20.1"): "forge_version=1.20.1-47.4.28\njava_version=17\n",
@@ -230,7 +231,8 @@ class ManifestTest(unittest.TestCase):
         root = tree("neoforge")
         rows = {r["run"]: r for r in plan.runs(root, "neoforge", "26.1.2", "mods", extended=True)}
         self.assertIn("modrinth:neoforge:sodium@x,iris@y", rows["client-sodium"]["mods"])
-        self.assertIn("modrinth:neoforge:sodium@x ", rows["client-sodium-addons"]["mods"])
+        self.assertEqual(rows["client-sodium-addons"]["mods"],
+                         "fabric-api modrinth:neoforge:sodium@p modrinth:fabric:AANobbMI@f,sodium-extra@q,reeses-sodium-options@r")
         self.assertNotIn("client-ffapi-sodium", rows)
         self.assertEqual([r["run"] for r in plan.runs(root, "neoforge", "26.1.2", "server", False, ["server"])], ["server"])
 

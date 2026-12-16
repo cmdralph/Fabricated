@@ -16,8 +16,8 @@ mc="$2"
 part="$3"
 shift 3
 cd "$(dirname "$0")/.." || exit 1
-# The version's pins (loader, java, fabric_api, plugin_hosts, renderers, fabric_renderers), as shell assignments: taken
-# apart from eval, which would hide plan.py's failure.
+# The version's pins (loader, java, fabric_api, plugin_hosts, renderers, fabric_renderers, sodium_addons), as shell
+# assignments: taken apart from eval, which would hide plan.py's failure.
 assignments=$(python3 -I ci/plan.py target "$platform" "$mc") || exit 1
 eval "$assignments"
 work="${SMOKE_WORK:-${RUNNER_TEMP:-/tmp}/smoke}"
@@ -39,7 +39,8 @@ if [ "$part" = warm ]; then
 	SMOKE_INSTALL_ONLY=1 ci/smoke-client.sh "$platform" "$mc" "$loader" "$work/warm-client" || exit 1
 	download "$fabric_api_url" "$work/fabric-api.jar" || exit 1
 	# The pinned builds (<project>@<version id>) the version's runs fetch: the plugin hosts' for the platform's loader
-	# (Forge's for both Forge platforms), the renderers' for NeoForge.
+	# (Forge's for both Forge platforms), the renderers' for NeoForge. The Sodium addons', for two loaders and one
+	# extended run, are downloaded as that run gathers them.
 	for pins in "${platform%-legacy} $plugin_hosts" "neoforge $renderers" "fabric $fabric_renderers"; do
 		# shellcheck disable=SC2086 # the loader, then one pin per word
 		set -- $pins

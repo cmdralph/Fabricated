@@ -2648,8 +2648,8 @@ Modrinth in CI (never redistributed):
 - **Sodium and Iris for NeoForge** with Fabric API and the renderer test mod: gated on 26.x, with and without CI's
   shader pack, and Sodium alone on 1.21.11 (see *Renderer mods*). Their Fabric builds load by default and are gated on
   every version, with and without the shader pack. Sodium Extra and Reese's Sodium Options (Fabric addons) next to
-  Sodium for NeoForge: gated on 26.1.2 and 26.2; informational on 26.3, where their builds ask for a newer Sodium than
-  the one CI pins.
+  the Sodium for NeoForge they ask for (0.9.4, where Iris 1.11.4 for 26.1.2 and 26.2 names 0.9.2): gated on 26.1.2 and
+  26.2; informational on 26.3.
 - **Continuity** (connected textures through Fabric's renderer API, with its default resource pack): gated on every
   version it has a build for; its connected textures reach a chunk section.
 - **Forgified Fabric API's renderer** beside Fabricated's seams, where Modrinth has a build of it (1.21.1, 26.1.2 and

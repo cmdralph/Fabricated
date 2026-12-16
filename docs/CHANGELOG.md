@@ -9,8 +9,12 @@ What changed, and how it was verified, newest first. What is open and what comes
   match (`field_33816{,1}:Ljava/util/List;`). Pre-flight read that as a pattern naming no field and left out the
   accessors reading one, so the game crashed as it opened its first screen (`NoSuchMethodError: ... getDrawables()`).
   The name before the limit is now read, as Mixin reads it, and so is the descriptor after it where the runtime names
-  apart what Intermediary names alike (REMAP-5).
-- **Verified:** core's tests, three of which failed before. Remapping and pre-flight of Essential 1.5.3's jar against
+  apart what Intermediary names alike (REMAP-5). The descriptor's pattern no longer reads a hostile string again from
+  each of its members (SEC-12): 125,000 characters of them took over 3 seconds.
+- **CI-16** (CI only), fixed: the extended client with Sodium's Fabric addons takes builds pinned together
+  (`ci_sodium_addons`), Sodium 0.9.4 among them. It took the addons' newest builds beside the Sodium pinned
+  with Iris, 0.9.2, which those released on 2026-12-08 and 2026-12-09 refuse.
+- **Verified:** core's tests, three of which failed before, and CI's script tests. Remapping and pre-flight of Essential 1.5.3's jar against
   NeoForge 21.11.45's patched client leave out none of its accessors, where 33 findings left them out before, and
   change no other finding. A client hasn't run it yet.
 
