@@ -38,16 +38,21 @@ public final class TokenRemapper {
 	private static final Pattern NESTED_CLASS_TOKEN = Pattern.compile("(?<![A-Za-z0-9_/.$])(?:\\.?/|\\.)?+"
 			+ "(?<name>[A-Za-z_][A-Za-z0-9_]*+(?<sep>[/.])[A-Za-z_][A-Za-z0-9_]*+(?:\\k<sep>[A-Za-z_][A-Za-z0-9_]*+)*+(?:\\$class_\\d++)++)");
 	private static final Pattern MEMBER_TOKEN = Pattern.compile("(?<![A-Za-z0-9_$])(?:method|field|comp)_\\d+(?![A-Za-z0-9_])");
-	/** A member's descriptor in a selector, right after its name: a field's after a colon, or a method's. */
-	private static final Pattern FOLLOWING_DESCRIPTOR = Pattern.compile(
-			":(\\[*+(?:[ZBCSIJFD]|L[^;()]++;))|(\\((?:\\[*+(?:[ZBCSIJFD]|L[^;()]++;))*+\\)\\[*+(?:[ZBCSIJFDV]|L[^;()]++;))");
+	/** The limit on a selector's matches that may come between a member's name and its descriptor (PRE-38). */
+	private static final String LIMIT = "(?:[*+]|\\{[0-9,]*+\\})?+";
+	/**
+	 * A member's descriptor in a selector, right after its name: a field's after a colon, or a method's. A field's type
+	 * ends before the next colon, so a string of tokens without an end to their types is read once (SEC-12).
+	 */
+	private static final Pattern FOLLOWING_DESCRIPTOR = Pattern.compile(LIMIT + "(?:"
+			+ ":(\\[*+(?:[ZBCSIJFD]|L[^;():]++;))|(\\((?:\\[*+(?:[ZBCSIJFD]|L[^;()]++;))*+\\)\\[*+(?:[ZBCSIJFDV]|L[^;()]++;)))");
 	/** An owner in a member reference, {@code Lowner;}, starting where no identifier or path character comes before it. */
 	private static final String OWNER = "(?<![A-Za-z0-9_$/])L([A-Za-z_$][A-Za-z0-9_$]*+(?:/[A-Za-z_$][A-Za-z0-9_$]*+)++);";
 	/** {@code Lowner;name(desc)}, as refmaps and {@code @At} targets name a method. */
 	private static final Pattern METHOD_REFERENCE = Pattern.compile(OWNER
-			+ "([A-Za-z_$][A-Za-z0-9_$]*+)(\\((?:\\[*+(?:[ZBCSIJFD]|L[^;()]++;))*+\\)\\[*+(?:[ZBCSIJFDV]|L[^;()]++;))");
+			+ "([A-Za-z_$][A-Za-z0-9_$]*+)" + LIMIT + "(\\((?:\\[*+(?:[ZBCSIJFD]|L[^;()]++;))*+\\)\\[*+(?:[ZBCSIJFDV]|L[^;()]++;))");
 	/** {@code Lowner;name:desc}, as refmaps and {@code @At} targets name a field. */
-	private static final Pattern FIELD_REFERENCE = Pattern.compile(OWNER + "([A-Za-z_$][A-Za-z0-9_$]*+):\\[*+(?:[ZBCSIJFD]|L[^;()]++;)");
+	private static final Pattern FIELD_REFERENCE = Pattern.compile(OWNER + "([A-Za-z_$][A-Za-z0-9_$]*+)" + LIMIT + ":\\[*+(?:[ZBCSIJFD]|L[^;()]++;)");
 	/** An owner Intermediary names: a method reference naming another is judged by that owner alone. */
 	private static final Pattern MINECRAFT_OWNER = Pattern.compile("net/minecraft/class_\\d+(?:\\$class_\\d+)*");
 
