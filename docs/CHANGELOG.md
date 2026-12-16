@@ -43,7 +43,12 @@ What changed, and how it was verified, newest first. What is open and what comes
   world creation in a screen of its own. A run of `ci/runs.tsv` can put a config file the repository holds in
   `ci/config` in the client's config folder (`config:<file>`, a path from the repository's root; one leading out of
   `ci/config` stops the run).
-- **Verified:** core's tests (858), CI's script tests and the mixin inventory; each of 42 mutants of the service
+- **Discovery allocates less** on NeoForge 21.11 and later, about 5 MB a launch: the packages of the game's and the
+  mods' jars are read with each folder's name made once (`ModulePackages`), where FML makes it for every file. On
+  NeoForge 26.2 a local server-fapi run allocates 298 to 300 MB, 68 to 69 MB in its cached launch, where it allocated
+  303 to 304 MB and 74 to 75 MB; CI's benchmark had failed there twice, at 10.2% and 10.3% over its baseline. The
+  packages are FML's own over the 215 jars of NeoForge 21.11, 26.2 and 26.3.
+- **Verified:** core's tests (862), CI's script tests and the mixin inventory; each of 42 mutants of the service
   placement and reading fails a test, and a 43rd changes nothing. The package guard allocates as main's did; the startup
   benchmark's server-fapi run on NeoForge 1.21.1 allocates 107 to 109 MB in its cached launch against main's 106 (107
   with main's test mods), the rest the test mod's two nested jars. NeoForge 1.21.1's, Forge 47's and Forge 52's server
