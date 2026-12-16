@@ -13777,7 +13777,7 @@ class MixinPreflightTest {
 		Map<String, byte[]> mod = Map.of("com/example/mixin/Limited", capturedFieldAccessor("com/example/mixin/Limited", anonymous, "drawables"));
 		MixinPreflight preflight = preflight(new ClassIndex(Map.of(anonymous, capturingClass(anonymous, "renderables"))::get), mod::get, ClassBytesSource.EMPTY, false);
 		MixinConfigFile config = MixinConfigFile.parse(config(true, "Limited"));
-		for (String limit : List.of("", "{,1}", "{1}", "*")) {
+		for (String limit : List.of("", "{,1}", "{1}", "*", "+")) {
 			Refmap refmap = Refmap.parse("{\"mappings\":{\"com/example/mixin/Limited\":{\"drawables\":\"renderables" + limit + ":Ljava/util/Map;\"}}}");
 			assertEquals(List.of(), preflight.check("test.mixins.json", config, refmap, Set.of()), limit);
 		}
@@ -16001,9 +16001,10 @@ class MixinPreflightTest {
 		assertEquals(new MemberRef("a/b/C", "baz", "()V", false), MemberRef.parse("a.b.C.baz()V"));
 		// A limit on the matches ends the name, as in Mixin, and stays a pattern for what counts them (PRE-38).
 		assertEquals(new MemberRef(null, "foo", null, true), MemberRef.parse("foo*"));
+		assertEquals(new MemberRef(null, "foo", "()V", true), MemberRef.parse("foo+()V"));
 		assertEquals(new MemberRef(null, "foo", "I", true), MemberRef.parse("foo{,1}:I"));
 		assertEquals(new MemberRef(null, "foo", "(I)V", true), MemberRef.parse("La/B;foo{1,2}(I)V"));
-		for (String pattern : List.of("*", "{,1}", "foo{,1", "foo{,1}bar", "foo{,1}*", "*(I)V", "foo*(*)V", "")) {
+		for (String pattern : List.of("*", "{,1}", "foo{,1", "foo{,1}bar", "foo{,1}*", "+", "foo+bar", "*(I)V", "foo*(*)V", "")) {
 			assertEquals(new MemberRef(null, null, null, true), MemberRef.parse(pattern), pattern);
 		}
 		assertTrue(MemberRef.parse("/regex/").fuzzy());

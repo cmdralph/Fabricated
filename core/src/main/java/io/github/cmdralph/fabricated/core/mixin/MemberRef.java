@@ -19,7 +19,7 @@ public record MemberRef(String owner, String name, String desc, boolean fuzzy) {
 		String s = Refmap.stripped(selector);
 		if (s.isEmpty()) return new MemberRef(null, null, null, true);
 		if (s.startsWith("/") || s.startsWith("@")) return new MemberRef(null, null, null, true);
-		if (s.contains("*") || s.contains("{")) return limited(s);
+		if (limitStart(s) >= 0) return limited(s);
 		String owner = null;
 		int paren = s.indexOf('(');
 		int semicolon = s.indexOf(';');
@@ -48,21 +48,26 @@ public record MemberRef(String owner, String name, String desc, boolean fuzzy) {
 	}
 
 	/**
-	 * A selector with a pattern in it. Mixin takes a limit on the matches ({@code *}, {@code {n}}, {@code {n,m}}) off the
+	 * A selector with a pattern in it. Mixin takes a limit on the matches ({@code *}, {@code +}, {@code {n,m}}) off the
 	 * end of the name, and an accessor finds its field by the name left: Essential 1.5.3's refmap limits each of its
 	 * fields so ({@code field_33816{,1}:Ljava/util/List;}, PRE-38). Any other pattern names no member.
 	 */
 	private static MemberRef limited(String s) {
-		int star = s.indexOf('*');
-		int brace = s.indexOf('{');
-		boolean braced = star < 0 || brace >= 0 && brace < star;
-		int start = braced ? brace : star;
-		int end = braced ? s.indexOf('}', brace) + 1 : star + 1;
+		int start = limitStart(s);
+		int end = s.charAt(start) == '{' ? s.indexOf('}', start) + 1 : start + 1;
 		String rest = s.substring(end);
-		boolean limit = end > 0 && (rest.isEmpty() || rest.startsWith("(") || rest.startsWith(":")) && !rest.contains("*") && !rest.contains("{");
+		boolean limit = end > 0 && (rest.isEmpty() || rest.startsWith("(") || rest.startsWith(":")) && limitStart(rest) < 0;
 		MemberRef member = limit ? parse(s.substring(0, start) + rest) : null;
 		if (member == null || member.name == null || member.name.isEmpty()) return new MemberRef(null, null, null, true);
 		return new MemberRef(null, member.name, member.desc, true);
+	}
+
+	/** Where the first character a limit starts with is, or -1. */
+	private static int limitStart(String s) {
+		for (int i = 0; i < s.length(); i++) {
+			if ("*+{".indexOf(s.charAt(i)) >= 0) return i;
+		}
+		return -1;
 	}
 
 	/** This selector's name, or {@code fallback} when it has none. */
