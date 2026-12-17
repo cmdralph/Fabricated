@@ -13,3 +13,9 @@ dependencies {
     testmodCompileOnly jspecify
     testmodfrapiCompileOnly jspecify
 }
+
+// The test mod's access widener line naming a field by an Intermediary name 1.21.1's names give to more than one member,
+// as a Fabric mod's widener names it (SleepStatus.sleepingPlayers, field_28867), and its code using the field
+// (src/testmodvanilla, REMAP-7).
+testmodDescriptor.testmod << [entrypoints: [main: ['io.github.cmdralph.fabricated.testmod.OwnerKeyedWidenerTest']]]
+testmodAccessWidener << 'accessible field net/minecraft/class_5838 field_28867 I'

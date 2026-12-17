@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -361,8 +362,12 @@ public final class ModTranslator {
 						notes.add("Access widener " + tweakerPath + " declared in fabric.mod.json is missing; ignored");
 					} else {
 						String text = new String(data, StandardCharsets.UTF_8);
-						if (tokens != null) text = tokens.remap(text);
-						AccessWidenerFile parsed = AccessWidenerParser.parse(text);
+						AccessWidenerFile parsed = AccessWidenerParser.parse(tokens != null ? tokens.remap(text) : text);
+						// The members its text's remapping can't name without their owner (CORPUS-130, REMAP-7).
+						if (table != null) {
+							parsed = withOwnersMembers(parsed, AccessWidenerParser.parse(text), table,
+									env.game() == null ? Supertypes.NONE : Supertypes.ofRuntime(env.game()::supertypes, table));
+						}
 						checkNamespace(parsed.namespace(), candidate);
 						checkEnumExtensions(parsed, candidate, enumEntries, enumTargets);
 						AccessTransformerConverter.Result at = AccessTransformerConverter.convert(parsed, env.game(),
@@ -682,7 +687,9 @@ public final class ModTranslator {
 				MixinCompat.supportsEnumExtensions(env.runtimeMixinVersion()), MixinCompat.readsLocalTypes(env.runtimeMixinVersion()),
 				MixinCompat.seesMixinFields(env.runtimeMixinVersion()), env.descriptor().handsOffConstructorArguments(),
 				MixinCompat.overlapsWideArguments(env.runtimeMixinVersion()), MixinCompat.keepsLocalsPastScope(env.runtimeMixinVersion()),
-				MixinCompat.restrictsInitialisers(env.runtimeMixinVersion())).keptSeams(env.seamsKept());
+				MixinCompat.restrictsInitialisers(env.runtimeMixinVersion())).keptSeams(env.seamsKept())
+				.ownClasses(entries.stream().filter(e -> e.endsWith(".class") && !e.startsWith("META-INF/"))
+						.map(e -> e.substring(0, e.length() - ".class".length())).toList());
 		Map<String, MixinConfigFile> configs = new HashMap<>();
 		Set<String> matchedSkips = new HashSet<>();
 		Map<String, Refmap> refmaps = new HashMap<>();
@@ -1810,6 +1817,86 @@ public final class ModTranslator {
 
 	private static ClassBytesSource classSource(FileView files) {
 		return internalName -> files.read(internalName + ".class");
+	}
+
+	/**
+	 * An access widener's or class tweaker's entries, each member under the name its line's owner gives it at runtime, by
+	 * the owner and descriptor the file gives it in Intermediary's names. Remapping the file's text maps a member by its
+	 * name alone, or by its owner only in a reference naming it ({@code Lowner;name:desc}), and a line names owner, member
+	 * and descriptor apart. So two kinds of member kept the file's name, and the converter, finding no such member, left
+	 * the line out: one Intermediary leaves under its official name and the runtime renames (Forge 43 has
+	 * {@code GlStateManager.BLEND} as {@code f_84066_}, whose line in ImmediatelyFast 1.4 let its read of the field throw
+	 * IllegalAccessError, CORPUS-130), and an intermediary name the runtime gives apart per owner (REMAP-5's record
+	 * component, whose field and accessor SRG names apart; REMAP-7). Fabric's widener changes only the named class's own
+	 * members, so a member is the owner's: a field its own, a method its own or, for an override, the one the supertype
+	 * Intermediary lists it at gives it. A line naming a member its owner hasn't got keeps the file's name, and the converter
+	 * leaves it out, though the owner have a member of the name another class gives it (NeoForge 1.21.1's
+	 * {@code ClientInformation} has a field named as {@code ServerPlayer}'s {@code field_28860}).
+	 *
+	 * @param remapped     the file, its text remapped
+	 * @param intermediary the same file in the mod's own names
+	 * @param game         the game's classes' supertypes, by intermediary name
+	 */
+	static AccessWidenerFile withOwnersMembers(AccessWidenerFile remapped, AccessWidenerFile intermediary, MappingTable table, Supertypes game) {
+		Map<Integer, String> runtimeNames = new HashMap<>();
+		Map<String, String> walked = new HashMap<>();
+		for (AccessWidenerFile.Entry e : intermediary.entries()) {
+			// A name every owner gives alike is the remapped text's already.
+			if (e.kind() == AccessWidenerFile.Kind.CLASS || table.mapMemberFlat(e.name()) != null) continue;
+			String runtime = e.kind() == AccessWidenerFile.Kind.METHOD ? ownersMethod(e.owner(), e.name(), e.descriptor(), table, game, walked)
+					: table.mapPlainField(e.owner(), e.name());
+			if (runtime == null && e.kind() == AccessWidenerFile.Kind.FIELD) runtime = table.ownQualifiedMember(e.owner(), e.name(), e.descriptor());
+			if (runtime != null) runtimeNames.put(e.line(), runtime);
+		}
+		if (runtimeNames.isEmpty()) return remapped;
+		List<AccessWidenerFile.Entry> entries = new ArrayList<>(remapped.entries().size());
+		boolean renamed = false;
+		for (AccessWidenerFile.Entry e : remapped.entries()) {
+			String runtime = runtimeNames.get(e.line());
+			if (runtime == null || runtime.equals(e.name())) {
+				entries.add(e);
+			} else {
+				entries.add(new AccessWidenerFile.Entry(e.access(), e.kind(), e.owner(), runtime, e.descriptor(), e.line()));
+				renamed = true;
+			}
+		}
+		return !renamed ? remapped
+				: new AccessWidenerFile(remapped.format(), remapped.namespace(), List.copyOf(entries), remapped.injectedInterfaces(), remapped.enumExtensions());
+	}
+
+	/**
+	 * The runtime name of a method an access widener's line names (intermediary owner and descriptor), or null: its owner's
+	 * own, else, for an override, the one the nearest supertype Intermediary lists it at gives it.
+	 *
+	 * @param walked the names the walks of the owners' supertypes found (null where none), by owner, name and descriptor:
+	 *               a file naming a method of a class many times walks them once
+	 */
+	private static String ownersMethod(String owner, String name, String desc, MappingTable table, Supertypes game, Map<String, String> walked) {
+		String plain = table.ownPlainMethod(owner, name, desc);
+		if (plain != null || !table.isQualifiedMember(name, desc)) return plain;
+		String key = owner + '.' + name + desc;
+		if (walked.containsKey(key)) return walked.get(key);
+		String found = walk(owner, name, desc, table, game);
+		walked.put(key, found);
+		return found;
+	}
+
+	private static String walk(String owner, String name, String desc, MappingTable table, Supertypes game) {
+		ArrayDeque<String> types = new ArrayDeque<>();
+		Set<String> seen = new HashSet<>();
+		types.add(owner);
+		seen.add(owner);
+		while (!types.isEmpty()) {
+			String type = types.poll();
+			String runtime = table.ownQualifiedMember(type, name, desc);
+			if (runtime != null) return runtime;
+			List<String> supertypes = game.of(type);
+			if (supertypes == null) continue;
+			for (String supertype : supertypes) {
+				if (seen.add(supertype)) types.add(supertype);
+			}
+		}
+		return null;
 	}
 
 	private void checkNamespace(String namespace, Candidate candidate) throws TranslationException {

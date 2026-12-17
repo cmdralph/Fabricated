@@ -1,8 +1,14 @@
 package io.github.cmdralph.fabricated.core.report;
 
+import java.util.ArrayDeque;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BiFunction;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -364,13 +370,126 @@ public final class KnownLimits {
 		return null;
 	}
 
-	/** The known limit an entrypoint's failure is, from the root of its causes, or null. */
-	public static String ofFailure(Throwable root) {
+	/** A game class's Intermediary name, as {@code Class.forName} is handed it. */
+	private static final Pattern INTERMEDIARY_CLASS = Pattern.compile("^net\\.minecraft\\.class_\\d+$");
+
+	/**
+	 * The side of the game an entrypoint failed on: a dedicated server or not, and the game classes Intermediary names that
+	 * this side hasn't got, by their Intermediary names ({@code MappingTable.otherSideOnly}).
+	 */
+	public record Side(boolean dedicatedServer, Predicate<String> otherSideOnly) {
+		/** A side nothing is known of. */
+		public static final Side UNKNOWN = new Side(false, name -> false);
+	}
+
+	/**
+	 * The known limit an entrypoint's failure is, from the root of its causes, or null. A game class's Intermediary name
+	 * that {@code Class.forName} couldn't find (CORPUS-120) is the mod's own only on a dedicated server, for a class
+	 * Intermediary names that this side hasn't got, a client's (Better Combat's check for First-person Model, whose class
+	 * reads the client's player), which fails so on Fabric too; any other such name may be one Fabricated didn't remap,
+	 * where the mod names it outside its classes, refmaps and service files.
+	 */
+	public static String ofFailure(Throwable root, Side side) {
 		String message = root.getMessage();
+		if (root instanceof ClassNotFoundException && message != null && INTERMEDIARY_CLASS.matcher(message).matches()) {
+			return side.dedicatedServer() && side.otherSideOnly().test(message)
+					? "Known limit: the mod's code reaches a client class of the game, which a dedicated server hasn't got, and fails so on Fabric"
+							+ " too; report it to the mod's author (CORPUS-120)"
+					: "The mod names a game class by its Intermediary name, which Fabricated didn't remap to this game's: it may be a remapping"
+							+ " miss of Fabricated's, where the mod names it outside its classes, refmaps and service files, or a class of another"
+							+ " Minecraft version; logs/" + Report.FILE_NAME + " says how the mod was translated (CORPUS-120)";
+		}
 		for (Limit limit : LIMITS) {
 			if (root.getClass().getName().equals(limit.exception()) && message != null && matches(limit, message)) return "Known limit: " + limit.reason();
 		}
 		return null;
+	}
+
+	/**
+	 * Fabric API's registry sync refusing an entry registered a second time, under another raw id: as it names it, the
+	 * registry's key and the entry's id.
+	 */
+	private static final Pattern REGISTERED_AGAIN = Pattern.compile(
+			"Attempted to register ID ResourceKey\\[([a-z0-9_.-]+:[a-z0-9_./-]+) / ([a-z0-9_.-]+:[a-z0-9_./-]+)] at different raw IDs \\(\\d+, \\d+\\)");
+
+	/**
+	 * Who registered a platform's entry as a Fabric mod's entrypoint ran (CORPUS-121): the loaded Fabric mod whose code
+	 * made the call, with the frame of it that did, where the call's frames show it; else the mod whose entrypoint ran,
+	 * without a frame. {@code ran} is the mod whose {@code entrypoint} entrypoint ran, where it is loaded, and
+	 * {@code bundledBy} the top-level mod whose jar bundles {@code mod}'s, or null for a top-level jar.
+	 */
+	public record Registrant(DiagnosticsBlock.Mod mod, String frame, String entrypoint, DiagnosticsBlock.Mod ran, DiagnosticsBlock.Mod bundledBy) {
+		/** Where the code's mod isn't the entrypoint's: as that entrypoint ran; else empty. */
+		String asRan() {
+			return frame == null || ran == null || ran.equals(mod) ? "" : " as " + named(ran) + "'s " + entrypoint + " entrypoint ran";
+		}
+	}
+
+	/** The known limit a failure is where it names a platform's entry a Fabric mod registered first: who did, the entry, the text. */
+	public record RegisteredAgain(Registrant by, String registry, String id, String limit) {
+		/** The diagnostics block's line of the mod: what it registered, and how, with the frame where it is shown. */
+		public DiagnosticsBlock.Entry entry() {
+			return new DiagnosticsBlock.Entry(by.mod(), null, id + " into " + registry
+					+ (by.frame() != null ? ", by its code" + by.asRan() : ", while its " + by.entrypoint() + " entrypoint ran"), by.frame());
+		}
+	}
+
+	/**
+	 * The known limit a failure is, or one of its causes or the failures suppressed in it, where it is Fabric API's registry
+	 * sync refusing the platform's registration of its own entry, which was registered first as a Fabric mod's entrypoint
+	 * ran (CORPUS-121): the game stops before its world, the message naming only the entry. Null where the message is
+	 * another, or no Fabric mod's entrypoint ran as that entry was registered ({@code registrant}, from
+	 * {@code DiagnosticsBlock.registrant}): the failure then says no more than it does.
+	 *
+	 * @param loader     the platform, as the report names it
+	 * @param minecraft  Minecraft's version
+	 * @param registrant who registered an entry of the platform's (registry, id), or null
+	 */
+	public static RegisteredAgain ofRegisteredAgain(String loader, String minecraft, Throwable thrown, BiFunction<String, String, Registrant> registrant) {
+		// Forge's registry events gather each listener's failure as a suppressed exception of one without a message.
+		Deque<Throwable> pending = new ArrayDeque<>();
+		Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+		if (thrown != null) pending.add(thrown);
+		while (!pending.isEmpty() && seen.size() < 64) {
+			Throwable t = pending.poll();
+			if (!seen.add(t)) continue;
+			RegisteredAgain again = ofRegisteredAgain(loader, minecraft, t.getMessage(), registrant);
+			if (again != null) return again;
+			if (t.getCause() != null) pending.add(t.getCause());
+			pending.addAll(List.of(t.getSuppressed()));
+		}
+		return null;
+	}
+
+	private static RegisteredAgain ofRegisteredAgain(String loader, String minecraft, String message, BiFunction<String, String, Registrant> registrant) {
+		if (message == null) return null;
+		Matcher m = REGISTERED_AGAIN.matcher(message);
+		if (!m.find()) return null;
+		Registrant by = registrant.apply(m.group(1), m.group(2));
+		if (by == null) return null;
+		String registry = m.group(1);
+		String id = m.group(2);
+		String jar = DiagnosticsBlock.value(jarFile(by.mod().jar()))
+				+ (by.bundledBy() == null ? "" : ", bundled in " + named(by.bundledBy()) + "'s " + DiagnosticsBlock.value(jarFile(by.bundledBy().jar())));
+		String how = by.frame() != null
+				? "by the code of the Fabric mod " + named(by.mod()) + " (" + jar + ")" + by.asRan()
+				: "while " + named(by.mod()) + "'s " + by.entrypoint() + " entrypoint ran (the Fabric mod " + DiagnosticsBlock.value(by.mod().id()) + ", " + jar + ")";
+		return new RegisteredAgain(by, registry, id, "Known limit on " + loader + " " + minecraft + ": " + id + ", an entry of " + loader + "'s own, was"
+				+ " registered into " + registry + " " + how + "; " + loader + " registers it again after the Fabric mods' main entrypoints have run,"
+				+ " and Fabric API's registry sync refuses it there, stopping the game (\"different raw IDs\"); use the " + loader + " build of "
+				+ named(by.bundledBy() != null ? by.bundledBy() : by.mod()) + " (CORPUS-121)");
+	}
+
+	/** A mod by its name, or its id where it has none, on one line. */
+	private static String named(DiagnosticsBlock.Mod mod) {
+		return DiagnosticsBlock.value(mod.name() != null && !mod.name().isBlank() ? mod.name() : mod.id());
+	}
+
+	/** A jar's own file name, from where it came from ({@code parent!/path} for a nested one). */
+	private static String jarFile(String origin) {
+		if (origin == null) return null;
+		String path = origin.substring(origin.lastIndexOf("!/") + 1);
+		return path.substring(path.lastIndexOf('/') + 1);
 	}
 
 	private static boolean matches(Limit limit, String message) {

@@ -58,6 +58,10 @@ class RestoredFieldsTest {
 		shadow.visibleAnnotations = new ArrayList<>(List.of(new AnnotationNode("Lorg/spongepowered/asm/mixin/Shadow;")));
 		mixin.fields.add(shadow);
 		mixin.methods.add(method(Opcodes.ACC_PUBLIC, "fabricated$get$f_43532_", "()Ljava/lang/Object;"));
+		// A bridge giving a stand-in for the platform's value, as the particle providers' (CORPUS-123), which the mixin marks.
+		MethodNode standIn = method(Opcodes.ACC_PUBLIC, "fabricated$get$f_43533_", "()Ljava/util/Map;");
+		standIn.invisibleAnnotations = new ArrayList<>(List.of(new AnnotationNode(Type.getDescriptor(StandInBridge.class))));
+		mixin.methods.add(standIn);
 		// A seam for a method the platform never calls, which Fabric mods' hooks into the method are pointed at (HUD-4).
 		mixin.methods.add(method(Opcodes.ACC_PUBLIC, "fabricated$end$m_43535_", "()Ljava/lang/Object;"));
 		// A bridge for a method the platform gave other parameters, which an invoker of vanilla's invokes (LEAVE-5).
@@ -75,7 +79,7 @@ class RestoredFieldsTest {
 		RestoredFields restored = RestoredFields.of(List.of(inGameMod(dir)));
 
 		// A Fabric mod's own reads of the field call the bridge (CORPUS-107).
-		assertEquals(Map.of(MIX + " f_43532_", "fabricated$get$f_43532_"), restored.bridgedFields());
+		assertEquals(Map.of(MIX + " f_43532_", "fabricated$get$f_43532_", MIX + " f_43533_", "fabricated$get$f_43533_"), restored.bridgedFields());
 
 		ClassNode mix = new ClassNode();
 		mix.visit(Opcodes.V17, Opcodes.ACC_PUBLIC, MIX, null, "java/lang/Object", null);
@@ -97,6 +101,12 @@ class RestoredFieldsTest {
 			AnnotationNode mark = Annotations.find(method, "Lorg/spongepowered/asm/mixin/transformer/meta/MixinMerged;");
 			assertEquals("fabricated.mixin.MixBridge", Annotations.value(mark, "mixin"), added);
 			assertEquals(1000, Annotations.value(mark, "priority"), added);
+		}
+		// The stand-in's bridge carries its mixin's mark, which tells pre-flight what a shadow's read of the field gets
+		// (RetypedShadows); the other bridge gives the platform's own object, and carries none.
+		for (String getter : List.of("fabricated$get$f_43532_", "fabricated$get$f_43533_")) {
+			MethodNode method = seen.methods.stream().filter(m -> m.name.equals(getter)).findFirst().orElseThrow();
+			assertEquals(getter.endsWith("f_43533_"), Annotations.find(method, Type.getDescriptor(StandInBridge.class)) != null, getter);
 		}
 	}
 

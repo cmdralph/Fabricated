@@ -19,7 +19,9 @@ import org.spongepowered.asm.util.Locals;
 import org.spongepowered.asm.util.throwables.LVTGeneratorError;
 
 import io.github.cmdralph.fabricated.core.mixin.ConstructorHandoffs;
+import io.github.cmdralph.fabricated.core.mixin.DataPackRegistryMap;
 import io.github.cmdralph.fabricated.core.mixin.InterfaceInjects;
+import io.github.cmdralph.fabricated.core.mixin.RestoredMethods;
 import io.github.cmdralph.fabricated.loader.FabricClassTransforms;
 import io.github.cmdralph.fabricated.loader.FabricatedState;
 
@@ -30,7 +32,9 @@ import io.github.cmdralph.fabricated.loader.FabricatedState;
  * where Mixin needs it: Forge 52 and 61 to 66), and one, after they apply, calls the interface mixins' injector
  * handlers Mixin merged as methods ({@link InterfaceInjects}, INTERFACE-1, where translation made them so: Forge 43 and
  * 47) and hands a constructor's arguments to the one it calls, for the handlers pre-flight moved there
- * ({@link ConstructorHandoffs}, IRIS-1). Forge runs on ModLauncher, where Mixin is a launch plugin and no transformer
+ * ({@link ConstructorHandoffs}, IRIS-1), and one opens the vanilla methods Fabricated's own mixins restore, which Fabric
+ * mods call where an access widener opens vanilla's ({@link RestoredMethods}, CORPUS-117: Forge 43). Forge runs on
+ * ModLauncher, where Mixin is a launch plugin and no transformer
  * from the mods folder runs after it; a Mixin extension runs as Mixin applies mixins to a class, before and after they
  * apply, and nowhere else: the loader's transformer declares the bridges before Mixin for the classes no mixin targets.
  * Shared by Forge 43, 47, 52 and 61 to 66.
@@ -46,7 +50,8 @@ final class MixinExtensions {
 	 * any, the frame repair where any Fabric mod loads and Mixin records frames unexpanded
 	 * ({@link RecordedFrameRepair#needed}: Forge 52 and 61 to 66), the handlers' calls where any Fabric mod loads
 	 * (translation makes interface mixins' handlers where Mixin applies no injector in an interface mixin, Forge 43 and
-	 * 47, and pre-flight constructors' hand-offs where Forge moved a constructor's code). Called from Fabricated's
+	 * 47, and pre-flight constructors' hand-offs where Forge moved a constructor's code), and the restored methods'
+	 * access where any Fabric mod loads, the mods that call them. Called from Fabricated's
 	 * mixin plugin as Mixin selects the configs (the plugin's {@code onLoad}), before Mixin activates its extensions
 	 * for the configs it selected, and so before it applies a mixin of theirs.
 	 */
@@ -59,10 +64,14 @@ final class MixinExtensions {
 		if (!bridges && !frames && !handlers) return;
 		Object transformer = MixinEnvironment.getCurrentEnvironment().getActiveTransformer();
 		if (transformer instanceof IMixinTransformer mixin && mixin.getExtensions() instanceof Extensions extensions) {
-			List<IExtension> added = new ArrayList<>(3);
+			List<IExtension> added = new ArrayList<>(4);
 			if (bridges) added.add(new DefaultBridges(state));
 			if (frames) added.add(new RecordedFrameRepair(state));
-			if (handlers) added.add(new HandlerCalls());
+			if (handlers) {
+				added.add(new HandlerCalls());
+				added.add(new RestoredMethodAccess());
+				added.add(new DataPackRegistriesKept());
+			}
 			added.forEach(extensions::add);
 			return;
 		}
@@ -76,7 +85,8 @@ final class MixinExtensions {
 		if (handlers) {
 			LOGGER.error("Fabricated could not register its Mixin extension with Mixin's transformer ({}): the injector handlers of Fabric mods'"
 					+ " interface mixins, which Forge 47's Mixin doesn't apply, are never called (INTERFACE-1), nor are those of their hooks into"
-					+ " a constructor that Forge moved into another (IRIS-1)", transformer);
+					+ " a constructor that Forge moved into another (IRIS-1), and the vanilla methods Fabricated restores stay private, so a Fabric"
+					+ " mod's own call of one fails (CORPUS-117)", transformer);
 		}
 		if (frames) {
 			LOGGER.error("Fabricated could not register its Mixin extension with Mixin's transformer ({}): the frames Forge's Mixin records stay"
@@ -131,6 +141,61 @@ final class MixinExtensions {
 			String[] descriptors = new String[locals.length];
 			for (int i = 0; i < locals.length; i++) descriptors[i] = locals[i] == null ? null : locals[i].desc;
 			return descriptors;
+		}
+	}
+
+	/**
+	 * Once a class's mixins have applied, opens the vanilla methods Fabricated's mixins restored in it
+	 * ({@link RestoredMethods#open}), which Mixin merged with the private access a mixin's static method must have. A class
+	 * with none, every class but those few, it only looks over.
+	 */
+	private static final class RestoredMethodAccess implements IExtension {
+		@Override
+		public boolean checkActive(MixinEnvironment environment) {
+			return true;
+		}
+
+		@Override
+		public void preApply(ITargetClassContext context) {
+		}
+
+		@Override
+		public void postApply(ITargetClassContext context) {
+			ClassNode node = context.getClassNode();
+			List<String> opened = RestoredMethods.open(node);
+			if (!opened.isEmpty()) LOGGER.debug("Fabricated opened the vanilla methods it restores in {}, which Fabric mods call: {} (CORPUS-117)",
+					node.name, String.join(", ", opened));
+		}
+
+		@Override
+		public void export(MixinEnvironment env, String name, boolean force, ClassNode classNode) {
+		}
+	}
+
+	/**
+	 * Once Forge 43's {@code RegistryAccess} has its mixins applied, has the map of the data pack registries its
+	 * initializer assigns go through the in-game mod's helper, which keeps Forge's own where a Fabric mod's mixin replaced
+	 * it with a copy ({@link DataPackRegistryMap}, CORPUS-128). Every other class, and the class on Forge 47 and later, it
+	 * only looks over.
+	 */
+	private static final class DataPackRegistriesKept implements IExtension {
+		@Override
+		public boolean checkActive(MixinEnvironment environment) {
+			return true;
+		}
+
+		@Override
+		public void preApply(ITargetClassContext context) {
+		}
+
+		@Override
+		public void postApply(ITargetClassContext context) {
+			ClassNode node = context.getClassNode();
+			if (DataPackRegistryMap.transform(node)) LOGGER.debug("Fabricated keeps Forge's map of the data pack registries in {} (CORPUS-128)", node.name);
+		}
+
+		@Override
+		public void export(MixinEnvironment env, String name, boolean force, ClassNode classNode) {
 		}
 	}
 

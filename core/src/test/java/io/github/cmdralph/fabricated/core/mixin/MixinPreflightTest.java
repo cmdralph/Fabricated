@@ -5,9 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -12814,7 +12816,7 @@ class MixinPreflightTest {
 		PreflightFinding f = findings.getFirst();
 		assertEquals(PreflightFinding.Severity.LEFT_OUT, f.severity(), f.toString());
 		assertEquals("@Redirect handler redirected is an injector in an interface mixin, which Forge's Mixin doesn't apply (Mixin does from 0.8.6), and"
-				+ " Fabricated, which applies @Inject, @Redirect, @ModifyConstant and @WrapOperation injectors there itself, doesn't apply this one: it finds"
+				+ " Fabricated, which applies @Inject, @Redirect, @ModifyArg, @ModifyConstant and @WrapOperation injectors there itself, doesn't apply this one: it finds"
 				+ " no INVOKE L" + TARGET + ";gone()V in tick()V in net.minecraft.world.Thing, so it would drop the whole mixin", f.message());
 		assertEquals("Forge or this Minecraft version changed the method body; the mod needs an update or this mixin must be skipped.", f.suggestion());
 	}
@@ -14306,6 +14308,743 @@ class MixinPreflightTest {
 		assertTrue(plain.repairs("test.mixins.json", config, Refmap.EMPTY, Set.of(), none).isEmpty(), none.toString());
 		List<PreflightFinding> refused = plain.check("test.mixins.json", config, Refmap.EMPTY, Set.of());
 		assertTrue(refused.stream().anyMatch(f -> f.severity() == Severity.FAIL && f.message().contains("has a different type than")), refused.toString());
+	}
+
+	/**
+	 * CORPUS-123: a class mixin's {@code @Shadow} of a field the platform retyped, where Fabricated's in-game mod
+	 * bridges it, reads and writes through the bridge: TerraBlender's of a biome source's possible biomes, which it reads
+	 * and replaces (a bridge with a setter, the field itself), and Friends and Foes' of the particle providers, which it
+	 * puts into at once (a bridge without one, a stand-in by raw id). A mixin handing the stand-in on, as Fabric API's
+	 * registry sync hands the providers to its tracker, or writing a field whose bridge has no setter, stays left out,
+	 * the report saying why.
+	 */
+	@Test
+	void aShadowOfAFieldThePlatformRetypedReadsAndWritesThroughFabricatedsBridgeWhereThatMeansWhatItDid(@TempDir Path dir) throws Exception {
+		Map<String, String> game = Map.of(
+				"net/minecraft/world/Source.java", """
+						package net.minecraft.world;
+						import java.util.Set;
+						import java.util.function.Supplier;
+						public class Source {
+							private Supplier<Set<String>> lazy = () -> Set.of("plains");
+							public Set<String> possible() { return lazy.get(); }
+							public Set<String> fabricated$get$biomes() { return lazy.get(); }
+							public void fabricated$set$biomes(Set<String> biomes) { lazy = () -> biomes; }
+						}
+						""",
+				"net/minecraft/world/Engine.java", """
+						package net.minecraft.world;
+						import java.util.*;
+						public class Engine {
+							private final Map<String, String> byId = new HashMap<>();
+							public Map<String, String> byId() { return byId; }
+							@io.github.cmdralph.fabricated.core.mixin.StandInBridge
+							public Map<Integer, String> fabricated$get$providers() {
+								return new AbstractMap<Integer, String>() {
+									@Override public String put(Integer id, String provider) { return byId.put("id" + id, provider); }
+									@Override public Set<Map.Entry<Integer, String>> entrySet() { throw new UnsupportedOperationException(); }
+								};
+							}
+						}
+						""");
+		Map<String, String> mod = Map.of(
+				"org/spongepowered/asm/mixin/Mutable.java", "package org.spongepowered.asm.mixin; public @interface Mutable { }",
+				"com/example/Tracker.java", "package com.example; public class Tracker { public static void register(String name, java.util.Map<Integer, String> map) { } }",
+				"com/example/mixin/AppendMixin.java", """
+						package com.example.mixin;
+						import java.util.*;
+						import org.spongepowered.asm.mixin.*;
+						@Mixin(net.minecraft.world.Source.class)
+						public abstract class AppendMixin {
+							@Shadow @Mutable private Set<String> biomes;
+							public void append(List<String> more) { List<String> all = new ArrayList<>(biomes); all.addAll(more); biomes = new LinkedHashSet<>(all); }
+						}
+						""",
+				"com/example/mixin/RegisterMixin.java", """
+						package com.example.mixin;
+						import java.util.Map;
+						import org.spongepowered.asm.mixin.*;
+						@Mixin(net.minecraft.world.Engine.class)
+						public abstract class RegisterMixin {
+							@Shadow @Final private Map<Integer, String> providers;
+							public void register(int id, String provider) { providers.put(id, provider.trim()); }
+						}
+						""",
+				"com/example/mixin/TrackerMixin.java", """
+						package com.example.mixin;
+						import java.util.Map;
+						import org.spongepowered.asm.mixin.*;
+						@Mixin(net.minecraft.world.Engine.class)
+						public abstract class TrackerMixin {
+							@Shadow @Final private Map<Integer, String> providers;
+							public void track() { com.example.Tracker.register("ParticleManager.factories", providers); }
+						}
+						""",
+				"com/example/mixin/KeysMixin.java", """
+						package com.example.mixin;
+						import java.util.*;
+						import org.spongepowered.asm.mixin.*;
+						@Mixin(net.minecraft.world.Engine.class)
+						public abstract class KeysMixin {
+							@Shadow @Final private Map<Integer, String> providers;
+							private Set<Integer> kept;
+							public void keep() { kept = providers.keySet(); }
+						}
+						""",
+				"com/example/mixin/NestedMixin.java", """
+						package com.example.mixin;
+						import java.util.Map;
+						import org.spongepowered.asm.mixin.*;
+						@Mixin(net.minecraft.world.Engine.class)
+						public abstract class NestedMixin {
+							@Shadow @Final private Map<Integer, String> providers;
+							public String first() { return providers.get(1); }
+							class Inner { }
+						}
+						""",
+				"com/example/mixin/WriteMixin.java", """
+						package com.example.mixin;
+						import java.util.*;
+						import org.spongepowered.asm.mixin.*;
+						@Mixin(net.minecraft.world.Engine.class)
+						public abstract class WriteMixin {
+							@Shadow @Mutable private Map<Integer, String> providers;
+							public void replace() { providers = new HashMap<>(); }
+						}
+						""");
+		Map<String, byte[]> classes = TestSources.compile(dir, TestSources.MIXIN_ANNOTATIONS, game, mod);
+		Map<String, byte[]> modClasses = new HashMap<>(classes);
+		MixinConfigFile config = MixinConfigFile.parse(config(true, "AppendMixin", "RegisterMixin", "TrackerMixin", "WriteMixin", "KeysMixin", "NestedMixin"));
+		MixinPreflight preflight = preflight(new ClassIndex(classes::get), modClasses::get, ClassBytesSource.EMPTY, false).ownClasses(classes.keySet());
+
+		List<PreflightFinding> repairs = new java.util.ArrayList<>();
+		Map<String, byte[]> repaired = preflight.repairs("test.mixins.json", config, Refmap.EMPTY, Set.of(), repairs);
+		assertEquals(Set.of("com/example/mixin/AppendMixin.class", "com/example/mixin/RegisterMixin.class"), repaired.keySet(), repairs.toString());
+		assertEquals(List.of("@Shadow field biomes is one NeoForge gave another type or replaced in net.minecraft.world.Source; the mixin's 1 read(s)"
+						+ " and 1 write(s) of it call fabricated$get$biomes and fabricated$set$biomes, which Fabricated adds there to get and set what"
+						+ " vanilla's field holds, as vanilla's type (CORPUS-123)",
+				"@Shadow field providers is one NeoForge gave another type or replaced in net.minecraft.world.Engine; the mixin's 1 read(s) of it call"
+						+ " fabricated$get$providers, which Fabricated adds there to get what vanilla's field holds, as vanilla's type (CORPUS-123)"),
+				repairs.stream().map(PreflightFinding::message).toList());
+		repaired.forEach((path, bytes) -> modClasses.put(path.substring(0, path.length() - ".class".length()), bytes));
+		List<PreflightFinding> findings = preflight.check("test.mixins.json", config, Refmap.EMPTY, Set.of());
+		assertEquals(List.of("com.example.mixin.TrackerMixin", "com.example.mixin.WriteMixin", "com.example.mixin.KeysMixin", "com.example.mixin.NestedMixin"),
+				findings.stream().map(PreflightFinding::mixin).toList(),
+				findings.toString());
+		assertEquals(List.of("NeoForge or this Minecraft version changed net.minecraft.world.Engine; Fabricated's bridge of it"
+						+ " (net.minecraft.world.Engine.fabricated$get$providers) gives a stand-in for the platform's value, true to vanilla's field at each"
+						+ " use, and the mixin passes what it reads to com.example.Tracker.register in track()V, which could keep it past a change of what"
+						+ " the stand-in follows (the ids it is keyed by) (CORPUS-123).",
+				"NeoForge or this Minecraft version changed net.minecraft.world.Engine; Fabricated's bridge of it"
+						+ " (net.minecraft.world.Engine.fabricated$get$providers) gets what vanilla's field holds and sets nothing, and the mixin writes the"
+						+ " field in replace()V (CORPUS-123)."), findings.stream().map(PreflightFinding::suggestion).toList().subList(0, 2));
+		// A view of the stand-in kept, and nested classes that may reach the field, are left out too.
+		assertTrue(findings.get(2).suggestion().contains("the mixin stores a view of what it reads in a field in keep()V"), findings.get(2).suggestion());
+		assertTrue(findings.get(3).suggestion().contains("the mod's class com.example.mixin.NestedMixin$Inner, which names this mixin, may use the field too"),
+				findings.get(3).suggestion());
+
+		// As Mixin merges them: the mixins' methods, naming their targets, read and write what the platform keeps.
+		Map<String, byte[]> merged = new HashMap<>(classes);
+		merged.put("net/minecraft/world/Source", merge(classes.get("net/minecraft/world/Source"), repaired.get("com/example/mixin/AppendMixin.class"), "append"));
+		merged.put("net/minecraft/world/Engine", merge(classes.get("net/minecraft/world/Engine"), repaired.get("com/example/mixin/RegisterMixin.class"), "register"));
+		ClassLoader loader = new BytesClassLoader(merged);
+		Object source = loader.loadClass("net.minecraft.world.Source").getConstructor().newInstance();
+		source.getClass().getMethod("append", List.class).invoke(source, List.of("forest"));
+		assertEquals(List.of("plains", "forest"), List.copyOf((Set<?>) source.getClass().getMethod("possible").invoke(source)));
+		Object engine = loader.loadClass("net.minecraft.world.Engine").getConstructor().newInstance();
+		engine.getClass().getMethod("register", int.class, String.class).invoke(engine, 7, " smoke ");
+		assertEquals(Map.of("id7", "smoke"), engine.getClass().getMethod("byId").invoke(engine));
+	}
+
+	/**
+	 * SEC-12: a mixin's class is read no more often for many shadows its target lacks than for one, whether the target has
+	 * a bridge of the field they name or not: the check read it again for each, 200 s for 8,000 in a class of 3 MB.
+	 */
+	@Test
+	void aMixinsClassIsReadAsOftenForManyMissingShadowsAsForOne() throws Exception {
+		assertEquals(readsOfAMixinMissing(1, false), readsOfAMixinMissing(50, false), "no bridge of the fields");
+		assertEquals(readsOfAMixinMissing(1, true), readsOfAMixinMissing(50, true), "all named as one bridged field by the refmap");
+	}
+
+	/** How often the repairs and the check read a mixin with {@code shadows} shadows of fields its target lacks, {@code bridged}: named as one field with a bridge. */
+	private static int readsOfAMixinMissing(int shadows, boolean bridged) throws Exception {
+		ClassNode target = new ClassNode();
+		target.visit(Opcodes.V17, Opcodes.ACC_PUBLIC, "net/minecraft/world/Engine", null, "java/lang/Object", null);
+		MethodNode getter = new MethodNode(Opcodes.ACC_PUBLIC, "fabricated$get$providers", "()Ljava/util/Map;", null, null);
+		getter.visitInsn(Opcodes.ACONST_NULL);
+		getter.visitInsn(Opcodes.ARETURN);
+		getter.visitMaxs(1, 1);
+		target.methods.add(getter);
+		ClassNode mixin = mixinInto("com/example/mixin/ManyMixin", "net/minecraft/world/Engine");
+		StringBuilder refmap = new StringBuilder("{\"mappings\":{\"com/example/mixin/ManyMixin\":{");
+		MethodNode keep = new MethodNode(Opcodes.ACC_PUBLIC, "keep", "()Ljava/util/Map;", null, null);
+		for (int i = 0; i < shadows; i++) {
+			FieldNode field = new FieldNode(Opcodes.ACC_PRIVATE, "f" + i, "Ljava/util/Map;", null, null);
+			field.visibleAnnotations = List.of(new AnnotationNode(MixinNames.SHADOW));
+			mixin.fields.add(field);
+			refmap.append(i == 0 ? "" : ",").append("\"f").append(i).append("\":\"").append(bridged ? "providers" : "other" + i).append(":Ljava/util/Map;\"");
+		}
+		keep.visitVarInsn(Opcodes.ALOAD, 0);
+		keep.visitFieldInsn(Opcodes.GETFIELD, mixin.name, "f0", "Ljava/util/Map;");
+		keep.visitInsn(Opcodes.ARETURN);
+		keep.visitMaxs(1, 1);
+		mixin.methods.add(keep);
+		Map<String, byte[]> classes = Map.of(target.name, bytes(target), mixin.name, bytes(mixin));
+		int[] reads = new int[1];
+		MixinPreflight preflight = preflight(new ClassIndex(classes::get), name -> {
+			if (name.equals(mixin.name)) reads[0]++;
+			return classes.get(name);
+		}, ClassBytesSource.EMPTY, false);
+		MixinConfigFile config = MixinConfigFile.parse(config(true, "ManyMixin"));
+		Refmap names = Refmap.parse(refmap.append("}}}").toString());
+		List<PreflightFinding> repairs = new java.util.ArrayList<>();
+		assertEquals(Map.of(), preflight.repairs("test.mixins.json", config, names, Set.of(), repairs), repairs.toString());
+		assertEquals(shadows, preflight.check("test.mixins.json", config, names, Set.of()).size());
+		return reads[0];
+	}
+
+	/**
+	 * SEC-12: a class made to take long is refused in bounded time: many reads kept in one local that many instructions
+	 * load (88 s for a method of 36 KB), a view kept in many locals, and a stream's steps by the thousand, which followed
+	 * one within the other overflowed the stack.
+	 */
+	@Test
+	void aShadowsUsesMadeToTakeLongToFollowAreRefusedInBoundedTime() {
+		String map = "Ljava/util/Map;";
+		ClassNode target = new ClassNode();
+		target.visit(Opcodes.V17, Opcodes.ACC_PUBLIC, "net/minecraft/world/Engine", null, "java/lang/Object", null);
+		target.methods.add(new MethodNode(Opcodes.ACC_PUBLIC, "fabricated$get$providers", "()" + map, null, null));
+		Function<Consumer<MethodNode>, RetypedShadows.Bridged> repair = code -> {
+			ClassNode mixin = mixinInto("com/example/mixin/LongMixin", "net/minecraft/world/Engine");
+			FieldNode field = new FieldNode(Opcodes.ACC_PRIVATE, "providers", map, null, null);
+			field.visibleAnnotations = List.of(new AnnotationNode(MixinNames.SHADOW));
+			mixin.fields.add(field);
+			for (int i = 0; i < 20; i++) {
+				MethodNode method = new MethodNode(Opcodes.ACC_PUBLIC, "m" + i, "()V", null, null);
+				code.accept(method);
+				method.visitInsn(Opcodes.RETURN);
+				mixin.methods.add(method);
+			}
+			return RetypedShadows.repair(mixin, field, "providers", map, List.of(target), name -> null, () -> null);
+		};
+		BiConsumer<MethodNode, Integer> keepValues = (m, local) -> {
+			m.visitVarInsn(Opcodes.ALOAD, 0);
+			m.visitFieldInsn(Opcodes.GETFIELD, "com/example/mixin/LongMixin", "providers", map);
+			m.visitMethodInsn(Opcodes.INVOKEINTERFACE, "java/util/Map", "values", "()Ljava/util/Collection;", true);
+			m.visitVarInsn(Opcodes.ASTORE, local);
+		};
+		Consumer<MethodNode> size = m -> {
+			m.visitMethodInsn(Opcodes.INVOKEINTERFACE, "java/util/Collection", "size", "()I", true);
+			m.visitInsn(Opcodes.POP);
+		};
+		assertTimeoutPreemptively(Duration.ofSeconds(10), () -> {
+			assertNull(repair.apply(m -> {
+				for (int i = 0; i < 800; i++) keepValues.accept(m, 1);
+				for (int i = 0; i < 4000; i++) m.visitVarInsn(Opcodes.ALOAD, 1);
+				for (int i = 0; i < 4000; i++) size.accept(m);
+			}), "one local");
+			String longType = "(L" + "a".repeat(60_000) + ";)V";
+			assertNull(repair.apply(m -> {
+				m.visitVarInsn(Opcodes.ALOAD, 0);
+				m.visitFieldInsn(Opcodes.GETFIELD, "com/example/mixin/LongMixin", "providers", map);
+				for (int i = 0; i < 16_000; i++) {
+					m.visitInsn(Opcodes.ACONST_NULL);
+					m.visitMethodInsn(Opcodes.INVOKESTATIC, "com/example/Long", "take", longType, false);
+				}
+				m.visitMethodInsn(Opcodes.INVOKEINTERFACE, "java/util/Map", "size", "()I", true);
+				m.visitInsn(Opcodes.POP);
+			}), "long descriptors");
+			assertNull(repair.apply(m -> {
+				for (int i = 1; i <= 4000; i++) keepValues.accept(m, i);
+				for (int i = 1; i <= 4000; i++) {
+					m.visitVarInsn(Opcodes.ALOAD, i);
+					size.accept(m);
+				}
+			}), "many locals");
+			RetypedShadows.Bridged steps = repair.apply(m -> {
+				m.visitVarInsn(Opcodes.ALOAD, 0);
+				m.visitFieldInsn(Opcodes.GETFIELD, "com/example/mixin/LongMixin", "providers", map);
+				m.visitMethodInsn(Opcodes.INVOKEINTERFACE, "java/util/Map", "values", "()Ljava/util/Collection;", true);
+				m.visitMethodInsn(Opcodes.INVOKEINTERFACE, "java/util/Collection", "stream", "()Ljava/util/stream/Stream;", true);
+				for (int i = 0; i < 12000; i++) m.visitMethodInsn(Opcodes.INVOKEINTERFACE, "java/util/stream/Stream", "distinct", "()Ljava/util/stream/Stream;", true);
+				m.visitMethodInsn(Opcodes.INVOKEINTERFACE, "java/util/stream/Stream", "count", "()J", true);
+				m.visitInsn(Opcodes.POP2);
+			});
+			assertEquals(20, steps.reads(), "a long stream is read at once all the same");
+		});
+	}
+
+	private static ClassNode mixinInto(String name, String target) {
+		ClassNode mixin = new ClassNode();
+		mixin.visit(Opcodes.V17, Opcodes.ACC_PUBLIC | Opcodes.ACC_ABSTRACT, name, null, "java/lang/Object", null);
+		AnnotationVisitor targets = mixin.visitAnnotation("Lorg/spongepowered/asm/mixin/Mixin;", false).visitArray("value");
+		targets.visit(null, Type.getObjectType(target));
+		targets.visitEnd();
+		return mixin;
+	}
+
+	private static byte[] bytes(ClassNode node) {
+		ClassWriter writer = new ClassWriter(0);
+		node.accept(writer);
+		return writer.toByteArray();
+	}
+
+	/**
+	 * CORPUS-123: a bridge without a setter gives the platform's own object (a mob bucket's entity type, from Forge's
+	 * supplier), so a shadow's read used as any call's receiver is taken, or a stand-in for the platform's value, whose
+	 * values or keys a shadow's read may still iterate, count or test within the call. A bridge the in-game mod marks so
+	 * gives a stand-in, even of a type that isn't a collection, and a mixin of two targets reads one where either's
+	 * bridge is marked. One of a map, a collection, an iterable, an iterator or a stream may give one too, marked or
+	 * not: an unmarked bridge of a map, of a type extending one, or of a type with a supertype pre-flight can't read
+	 * counts as a stand-in, so a mixin keeping a view of it is left out, as it would be with the mark. A view of the
+	 * stand-in's entries, a write through a view, an iterator kept past the call (from the local a loop would keep it in
+	 * too), the one object kept in a field, and a call on the stand-in Fabricated doesn't know to use it at once stay
+	 * left out.
+	 */
+	@Test
+	void aShadowOfAFieldWhoseBridgeHasNoSetterIsTakenWhereItsReadIsUsedWithinTheCall(@TempDir Path dir) throws Exception {
+		Map<String, String> game = Map.of(
+				"net/minecraft/world/Bucket.java", """
+						package net.minecraft.world;
+						import java.util.*;
+						import java.util.function.Supplier;
+						public class Bucket {
+							private final Supplier<String> typeSupplier = () -> "minecraft:axolotl";
+							private final Map<String, String> owned = new HashMap<>(Map.of("water", "minecraft:water"));
+							public String fabricated$get$type() { return typeSupplier.get(); }
+							public Map<String, String> fabricated$get$fluids() { return owned; }
+							@io.github.cmdralph.fabricated.core.mixin.StandInBridge
+							public Ids fabricated$get$ids() { return () -> Set.of(1); }
+							public Grid fabricated$get$grid() { return null; }
+							public Shelf fabricated$get$shelf() { return () -> "top"; }
+						}
+						""",
+				"net/minecraft/world/Ids.java", """
+						package net.minecraft.world;
+						public interface Ids { java.util.Set<Integer> keys(); }
+						""",
+				"net/minecraft/world/Pail.java", """
+						package net.minecraft.world;
+						public class Pail { public Ids fabricated$get$ids() { return () -> java.util.Set.of(2); } }
+						""",
+				"net/minecraft/world/Grid.java", """
+						package net.minecraft.world;
+						public interface Grid extends java.util.Map<Integer, String> { }
+						""",
+				"net/minecraft/world/Gone.java", """
+						package net.minecraft.world;
+						public interface Gone { }
+						""",
+				"net/minecraft/world/Shelf.java", """
+						package net.minecraft.world;
+						public interface Shelf extends Gone { String label(); }
+						""",
+				"net/minecraft/world/Engine.java", """
+						package net.minecraft.world;
+						import java.util.*;
+						public class Engine {
+							private final Map<String, String> byId = new LinkedHashMap<>(Map.of("id1", "flame"));
+							public Engine() { byId.put("id2", "smoke"); }
+							@io.github.cmdralph.fabricated.core.mixin.StandInBridge
+							public Map<Integer, String> fabricated$get$providers() {
+								return new AbstractMap<Integer, String>() {
+									@Override public Set<Map.Entry<Integer, String>> entrySet() {
+										Set<Map.Entry<Integer, String>> entries = new LinkedHashSet<>();
+										byId.forEach((id, provider) -> entries.add(Map.entry(Integer.parseInt(id.substring(2)), provider)));
+										return entries;
+									}
+								};
+							}
+						}
+						""");
+		Map<String, String> mod = Map.of(
+				"com/example/mixin/SpawnMixin.java", """
+						package com.example.mixin;
+						import org.spongepowered.asm.mixin.*;
+						@Mixin(net.minecraft.world.Bucket.class)
+						public abstract class SpawnMixin {
+							@Shadow @Final private String type;
+							public String spawn() { return type.toUpperCase(); }
+						}
+						""",
+				"com/example/mixin/FluidsMixin.java", """
+						package com.example.mixin;
+						import java.util.*;
+						import org.spongepowered.asm.mixin.*;
+						@Mixin(net.minecraft.world.Bucket.class)
+						public abstract class FluidsMixin {
+							@Shadow @Final private Map<String, String> fluids;
+							private Set<String> names;
+							public void keep() { names = fluids.keySet(); }
+						}
+						""",
+				"com/example/mixin/IterateMixin.java", """
+						package com.example.mixin;
+						import java.util.Map;
+						import org.spongepowered.asm.mixin.*;
+						@Mixin(net.minecraft.world.Engine.class)
+						public abstract class IterateMixin {
+							@Shadow @Final private Map<Integer, String> providers;
+							public int count() { int n = 0; for (String s : providers.values()) n++; return n; }
+						}
+						""",
+				"com/example/mixin/EntriesMixin.java", """
+						package com.example.mixin;
+						import java.util.Map;
+						import org.spongepowered.asm.mixin.*;
+						@Mixin(net.minecraft.world.Engine.class)
+						public abstract class EntriesMixin {
+							@Shadow @Final private Map<Integer, String> providers;
+							public void trim() { for (Map.Entry<Integer, String> e : providers.entrySet()) e.setValue(e.getValue().trim()); }
+						}
+						""",
+				"com/example/mixin/RemoveMixin.java", """
+						package com.example.mixin;
+						import java.util.Map;
+						import org.spongepowered.asm.mixin.*;
+						@Mixin(net.minecraft.world.Engine.class)
+						public abstract class RemoveMixin {
+							@Shadow @Final private Map<Integer, String> providers;
+							public void drop() { providers.values().removeIf(String::isEmpty); }
+						}
+						""",
+				"com/example/mixin/KeptIteratorMixin.java", """
+						package com.example.mixin;
+						import java.util.*;
+						import org.spongepowered.asm.mixin.*;
+						@Mixin(net.minecraft.world.Engine.class)
+						public abstract class KeptIteratorMixin {
+							@Shadow @Final private Map<Integer, String> providers;
+							private Iterator<String> next;
+							public void start() { Iterator<String> it = providers.values().iterator(); if (it.hasNext()) next = it; }
+						}
+						""",
+				"com/example/mixin/KeepTypeMixin.java", """
+						package com.example.mixin;
+						import org.spongepowered.asm.mixin.*;
+						@Mixin(net.minecraft.world.Bucket.class)
+						public abstract class KeepTypeMixin {
+							@Shadow @Final private String type;
+							private String kept;
+							public void keep() { kept = type; }
+						}
+						""",
+				"com/example/mixin/IdsMixin.java", """
+						package com.example.mixin;
+						import org.spongepowered.asm.mixin.*;
+						@Mixin(net.minecraft.world.Bucket.class)
+						public abstract class IdsMixin {
+							@Shadow @Final private net.minecraft.world.Ids ids;
+							public java.util.Set<Integer> known() { return ids.keys(); }
+						}
+						""");
+		Map<String, String> unmarked = Map.of(
+				"com/example/mixin/GridMixin.java", """
+						package com.example.mixin;
+						import java.util.Collection;
+						import org.spongepowered.asm.mixin.*;
+						@Mixin(net.minecraft.world.Bucket.class)
+						public abstract class GridMixin {
+							@Shadow @Final private net.minecraft.world.Grid grid;
+							private Collection<String> values;
+							public void keep() { values = grid.values(); }
+						}
+						""",
+				"com/example/mixin/ShelfMixin.java", """
+						package com.example.mixin;
+						import org.spongepowered.asm.mixin.*;
+						@Mixin(net.minecraft.world.Bucket.class)
+						public abstract class ShelfMixin {
+							@Shadow @Final private net.minecraft.world.Shelf shelf;
+							public String label() { return shelf.label(); }
+						}
+						""",
+				"com/example/mixin/BothIdsMixin.java", """
+						package com.example.mixin;
+						import org.spongepowered.asm.mixin.*;
+						@Mixin({net.minecraft.world.Bucket.class, net.minecraft.world.Pail.class})
+						public abstract class BothIdsMixin {
+							@Shadow @Final private net.minecraft.world.Ids ids;
+							public java.util.Set<Integer> known() { return ids.keys(); }
+						}
+						""");
+		Map<String, byte[]> classes = TestSources.compile(dir, TestSources.MIXIN_ANNOTATIONS, game, mod, unmarked);
+		Map<String, byte[]> modClasses = new HashMap<>(classes);
+		MixinConfigFile config = MixinConfigFile.parse(config(true, "SpawnMixin", "FluidsMixin", "IterateMixin", "EntriesMixin", "RemoveMixin",
+				"KeptIteratorMixin", "KeepTypeMixin", "IdsMixin", "GridMixin", "ShelfMixin", "BothIdsMixin"));
+		// Shelf's supertype, which the game's classes don't have here.
+		MixinPreflight preflight = preflight(new ClassIndex(name -> name.equals("net/minecraft/world/Gone") ? null : classes.get(name)), modClasses::get,
+				ClassBytesSource.EMPTY, false);
+
+		List<PreflightFinding> repairs = new java.util.ArrayList<>();
+		Map<String, byte[]> repaired = preflight.repairs("test.mixins.json", config, Refmap.EMPTY, Set.of(), repairs);
+		assertEquals(Set.of("com/example/mixin/SpawnMixin.class", "com/example/mixin/IterateMixin.class"), repaired.keySet(), repairs.toString());
+		repaired.forEach((path, bytes) -> modClasses.put(path.substring(0, path.length() - ".class".length()), bytes));
+		List<PreflightFinding> findings = preflight.check("test.mixins.json", config, Refmap.EMPTY, Set.of());
+		assertEquals(List.of("com.example.mixin.FluidsMixin", "com.example.mixin.EntriesMixin", "com.example.mixin.RemoveMixin",
+				"com.example.mixin.KeptIteratorMixin", "com.example.mixin.KeepTypeMixin", "com.example.mixin.IdsMixin", "com.example.mixin.GridMixin",
+				"com.example.mixin.ShelfMixin", "com.example.mixin.BothIdsMixin", "com.example.mixin.BothIdsMixin"), findings.stream().map(PreflightFinding::mixin).toList(),
+				findings.toString());
+		List<String> why = List.of("(net.minecraft.world.Bucket.fabricated$get$fluids) gives a java.util.Map, which may be a stand-in for the platform's"
+						+ " value, true to vanilla's field at each use, and the mixin stores a view of what it reads in a field in keep()V",
+				"the mixin calls entrySet on what it reads in trim()V, whose entries may not write the platform's value as"
+						+ " vanilla's map's do (setValue)",
+				"the mixin calls removeIf on a view of what it reads in drop()V, a call Fabricated doesn't know to use it at once",
+				"the mixin stores a view of what it reads in a field in start()V, which could keep it past a change of what the stand-in follows",
+				"(net.minecraft.world.Bucket.fabricated$get$type) gives the platform's own object, as vanilla's field holds it, and the mixin stores what"
+						+ " it reads in a field in keep()V, which Fabricated doesn't follow",
+				"(net.minecraft.world.Bucket.fabricated$get$ids) gives a stand-in for the platform's value, true to vanilla's field at each use, and the"
+						+ " mixin calls keys on what it reads in known()Ljava/util/Set;, a call Fabricated doesn't know to use it at once",
+				"(net.minecraft.world.Bucket.fabricated$get$grid) gives a net.minecraft.world.Grid, which may be a stand-in for the platform's value,"
+						+ " true to vanilla's field at each use, and the mixin stores a view of what it reads in a field in keep()V",
+				"(net.minecraft.world.Bucket.fabricated$get$shelf) gives a net.minecraft.world.Shelf, which may be a stand-in for the platform's value,"
+						+ " true to vanilla's field at each use, and the mixin calls label on what it reads in label()Ljava/lang/String;, a call Fabricated"
+						+ " doesn't know to use it at once",
+				"(net.minecraft.world.Bucket.fabricated$get$ids) gives a stand-in for the platform's value, true to vanilla's field at each use, and the"
+						+ " mixin calls keys on what it reads in known()Ljava/util/Set;, a call Fabricated doesn't know to use it at once");
+		for (int i = 0; i < why.size(); i++) assertTrue(findings.get(i).suggestion().contains(why.get(i)), findings.get(i).suggestion());
+
+		// As Mixin merges them: the call on the entity type and the pass over the providers' values read what the platform
+		// keeps.
+		Map<String, byte[]> merged = new HashMap<>(classes);
+		merged.put("net/minecraft/world/Bucket", merge(classes.get("net/minecraft/world/Bucket"), repaired.get("com/example/mixin/SpawnMixin.class"), "spawn"));
+		merged.put("net/minecraft/world/Engine", merge(classes.get("net/minecraft/world/Engine"), repaired.get("com/example/mixin/IterateMixin.class"), "count"));
+		ClassLoader loader = new BytesClassLoader(merged);
+		Object spawner = loader.loadClass("net.minecraft.world.Bucket").getConstructor().newInstance();
+		assertEquals("MINECRAFT:AXOLOTL", spawner.getClass().getMethod("spawn").invoke(spawner));
+		Object engine = loader.loadClass("net.minecraft.world.Engine").getConstructor().newInstance();
+		assertEquals(2, engine.getClass().getMethod("count").invoke(engine));
+	}
+
+	/**
+	 * CORPUS-123: a stand-in's read is taken for each call that uses it at once (Forge 43's and 47's particle providers
+	 * by raw id, which fastutil's defaults write through their own lookups, puts and removals): a pass over its entries
+	 * with a {@code BiConsumer}, {@code computeIfAbsent}, {@code compute}, {@code computeIfPresent}, {@code merge},
+	 * {@code clear} and {@code putAll}, a copy of its values or keys into one of the JDK's collections, and a stream of
+	 * its values ended within the call, from a local too. Its entries, even read only, {@code replaceAll}, which writes
+	 * through them, a stream kept past the call (in a field, or handed on from a local), an iterator over a stream kept,
+	 * and a copy into a collection Fabricated doesn't know (another constructor, another class's static {@code copyOf})
+	 * stay left out, the report saying why.
+	 */
+	@Test
+	void aStandInsReadIsTakenForTheCallsThatUseItAtOnce(@TempDir Path dir) throws Exception {
+		Map<String, String> game = Map.of(
+				"net/minecraft/world/Engine.java", """
+						package net.minecraft.world;
+						import java.util.*;
+						public class Engine {
+							private final Map<String, String> byId = new LinkedHashMap<>(Map.of("id1", "flame"));
+							public Engine() { byId.put("id2", "smoke"); }
+							public Map<String, String> byId() { return byId; }
+							@io.github.cmdralph.fabricated.core.mixin.StandInBridge
+							public Map<Integer, String> fabricated$get$providers() {
+								return new AbstractMap<Integer, String>() {
+									@Override public String get(Object id) { return byId.get("id" + id); }
+									@Override public boolean containsKey(Object id) { return byId.containsKey("id" + id); }
+									@Override public String put(Integer id, String provider) { return byId.put("id" + id, provider); }
+									@Override public String remove(Object id) { return byId.remove("id" + id); }
+									@Override public void clear() { byId.clear(); }
+									@Override public Set<Map.Entry<Integer, String>> entrySet() {
+										Set<Map.Entry<Integer, String>> entries = new LinkedHashSet<>();
+										byId.forEach((id, provider) -> entries.add(Map.entry(Integer.parseInt(id.substring(2)), provider)));
+										return entries;
+									}
+								};
+							}
+						}
+						""");
+		Map<String, String> mod = Map.of(
+				"com/example/mixin/EachMixin.java", """
+						package com.example.mixin;
+						import java.util.*;
+						import org.spongepowered.asm.mixin.*;
+						@Mixin(net.minecraft.world.Engine.class)
+						public abstract class EachMixin {
+							@Shadow @Final private Map<Integer, String> providers;
+							public List<String> each() { List<String> seen = new ArrayList<>(); providers.forEach((id, p) -> seen.add(id + "=" + p)); return seen; }
+						}
+						""",
+				"com/example/mixin/WritesMixin.java", """
+						package com.example.mixin;
+						import java.util.Map;
+						import org.spongepowered.asm.mixin.*;
+						@Mixin(net.minecraft.world.Engine.class)
+						public abstract class WritesMixin {
+							@Shadow @Final private Map<Integer, String> providers;
+							public void write(int id, String provider) {
+								providers.computeIfAbsent(id, k -> provider);
+								providers.merge(id, "!", String::concat);
+								providers.compute(id + 1, (k, v) -> v == null ? provider : v);
+								providers.computeIfPresent(1, (k, v) -> v.toUpperCase());
+							}
+							public void reset(Map<Integer, String> fresh) { providers.clear(); providers.putAll(fresh); }
+						}
+						""",
+				"com/example/mixin/CopyMixin.java", """
+						package com.example.mixin;
+						import java.util.*;
+						import java.util.stream.Stream;
+						import org.spongepowered.asm.mixin.*;
+						@Mixin(net.minecraft.world.Engine.class)
+						public abstract class CopyMixin {
+							@Shadow @Final private Map<Integer, String> providers;
+							public List<String> copy() { return new ArrayList<>(providers.values()); }
+							public Set<Integer> ids() { return Set.copyOf(providers.keySet()); }
+							public long named() { return providers.values().stream().filter(p -> !p.isEmpty()).count(); }
+							public long counted() { Stream<String> st = providers.values().stream(); return st.filter(p -> !p.isEmpty()).count(); }
+						}
+						""",
+				"com/example/mixin/EntriesMixin.java", """
+						package com.example.mixin;
+						import java.util.Map;
+						import org.spongepowered.asm.mixin.*;
+						@Mixin(net.minecraft.world.Engine.class)
+						public abstract class EntriesMixin {
+							@Shadow @Final private Map<Integer, String> providers;
+							public int sum() { int n = 0; for (Map.Entry<Integer, String> e : providers.entrySet()) n += e.getKey(); return n; }
+						}
+						""",
+				"com/example/mixin/ReplaceAllMixin.java", """
+						package com.example.mixin;
+						import java.util.Map;
+						import org.spongepowered.asm.mixin.*;
+						@Mixin(net.minecraft.world.Engine.class)
+						public abstract class ReplaceAllMixin {
+							@Shadow @Final private Map<Integer, String> providers;
+							public void trim() { providers.replaceAll((id, p) -> p.trim()); }
+						}
+						""",
+				"com/example/mixin/KeptStreamMixin.java", """
+						package com.example.mixin;
+						import java.util.Map;
+						import java.util.stream.Stream;
+						import org.spongepowered.asm.mixin.*;
+						@Mixin(net.minecraft.world.Engine.class)
+						public abstract class KeptStreamMixin {
+							@Shadow @Final private Map<Integer, String> providers;
+							private Stream<String> later;
+							public void start() { later = providers.values().stream().filter(p -> !p.isEmpty()); }
+						}
+						""",
+				"com/example/mixin/OtherCopyMixin.java", """
+						package com.example.mixin;
+						import java.util.*;
+						import org.spongepowered.asm.mixin.*;
+						@Mixin(net.minecraft.world.Engine.class)
+						public abstract class OtherCopyMixin {
+							@Shadow @Final private Map<Integer, String> providers;
+							public List<String> copy() { return new java.util.concurrent.CopyOnWriteArrayList<>(providers.values()); }
+						}
+						""");
+		Map<String, String> handedOn = Map.of(
+				"com/example/Keeper.java", """
+						package com.example;
+						import java.util.*;
+						import java.util.stream.Stream;
+						public class Keeper {
+							public static Object kept;
+							public static void use(Stream<String> stream) { kept = stream; }
+							public static List<String> copyOf(Collection<String> values) { kept = values; return List.copyOf(values); }
+						}
+						""",
+				"com/example/mixin/LocalStreamMixin.java", """
+						package com.example.mixin;
+						import java.util.Map;
+						import java.util.stream.Stream;
+						import org.spongepowered.asm.mixin.*;
+						@Mixin(net.minecraft.world.Engine.class)
+						public abstract class LocalStreamMixin {
+							@Shadow @Final private Map<Integer, String> providers;
+							public void start() { Stream<String> st = providers.values().stream(); com.example.Keeper.use(st); }
+						}
+						""",
+				"com/example/mixin/StreamIteratorMixin.java", """
+						package com.example.mixin;
+						import java.util.*;
+						import org.spongepowered.asm.mixin.*;
+						@Mixin(net.minecraft.world.Engine.class)
+						public abstract class StreamIteratorMixin {
+							@Shadow @Final private Map<Integer, String> providers;
+							private Iterator<String> sink;
+							public void start() { sink = providers.values().stream().iterator(); }
+						}
+						""",
+				"com/example/mixin/KeeperCopyMixin.java", """
+						package com.example.mixin;
+						import java.util.*;
+						import org.spongepowered.asm.mixin.*;
+						@Mixin(net.minecraft.world.Engine.class)
+						public abstract class KeeperCopyMixin {
+							@Shadow @Final private Map<Integer, String> providers;
+							public List<String> copy() { return com.example.Keeper.copyOf(providers.values()); }
+						}
+						""");
+		Map<String, byte[]> classes = TestSources.compile(dir, TestSources.MIXIN_ANNOTATIONS, game, mod, handedOn);
+		Map<String, byte[]> modClasses = new HashMap<>(classes);
+		MixinConfigFile config = MixinConfigFile.parse(config(true, "EachMixin", "WritesMixin", "CopyMixin", "EntriesMixin", "ReplaceAllMixin",
+				"KeptStreamMixin", "OtherCopyMixin", "LocalStreamMixin", "StreamIteratorMixin", "KeeperCopyMixin"));
+		MixinPreflight preflight = preflight(new ClassIndex(classes::get), modClasses::get, ClassBytesSource.EMPTY, false);
+
+		List<PreflightFinding> repairs = new java.util.ArrayList<>();
+		Map<String, byte[]> repaired = preflight.repairs("test.mixins.json", config, Refmap.EMPTY, Set.of(), repairs);
+		assertEquals(Set.of("com/example/mixin/EachMixin.class", "com/example/mixin/WritesMixin.class", "com/example/mixin/CopyMixin.class"),
+				repaired.keySet(), repairs.toString());
+		repaired.forEach((path, bytes) -> modClasses.put(path.substring(0, path.length() - ".class".length()), bytes));
+		List<PreflightFinding> findings = preflight.check("test.mixins.json", config, Refmap.EMPTY, Set.of());
+		assertEquals(List.of("com.example.mixin.EntriesMixin", "com.example.mixin.ReplaceAllMixin", "com.example.mixin.KeptStreamMixin",
+				"com.example.mixin.OtherCopyMixin", "com.example.mixin.LocalStreamMixin", "com.example.mixin.StreamIteratorMixin",
+				"com.example.mixin.KeeperCopyMixin"), findings.stream().map(PreflightFinding::mixin).toList(), findings.toString());
+		List<String> why = List.of("the mixin calls entrySet on what it reads in sum()I, whose entries may not write the platform's value as"
+						+ " vanilla's map's do (setValue)",
+				"the mixin calls replaceAll on what it reads in trim()V, which writes through its entries, which may not write the platform's value"
+						+ " as vanilla's map's do (setValue)",
+				"the mixin stores a stream of what it reads in a field in start()V, which could keep it past a change of what the stand-in follows",
+				"the mixin passes a view of what it reads to java.util.concurrent.CopyOnWriteArrayList.<init> in copy()Ljava/util/List;, which could"
+						+ " keep it past a change of what the stand-in follows",
+				"the mixin passes a stream of what it reads to com.example.Keeper.use in start()V, which could keep it past a change of what the"
+						+ " stand-in follows",
+				"the mixin stores a view of what it reads in a field in start()V, which could keep it past a change of what the stand-in follows",
+				"the mixin passes a view of what it reads to com.example.Keeper.copyOf in copy()Ljava/util/List;, which could keep it past a change"
+						+ " of what the stand-in follows");
+		for (int i = 0; i < why.size(); i++) assertTrue(findings.get(i).suggestion().contains(why.get(i)), findings.get(i).suggestion());
+
+		// As Mixin merges them: each call reads or writes the platform's map, through the stand-in.
+		byte[] engineClass = classes.get("net/minecraft/world/Engine");
+		engineClass = merge(engineClass, repaired.get("com/example/mixin/EachMixin.class"), "each");
+		engineClass = merge(engineClass, repaired.get("com/example/mixin/WritesMixin.class"), "write");
+		engineClass = merge(engineClass, repaired.get("com/example/mixin/WritesMixin.class"), "reset");
+		for (String method : List.of("copy", "ids", "named", "counted")) engineClass = merge(engineClass, repaired.get("com/example/mixin/CopyMixin.class"), method);
+		Map<String, byte[]> merged = new HashMap<>(classes);
+		merged.put("net/minecraft/world/Engine", engineClass);
+		Class<?> type = new BytesClassLoader(merged).loadClass("net.minecraft.world.Engine");
+		Object engine = type.getConstructor().newInstance();
+		assertEquals(List.of("1=flame", "2=smoke"), type.getMethod("each").invoke(engine));
+		assertEquals(List.of("flame", "smoke"), type.getMethod("copy").invoke(engine));
+		assertEquals(Set.of(1, 2), type.getMethod("ids").invoke(engine));
+		assertEquals(2L, type.getMethod("named").invoke(engine));
+		assertEquals(2L, type.getMethod("counted").invoke(engine));
+		type.getMethod("write", int.class, String.class).invoke(engine, 7, "spark");
+		assertEquals(Map.of("id1", "FLAME", "id2", "smoke", "id7", "spark!", "id8", "spark"), type.getMethod("byId").invoke(engine));
+		type.getMethod("reset", Map.class).invoke(engine, Map.of(3, "dust"));
+		assertEquals(Map.of("id3", "dust"), type.getMethod("byId").invoke(engine));
+	}
+
+	/**
+	 * The target with the mixin's method merged into it, as Mixin merges it: the mixin's own class named the target's, with
+	 * the lambdas' methods javac made of the method's lambdas, and the mixin's fields named.
+	 */
+	private static byte[] merge(byte[] target, byte[] mixin, String method, String... fields) {
+		org.objectweb.asm.tree.ClassNode node = new org.objectweb.asm.tree.ClassNode();
+		new org.objectweb.asm.ClassReader(target).accept(node, 0);
+		org.objectweb.asm.tree.ClassNode from = new org.objectweb.asm.tree.ClassNode();
+		String mixinName = new org.objectweb.asm.ClassReader(mixin).getClassName();
+		new org.objectweb.asm.ClassReader(mixin).accept(new org.objectweb.asm.commons.ClassRemapper(from,
+				new org.objectweb.asm.commons.SimpleRemapper(mixinName, node.name)), 0);
+		from.methods.stream().filter(m -> m.name.equals(method) || m.name.startsWith("lambda$" + method + "$")).forEach(node.methods::add);
+		from.fields.stream().filter(f -> List.of(fields).contains(f.name)).forEach(node.fields::add);
+		ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+		node.accept(cw);
+		return cw.toByteArray();
 	}
 
 	/**
