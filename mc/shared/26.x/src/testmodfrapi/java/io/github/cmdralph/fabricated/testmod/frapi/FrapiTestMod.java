@@ -162,7 +162,7 @@ public final class FrapiTestMod implements ModInitializer {
 		world.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
 		world.setBlockAndUpdate(pos.above(), Blocks.AIR.defaultBlockState());
 		enclose(world, pos);
-		CommandSourceStack console = server.createCommandSourceStack().withLevel(world).withSuppressedOutput();
+		CommandSourceStack console = server.createCommandSourceStack().withLevel(world);
 		if (summonMinecart(server, console, pos, TERRAIN_BLOCK_ID) && summonMinecart(server, console, pos.above(), BROKEN_ENTITY_BLOCK_ID)) {
 			LOGGER.info("FABRICATED-TEST frapi minecarts summoned at {} (the terrain block) and above it (the broken entity block)", pos);
 		}

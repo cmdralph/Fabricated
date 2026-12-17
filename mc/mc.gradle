@@ -201,6 +201,9 @@ ext.expandProps = [
         pack_formats           : project.findProperty('testmod_pack_formats') ?: '"min_format": 82, "max_format": 2048',
         // The same for its built-in resource pack: resource packs take their own formats (a range from 65, 1.21.9's).
         resource_pack_formats  : project.findProperty('testmod_resource_pack_formats') ?: '"min_format": 65, "max_format": 2048',
+        // The descriptor of the MenuScreens.register its access widener opens, which takes a registry from 26.4.
+        menu_screens_register  : project.findProperty('testmod_menu_screens_register')
+                ?: '(Lnet/minecraft/world/inventory/MenuType;Lnet/minecraft/client/gui/screens/MenuScreens$ScreenConstructor;)V',
 ]
 
 // What a platform's half of a test mod adds to the shared descriptor for the checks of the platform's own hooks: parts of

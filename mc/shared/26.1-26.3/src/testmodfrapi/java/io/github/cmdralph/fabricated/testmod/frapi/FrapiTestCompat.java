@@ -38,7 +38,7 @@ final class FrapiTestCompat {
 	/** Runs a command as {@code source}; null if it succeeded, else why it did not. */
 	static @Nullable String run(MinecraftServer server, CommandSourceStack source, String command) {
 		try {
-			return server.getCommands().getDispatcher().execute(command, source) == 1 ? null : "result not 1";
+			return server.getCommands().getDispatcher().execute(command, source.withSuppressedOutput()) == 1 ? null : "result not 1";
 		} catch (CommandSyntaxException e) {
 			return e.getMessage();
 		}
