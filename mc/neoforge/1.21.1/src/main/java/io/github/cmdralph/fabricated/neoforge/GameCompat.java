@@ -1,6 +1,7 @@
 package io.github.cmdralph.fabricated.neoforge;
 
 import java.util.Optional;
+import java.util.function.BiConsumer;
 import java.util.stream.Stream;
 
 import com.mojang.serialization.Lifecycle;
@@ -13,6 +14,7 @@ import net.minecraft.core.MappedRegistry;
 import net.minecraft.core.Registry;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
+import net.neoforged.neoforge.registries.callback.ClearCallback;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 
@@ -37,6 +39,14 @@ public final class GameCompat {
 	/** A registry's entry with this id, or null. */
 	public static <T> T value(Registry<T> registry, ResourceLocation id) {
 		return registry.get(id);
+	}
+
+	/**
+	 * NeoForge's callback for a registry cleared before a snapshot of it is applied; the listener is told whether the
+	 * entries went with the ids.
+	 */
+	public static <T> ClearCallback<T> onClear(BiConsumer<Registry<T>, Boolean> listener) {
+		return listener::accept;
 	}
 
 	/** Opens a frozen registry for writing again, keeping its tags. */

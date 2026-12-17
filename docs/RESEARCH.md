@@ -32,7 +32,7 @@ The NeoForge repository has exactly five release branches in range. Its "stable"
 | **26.1 / 26.1.1 / 26.1.2** | `26.1.x` | 4 components: `26.1.2.N` (e.g. Connector builds against `26.1.2.100`) | ✅ (`26.1.2-stable`) | 11.0.15 | **25** | 9.2.0 | 2.0.140 | 0.17.4+mixin.0.8.7 | 0.5.5 | **No.** First unobfuscated release, with parameter names included. |
 | **26.2** | `26.2.x` | `26.2.0.N` (a tracker reports `26.2.0.89`, *unverified*) | ✅ (`26.2.0-stable`) | 11.0.16 | 25 | 9.7.0 | 2.0.142 | 0.17.4+mixin.0.8.7 | 0.5.5 | No |
 | **26.3** | `26.3.x` | `26.3.0.N` (CI's newest-build check finds `26.3.0.95`; earlier builds were `26.3.0.N-beta`) | ✅ (`26.3.0-stable`) | 12.0.10 | 25 | 9.7.0 | 2.0.142 | 0.17.4+mixin.0.8.7 | 0.5.5 | No |
-| **26.4** | `26.4.x` | `26.4.0.N-beta` (2026-12-13: `26.4.0.31-beta`; API still changing) | ❌ (no `26.4.0-stable` tag yet) | 13.0.0 | 25 | 9.8.1 | 2.0.150 | 0.17.5+mixin.0.8.7 | 0.5.5 | No |
+| **26.4** | `26.4.x` | `26.4.0.N-beta` (2026-12-17: `26.4.0.34-beta`; API still changing) | ❌ (no `26.4.0-stable` tag yet) | 13.0.0 | 25 | 9.8.1 | 2.0.150 | 0.17.5+mixin.0.8.7 | 0.5.5 | No |
 
 Notes:
 * NeoForge's git has marker tags `26.1.0` and `26.1.1`, so NeoForge builds existed for 26.1 and 26.1.1, but the maintained branch is now 26.1.**2**. Fabricated should target **26.1.2** and treat 26.1/26.1.1 as "may work, untested".

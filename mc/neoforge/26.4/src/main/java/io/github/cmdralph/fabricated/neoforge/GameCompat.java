@@ -1,7 +1,9 @@
 package io.github.cmdralph.fabricated.neoforge;
 
+import java.util.function.BiConsumer;
 import java.util.stream.Stream;
 
+import io.github.cmdralph.fabricated.neoforge.mixin.MappedRegistryInvoker;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.core.MappedRegistry;
@@ -9,6 +11,7 @@ import net.minecraft.core.Registry;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
+import net.neoforged.neoforge.registries.callback.ClearCallback;
 
 /**
  * Game methods Minecraft names differently from one version to another, for the code NeoForge's versions share
@@ -33,9 +36,17 @@ public final class GameCompat {
 		return registry.getValue(id);
 	}
 
+	/**
+	 * NeoForge's callback for a registry cleared before a snapshot of it is applied; the listener is told whether the
+	 * entries went with the ids, which only versions before 26.4 do.
+	 */
+	public static <T> ClearCallback<T> onClear(BiConsumer<Registry<T>, Boolean> listener) {
+		return registry -> listener.accept(registry, false);
+	}
+
 	/** Opens a frozen registry for writing again, keeping its tags. */
 	public static void unfreeze(MappedRegistry<?> registry) {
-		registry.unfreeze(false);
+		((MappedRegistryInvoker) registry).fabricated$unfreeze(false);
 	}
 
 	/** Binds a registry's tags as vanilla's bootstrap freeze does before it freezes the registry: to nothing yet. */

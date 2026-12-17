@@ -22,8 +22,8 @@ public interface RegistryManagerInvoker {
 		throw new AssertionError();
 	}
 
-	@Invoker("takeFrozenSnapshot")
-	static void fabricated$takeFrozenSnapshot() {
+	@Invoker("snapshotSyncedRegistries")
+	static void fabricated$snapshotSyncedRegistries() {
 		throw new AssertionError();
 	}
 }

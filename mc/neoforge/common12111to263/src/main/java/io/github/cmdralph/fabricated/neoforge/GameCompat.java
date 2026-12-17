@@ -1,5 +1,6 @@
 package io.github.cmdralph.fabricated.neoforge;
 
+import java.util.function.BiConsumer;
 import java.util.stream.Stream;
 
 import net.minecraft.core.Holder;
@@ -8,6 +9,7 @@ import net.minecraft.core.Registry;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
+import net.neoforged.neoforge.registries.callback.ClearCallback;
 
 /**
  * Game methods Minecraft names differently from one version to another, for the code NeoForge's versions share
@@ -30,6 +32,14 @@ public final class GameCompat {
 	/** A registry's entry with this id, or null. */
 	public static <T> T value(Registry<T> registry, Identifier id) {
 		return registry.getValue(id);
+	}
+
+	/**
+	 * NeoForge's callback for a registry cleared before a snapshot of it is applied; the listener is told whether the
+	 * entries went with the ids.
+	 */
+	public static <T> ClearCallback<T> onClear(BiConsumer<Registry<T>, Boolean> listener) {
+		return listener::accept;
 	}
 
 	/** Opens a frozen registry for writing again, keeping its tags. */

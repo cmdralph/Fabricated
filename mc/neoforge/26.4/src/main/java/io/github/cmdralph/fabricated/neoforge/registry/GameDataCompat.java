@@ -2,6 +2,7 @@ package io.github.cmdralph.fabricated.neoforge.registry;
 
 import java.util.Map;
 
+import io.github.cmdralph.fabricated.neoforge.GameCompat;
 import io.github.cmdralph.fabricated.neoforge.mixin.RegistryManagerInvoker;
 import net.minecraft.core.Holder;
 import net.minecraft.core.MappedRegistry;
@@ -27,7 +28,7 @@ public final class GameDataCompat {
 	 */
 	public static void unfreezeData() {
 		RegistryManagerInvoker.fabricated$unfreezeRegistries(BuiltInRegistries.REGISTRY);
-		((MappedRegistry<?>) BuiltInRegistries.REGISTRY).unfreeze(false);
+		GameCompat.unfreeze((MappedRegistry<?>) BuiltInRegistries.REGISTRY);
 		ClientRegistryFreezes.unfreeze();
 	}
 
@@ -39,7 +40,7 @@ public final class GameDataCompat {
 		RegistryManagerInvoker.fabricated$freezeRegistries(BuiltInRegistries.REGISTRY);
 		((MappedRegistry<?>) BuiltInRegistries.REGISTRY).freeze();
 		ClientRegistryFreezes.freeze();
-		RegistryManagerInvoker.fabricated$takeFrozenSnapshot();
+		RegistryManagerInvoker.fabricated$snapshotSyncedRegistries();
 	}
 
 	/** The point-of-interest type of each block state, which vanilla's {@code PoiTypes} fills. */

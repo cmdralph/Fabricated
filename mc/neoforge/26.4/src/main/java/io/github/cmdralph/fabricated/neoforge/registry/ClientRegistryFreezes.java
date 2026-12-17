@@ -1,5 +1,6 @@
 package io.github.cmdralph.fabricated.neoforge.registry;
 
+import io.github.cmdralph.fabricated.neoforge.GameCompat;
 import io.github.cmdralph.fabricated.neoforge.mixin.RegistryManagerInvoker;
 import net.minecraft.client.core.registries.BuiltInClientRegistries;
 import net.minecraft.core.MappedRegistry;
@@ -11,7 +12,7 @@ final class ClientRegistryFreezes {
 
 	static void unfreeze() {
 		RegistryManagerInvoker.fabricated$unfreezeRegistries(BuiltInClientRegistries.REGISTRY);
-		((MappedRegistry<?>) BuiltInClientRegistries.REGISTRY).unfreeze(false);
+		GameCompat.unfreeze((MappedRegistry<?>) BuiltInClientRegistries.REGISTRY);
 	}
 
 	static void freeze() {

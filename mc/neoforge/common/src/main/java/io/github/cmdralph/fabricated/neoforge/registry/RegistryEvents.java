@@ -23,7 +23,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.neoforged.neoforge.registries.callback.AddCallback;
 import net.neoforged.neoforge.registries.callback.BakeCallback;
-import net.neoforged.neoforge.registries.callback.ClearCallback;
 
 /**
  * Fabric's entry-added and id-remap events for one registry, fired from NeoForge's registry callbacks:
@@ -58,7 +57,7 @@ public final class RegistryEvents<T> implements ListenableRegistry<T> {
 			for (RegistryIdRemapCallback<T> callback : callbacks) callback.onRemap(state);
 		});
 		registry.addCallback((AddCallback<T>) this::onAdd);
-		registry.addCallback((ClearCallback<T>) this::onClear);
+		registry.addCallback(GameCompat.onClear(this::onClear));
 		registry.addCallback((BakeCallback<T>) this::onBake);
 	}
 

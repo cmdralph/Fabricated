@@ -54,8 +54,8 @@ What changed, and how it was verified, newest first. What is open and what comes
 
 ## 2026-12-13: Minecraft 26.4 on NeoForge and Forge, Fabric API's generated events, its newest release on 26.3 (EVENT-1, LIB-4, FLUID-6, LOADER-7, NET-15, NET-16, SCREEN-5)
 
-- **Minecraft 26.4 on NeoForge** 26.4.0.31-beta (Java 25, Fabric API 0.169.4), in beta as NeoForge's 26.4 builds are:
-  the same native Fabric API modules as on 26.3. Fabric's fluid API is `fabric-block-api-v1`'s there, and NeoForge,
+- **Minecraft 26.4 on NeoForge** 26.4.0.34-beta, and from 26.4.0.32-beta on (Java 25, Fabric API 0.169.4), in beta as
+  NeoForge's 26.4 builds are: the same native Fabric API modules as on 26.3. Fabric's fluid API is `fabric-block-api-v1`'s there, and NeoForge,
   which has no fluid types any more, asks a Fabric fluid itself; `fabric-mod-protocol-api-v1` loads from Fabric API's
   jar. What differs from 26.3 is in the [support matrix](COMPATIBILITY.md#support-matrix).
 - **Minecraft 26.4 on Forge** 67.0.4 (Java 25, Fabric API 0.169.4), in beta as Fabricated's 26.4 builds are: the same

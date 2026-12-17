@@ -24,6 +24,7 @@
     "MappedRegistryEarlyWriteMixin",
     "MappedRegistryPendingHoldersMixin",
     "MappedRegistryFrozenTagsMixin",
+    "MappedRegistryInvoker",
     "BuiltInRegistriesFreezeMixin",
     "BuiltinRegistryBuilderInvoker",
     "RegistryManagerFreezeMixin",

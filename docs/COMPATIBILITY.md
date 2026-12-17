@@ -14,7 +14,7 @@ needs a client, which no one has run.
 
 | | NeoForge 1.21.1 | NeoForge 1.21.11 | NeoForge 26.1.2 | NeoForge 26.2 | NeoForge 26.3 | NeoForge 26.4 (beta) | Forge 1.19.2 (beta) | Forge 1.20.1 | Forge 1.21.1 | Forge 1.21.11 | Forge 26.1.2 | Forge 26.2 | Forge 26.3 | Forge 26.4 (beta) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Loader build CI pins | 21.1.265 | 21.11.45 | 26.1.2.116 | 26.2.0.90 | 26.3.0.95 | 26.4.0.31-beta 25 | 43.5.2 | 47.4.28 | 52.1.21 | 61.2.4 | 64.1.5 | 65.1.5 | 66.1.0 | 67.0.4 28 |
+| Loader build CI pins | 21.1.265 | 21.11.45 | 26.1.2.116 | 26.2.0.90 | 26.3.0.95 | 26.4.0.34-beta 25 | 43.5.2 | 47.4.28 | 52.1.21 | 61.2.4 | 64.1.5 | 65.1.5 | 66.1.0 | 67.0.4 28 |
 | Fabric API CI pins | 0.116.17 | 0.141.6 | 0.155.3 | 0.161.0 | 0.169.4 | 0.169.4 | 0.77.0 | 0.92.12 | 0.116.17 | 0.141.6 | 0.155.3 | 0.161.0 | 0.169.4 28 | 0.169.4 |
 | Loader versions the jar requires (its `mods.toml`) | `[21.1,21.2)` | `[21.11,21.12)` | `[26.1.2,26.1.3)` | `[26.2,26.3)` | `[26.3,26.4)` | `[26.4,26.5)` | `[43,)` | `[47,)` | `[52,)` | `[61,)` | `[64,)` | `[65,)` | `[66,)` | `[67,)` |
 | Minecraft versions the jar requires | `[1.21.1,1.21.2)` | `[1.21.11,1.21.12)` | `[26.1,26.2)` | `[26.2,26.3)` | `[26.3,26.4)` | `[26.4,26.5)` | `[1.19.2,1.19.3)` | `[1.20.1,1.20.2)` | `[1.21.1,1.21.2)` | `[1.21.11,1.21.12)` | `[26.1,26.2)` | `[26.2,26.3)` | `[26.3,26.4)` | `[26.4,26.5)` |
@@ -148,11 +148,13 @@ Notes:
     BetterNether, BetterEnd, Friends and Foes, TerraBlender, Better Mineshafts and seven mods' client entrypoints there
     is fixed (CORPUS-117 to CORPUS-119, CORPUS-123, CORPUS-125 to CORPUS-128). The known limits and the open ones are
     under *Unsupported on Forge*.
-25. NeoForge's 26.4 line is a beta (it has no stable tag): Fabricated builds against 26.4.0.31-beta, which is the pin, with
+25. NeoForge's 26.4 line is a beta (it has no stable tag): Fabricated builds against 26.4.0.34-beta, which is the pin, with
     Fabric API 0.169.4+26.4. CI has not run on it yet, so every cell of this column is ⚪,
-    including the server cells (`local run, 2026-12-13`: made locally, each to be replaced by CI's result). No client
+    including the server cells (`local run, 2026-12-13`: made locally on 26.4.0.31-beta, and again on the pin on 2026-12-17; each to be replaced
+    by CI's result). No client
     has run in a game: every mixin of both sides, client and server, was checked statically against the patched 26.4 game
-    by Mixin's own transformer, and every client cell says `UNVERIFIED in game`.
+    by Mixin's own transformer on 26.4.0.31-beta, and by pre-flight on the pin, whose own changes since are the registries'
+    and the configuration tasks'. Every client cell says `UNVERIFIED in game`.
 26. NeoForge 26.4 has no fluid types: it keeps a fluid's behaviour on the fluid itself. Fabricated answers Fabric API's
     fluid extension (`FabricFluid`) and NeoForge's hooks on `Fluid` for the fluids of Fabric mods (*Minecraft 26.4*).
 27. For 26.4 CI is set up to run JEI, Jade and Simple Voice Chat as plugin hosts (Modrinth has no REI or WTHIT build for
@@ -202,7 +204,7 @@ The module tables were first taken from CI run [38491176425](https://github.com/
 | 26.1.2 | 26.1.2.116 | 0.155.3+26.1.2 | ✅ every server and client check | ✅ boots, all test-mod checks still pass |
 | 26.2 | 26.2.0.90 | 0.161.0+26.2 | ✅ every server and client check | ✅ boots, all test-mod checks still pass |
 | 26.3 | 26.3.0.95 | 0.169.4+26.3 | ✅ every server and client check with 0.164.0+26.3 in CI; with 0.169.4 the server's in a local run (2026-12-13), the client's `UNVERIFIED in game` | ✅ boots, all test-mod checks still pass (the same local run) |
-| 26.4 (beta) | 26.4.0.31-beta | 0.169.4+26.4 | ⚪ server checks: local run, 2026-12-13; client checks: UNVERIFIED in game | ⚪ local run, 2026-12-13 |
+| 26.4 (beta) | 26.4.0.34-beta | 0.169.4+26.4 | ⚪ server checks: local run, 2026-12-17; client checks: UNVERIFIED in game | ⚪ local run, 2026-12-17 |
 
 "Boots with Fabric API" means the server starts with the full official Fabric API jar installed. Modules
 that can't work on NeoForge are disabled before any code runs (see below); one that can do without a mixin NeoForge's
@@ -230,10 +232,11 @@ Fabric block models are drawn in chunk sections. On the dedicated server no Fabr
 NeoForge's 26.3 line left beta (its `26.3.0-stable` tag), so its job is a gate like the others; until then it was
 marked experimental, and passed every check on `26.3.0.69-beta`. Its client opens its window with SDL3 over EGL, so CI installs Mesa's EGL library for it.
 
-NeoForge's 26.4 line is still a beta: it has no stable tag, and Fabricated is pinned to `26.4.0.31-beta`
-(`neoforge_version_range` and `minecraft_version_range` are `[26.4,26.5)`; it runs on Java 25 as 26.1 to 26.3 do, and
+NeoForge's 26.4 line is still a beta: it has no stable tag, and Fabricated is pinned to `26.4.0.34-beta`
+(`neoforge_version_range` is `[26.4.0.32-beta,26.5)`, as that build changed registry methods Fabricated calls, and
+`minecraft_version_range` is `[26.4,26.5)`; it runs on Java 25 as 26.1 to 26.3 do, and
 reads Fabric mods' names as Mojang's). No CI run exists for it: where a section below says CI checks something "on every
-version", that means 1.21.1 to 26.3. Its server checks pass in a local run (2026-12-13), and no
+version", that means 1.21.1 to 26.3. Its server checks pass in a local run (2026-12-17), and no
 client has run in a game (`UNVERIFIED in game`): the mixins of both sides were checked statically against the patched 26.4
 game, with Mixin's own transformer. Its CI is set up (`ci/runs.tsv`, the plugin hosts and renderers pinned in its
 `gradle.properties`) but has not run; what differs from 26.1 to 26.3 for a Fabric mod is under *Minecraft 26.4* below.
@@ -385,8 +388,8 @@ ones that exist in 0.116 (`fabric-resource-loader-v0` stands for v1, which 0.116
 
 ### Minecraft 26.4
 
-26.4 runs Fabric API 0.169.4 on NeoForge 26.4.0.31-beta, a beta line with no CI run (note 25 of the matrix): its server
-checks were run locally (2026-12-13), and no client has run in a game, so what is said of the client
+26.4 runs Fabric API 0.169.4 on NeoForge 26.4.0.34-beta, a beta line with no CI run (note 25 of the matrix): its server
+checks were run locally (2026-12-17), and no client has run in a game, so what is said of the client
 here is read in the code and the mixins' checks against the patched game, `UNVERIFIED in game`. Its 47 modules are planned as
 26.3's are (a native module stays native, the rest load). These are the differences for a Fabric mod from 26.2; what
 Fabric API 0.169 itself brought is on 26.3 too, with its 0.169.4 (land path types, data-driven biome modifiers, key
@@ -1444,7 +1447,7 @@ MixinExtras has NeoForge's jar, and a NeoForge mod nested in another jar has tha
   nested jar's files are Fabricated's to read, as above; a jar of the mods folder is read by the platform's own
   discovery first, a known limit. On Forge 43 and 47, Forge's `ModDirTransformerDiscoverer` stops the game on a comment
   after a class name, bytes that aren't UTF-8, a file not named as a class in a package that lists a provider, or a line
-  naming no class. On Forge 52 and 61 to 66, a file not named as a class in a package that lists a provider, or a line
+  naming no class. On Forge 52 and 61 to 67, a file not named as a class in a package that lists a provider, or a line
   naming no class, stops the game, and bytes that aren't UTF-8 end Forge's early discovery for the jars after it ("Error
   during early discovery"). On Forge the game exits during launch, before any window, with the exception in `latest.log`
   and the jar named only in its stack trace: there is no Minecraft crash report and no Fabricated report. On NeoForge

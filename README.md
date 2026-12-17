@@ -11,7 +11,7 @@
 [![Nightly Builds - Forge](https://img.shields.io/badge/Nightly-Forge-blue?style=for-the-badge&logo=githubactions&logoColor=FFFFFF)](https://nightly.link/cmdralph/Fabricated/workflows/ci/forge)
 [![GitHub Release](https://img.shields.io/github/v/tag/cmdralph/Fabricated?label=Release&style=for-the-badge&logo=github)](https://github.com/cmdralph/Fabricated/tags)
 [![CurseForge](https://img.shields.io/curseforge/dt/1775427?label=CurseForge&style=for-the-badge&logo=curseforge&logoColor=white&color=orange)](https://www.curseforge.com/minecraft/mc-mods/fabricated-neoforge)
-![Minecraft Versions](https://img.shields.io/badge/Minecraft-1.19.2%20%7C%2026.3-62B47A?style=for-the-badge&logo=minecraft&logoColor=white)
+![Minecraft Versions](https://img.shields.io/badge/Minecraft-1.19.2%20%7C%2026.4-62B47A?style=for-the-badge&logo=minecraft&logoColor=white)
 [![License](https://img.shields.io/github/license/cmdralph/Fabricated?style=for-the-badge&color=lightgrey)](https://github.com/cmdralph/Fabricated/blob/main/LICENSE)
 
 </div>
@@ -67,7 +67,7 @@ wideners, mixins, and the isolation of broken mods (for example a missing depend
 | 26.1.2 | 26.1.2.116 | 25 | Mojang names (no remapping) | ✅ test mods pass |
 | 26.2 | 26.2.0.90 | 25 | Mojang names (no remapping) | ✅ test mods pass |
 | 26.3 | 26.3.0.95 | 25 | Mojang names (no remapping) | ✅ test mods pass |
-| 26.4 | 26.4.0.31-beta | 25 | Mojang names (no remapping) | 🧪 beta, as NeoForge 26.4 is: test mods pass on a server, not yet checked in a client |
+| 26.4 | 26.4.0.34-beta | 25 | Mojang names (no remapping) | 🧪 beta, as NeoForge 26.4 is: test mods pass on a server, not yet checked in a client |
 
 **Fabric API** is the big caveat. Most Fabric mods need it, and many of its modules patch Minecraft code
 that NeoForge has already changed. Fabricated handles this per module:
