@@ -1,7 +1,9 @@
 package io.github.cmdralph.fabricated.forge;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 
 import org.slf4j.Logger;
@@ -23,6 +25,7 @@ import net.fabricmc.api.DedicatedServerModInitializer;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.impl.loot.table.LootTablesV1Init;
 import net.fabricmc.loader.api.entrypoint.PreLaunchEntrypoint;
+import net.minecraft.data.BuiltinRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.client.event.RegisterClientCommandsEvent;
 import net.minecraftforge.common.MinecraftForge;
@@ -57,7 +60,9 @@ import net.minecraftforge.registries.RegistryManager;
  * attribute registry's, as every mod has registered its attributes by then, Forge's own among them, which the attribute
  * builders Forge patches include (a Fabric initializer building an entity's attributes needs them), with every other
  * registry Forge manages for vanilla opened for as long as they run, then locked as Forge leaves a registry after its
- * event; Forge opens each again for its own event.
+ * event; Forge opens each again for its own event. Those are the registries of vanilla's root registry and of its
+ * built-in registries' root ({@code BuiltinRegistries.REGISTRY}), whose biome registry Forge manages too: BCLib's
+ * biome API registers BetterNether's and BetterEnd's biomes into {@code BuiltinRegistries.BIOME} (CORPUS-119).
  */
 @Mod(FabricatedMod.MOD_ID)
 public final class FabricatedMod {
@@ -133,7 +138,10 @@ public final class FabricatedMod {
 	private static void initialize(FabricatedState state, EntrypointRunner runner, Object current, List<EntrypointRunner.Failure> preLaunch,
 			Consumer<String> warning) {
 		List<ForgeRegistry<?>> opened = new ArrayList<>();
-		for (ResourceLocation key : RegistryManager.getVanillaRegistryKeys()) {
+		// As Forge's own registration events go through them (GameData.postRegisterEvents).
+		Set<ResourceLocation> keys = new LinkedHashSet<>(RegistryManager.getVanillaRegistryKeys());
+		keys.addAll(BuiltinRegistries.REGISTRY.keySet());
+		for (ResourceLocation key : keys) {
 			ForgeRegistry<?> registry = RegistryManager.ACTIVE.getRegistry(key);
 			if (registry != null && registry != current) {
 				registry.unfreeze();

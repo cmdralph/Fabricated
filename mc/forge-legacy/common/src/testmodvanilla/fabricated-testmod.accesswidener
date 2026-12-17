@@ -1,0 +1,2 @@
+extendable method net/minecraft/core/dispenser/DefaultDispenseItemBehavior dispense (Lnet/minecraft/core/BlockSource;Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/item/ItemStack;
+accessible field net/minecraft/util/profiling/jfr/stats/ChunkGenStat duration Ljava/time/Duration;

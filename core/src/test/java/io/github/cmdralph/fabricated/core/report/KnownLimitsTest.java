@@ -10,6 +10,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -204,10 +205,128 @@ class KnownLimitsTest {
 				+ " can't be registered; use NeoForge or the mod's Forge build (REG-13)"), failure.describe());
 	}
 
+	/**
+	 * Better Combat's main entrypoint on a dedicated server, as the Forge 43 advanced corpus server ran it: its check for
+	 * First-person Model loads that mod's class, which reads the client's player, a class the server hasn't got, so the
+	 * class's linking fails with Intermediary's name for it, as it does on Fabric (CORPUS-120).
+	 */
+	@Test
+	void aGameClassTheGameHasNotGotByItsIntermediaryNameIsTheModsOwn() {
+		NoClassDefFoundError thrown = new NoClassDefFoundError("net/minecraft/class_746");
+		thrown.initCause(new ClassNotFoundException("net.minecraft.class_746"));
+		KnownLimits.Side server = new KnownLimits.Side(true, "net.minecraft.class_746"::equals);
+		EntrypointRunner.Failure failure = new EntrypointRunner.Failure("bettercombat", "main", "net.bettercombat.BetterCombat", thrown, server);
+		assertEquals("bettercombat: main entrypoint net.bettercombat.BetterCombat threw java.lang.ClassNotFoundException: net.minecraft.class_746."
+				+ " Known limit: the mod's code reaches a client class of the game, which a dedicated server hasn't got, and fails so on Fabric too;"
+				+ " report it to the mod's author (CORPUS-120)", failure.describe());
+		String miss = "The mod names a game class by its Intermediary name, which Fabricated didn't remap to this game's: it may be a remapping miss"
+				+ " of Fabricated's, where the mod names it outside its classes, refmaps and service files, or a class of another Minecraft version;"
+				+ " logs/fabric-bridge-report.txt says how the mod was translated (CORPUS-120)";
+		assertEquals(miss, KnownLimits.ofFailure(new ClassNotFoundException("net.minecraft.class_746"), new KnownLimits.Side(false, name -> true)),
+				"a client: no class of the other side's");
+		assertEquals(miss, KnownLimits.ofFailure(new ClassNotFoundException("net.minecraft.class_1297"), server), "a class every side has: unmapped");
+		assertEquals(miss, KnownLimits.ofFailure(new ClassNotFoundException("net.minecraft.class_99999"), server), "a name no mapping knows");
+		assertEquals(miss, KnownLimits.ofFailure(new ClassNotFoundException("net.minecraft.class_746"), KnownLimits.Side.UNKNOWN), "nothing known");
+		assertNull(KnownLimits.ofFailure(new ClassNotFoundException("com.example.class_746"), server), "not a game class");
+		assertNull(KnownLimits.ofFailure(new ClassNotFoundException("net.minecraft.client.player.LocalPlayer"), server), "a name of the game's own");
+	}
+
+	private static final String REFUSED = "Attempted to register ID ResourceKey[minecraft:loot_condition_type / forge:loot_table_id] at different"
+			+ " raw IDs (19, 23)! If you're trying to override an item, use .set(), not .register()!";
+	private static final String CREATE_JAR = "create-fabric-0.5.1-i-build.1630+mc1.19.2.jar";
+	private static final DiagnosticsBlock.Mod CREATE = new DiagnosticsBlock.Mod("create", "Create", "0.5.1-i", CREATE_JAR);
+	private static final DiagnosticsBlock.Mod PORTING_LIB_BASE = new DiagnosticsBlock.Mod("porting_lib_base", "Porting Lib Base", "2.1.1453+1.19.2",
+			CREATE_JAR + "!/META-INF/jars/base-2.1.1453+1.19.2.jar");
+	private static final DiagnosticsBlock.Mod PORTING_LIB_LOOT = new DiagnosticsBlock.Mod("porting_lib_loot", "Porting Lib Loot", "2.1.1453+1.19.2",
+			PORTING_LIB_BASE.jar() + "!/META-INF/jars/porting_lib_loot-2.1.1453+1.19.2.jar");
+	/**
+	 * Create 0.5's Fabric build, its Porting Lib Base and the Porting Lib Loot that one nests: Base's jar holds the loot
+	 * module's classes too, and serves their package (a package split between them, which one jar alone loads), so Loot's
+	 * entrypoint class runs from Base's jar.
+	 */
+	private static final DiagnosticsBlock CREATES = new DiagnosticsBlock(List.of(
+			new DiagnosticsBlock.Owner(CREATE, "create", Set.of("com/simibubi/create"), Set.of("create.mixins.json")),
+			new DiagnosticsBlock.Owner(PORTING_LIB_BASE, "porting_lib_base", Set.of("io/github/fabricators_of_create/porting_lib",
+					"io/github/fabricators_of_create/porting_lib/loot"), Set.of()),
+			new DiagnosticsBlock.Owner(PORTING_LIB_LOOT, "porting_lib_loot", Set.of("io/github/fabricators_of_create/porting_lib/loot/mixin"),
+					Set.of("porting_lib_loot.mixins.json"))), false);
+
+	/** The frames of a registration as the platform's hook records them: the hook, the game's registration, then {@code callers}. */
+	private static List<StackTraceElement> registering(StackTraceElement... callers) {
+		List<StackTraceElement> frames = new ArrayList<>(List.of(
+				new StackTraceElement("net.minecraft.core.MappedRegistry", "fabricated$recordPlatformId", "MappedRegistry.java", -1),
+				new StackTraceElement("net.minecraft.core.MappedRegistry", "register", "MappedRegistry.java", 192),
+				new StackTraceElement("net.minecraft.core.Registry", "register", "Registry.java", 640)));
+		frames.addAll(List.of(callers));
+		return frames;
+	}
+
+	private static StackTraceElement frame(String className, String method, String file, int line) {
+		return new StackTraceElement(className, method, file, line);
+	}
+
+	/**
+	 * CORPUS-121: Fabric API's registry sync refusing Forge's registration of its own entry, registered first by a Fabric
+	 * mod's code as an entrypoint ran, names the mod whose jar the code ran from, with the frame, and the entrypoint that
+	 * ran where it is another mod's; a nested one with the top-level mod bundling it, whose Forge build the player can use
+	 * (Create's, as Porting Lib's modules have none). Where no Fabric mod's entrypoint ran as it was registered, the
+	 * failure says no more than it does.
+	 */
+	@Test
+	void anEntryOfThePlatformsANestedFabricModRegisteredFirstNamesItAndTheModBundlingIt() {
+		StackTraceElement loot = frame("io.github.fabricators_of_create.porting_lib.loot.PortingLibLoot", "onInitialize", "PortingLibLoot.java", 20);
+		KnownLimits.RegisteredAgain again = KnownLimits.ofRegisteredAgain("Forge", "1.19.2", new RuntimeException(REFUSED),
+				(registry, id) -> registry.equals("minecraft:loot_condition_type") && id.equals("forge:loot_table_id")
+						? CREATES.registrant("porting_lib_loot", "main", registering(loot))
+						: null);
+		assertEquals(new KnownLimits.RegisteredAgain(new KnownLimits.Registrant(PORTING_LIB_BASE, DiagnosticsBlock.frame(loot), "main", PORTING_LIB_LOOT,
+				CREATE), "minecraft:loot_condition_type", "forge:loot_table_id", "Known limit on Forge 1.19.2: forge:loot_table_id, an entry of Forge's"
+						+ " own, was registered into minecraft:loot_condition_type by the code of the Fabric mod Porting Lib Base"
+						+ " (base-2.1.1453+1.19.2.jar, bundled in Create's create-fabric-0.5.1-i-build.1630+mc1.19.2.jar) as Porting Lib Loot's main"
+						+ " entrypoint ran; Forge registers it again after the Fabric mods' main entrypoints have run, and Fabric API's registry sync"
+						+ " refuses it there, stopping the game (\"different raw IDs\"); use the Forge build of Create (CORPUS-121)"), again);
+		assertEquals("forge:loot_table_id into minecraft:loot_condition_type, by its code as Porting Lib Loot's main entrypoint ran", again.entry().target());
+		assertNull(KnownLimits.ofRegisteredAgain("Forge", "1.19.2", new RuntimeException(REFUSED), (registry, id) -> null), "no Fabric mod's entrypoint ran");
+		assertNull(KnownLimits.ofRegisteredAgain("Forge", "1.19.2", new RuntimeException(REFUSED.replace("forge:loot_table_id", "forge:other")),
+				(registry, id) -> id.equals("forge:loot_table_id") ? again.by() : null), "another entry");
+		assertNull(KnownLimits.ofRegisteredAgain("Forge", "1.19.2", new IllegalStateException("Can not register to a locked registry"),
+				(registry, id) -> again.by()), "another failure");
+		// As Forge's registry events stop the game: one failure without a message, each listener's suppressed in it.
+		RuntimeException stop = new RuntimeException();
+		stop.addSuppressed(new IllegalStateException("another listener's"));
+		stop.addSuppressed(new RuntimeException(REFUSED));
+		assertEquals(again, KnownLimits.ofRegisteredAgain("Forge", "1.19.2", new RuntimeException("Failed to start", stop),
+				(registry, id) -> id.equals("forge:loot_table_id") ? again.by() : null), "suppressed in a cause");
+	}
+
+	/**
+	 * CORPUS-121: where the frames show no Fabric mod's code, or code of a package two mods have, the entry was registered
+	 * while the entrypoint's mod's entrypoint ran, which is all that is said; a top-level mod is its own to use the Forge
+	 * build of.
+	 */
+	@Test
+	void anEntryNoFabricModsCodeIsShownToRegisterNamesTheEntrypointThatRan() {
+		KnownLimits.RegisteredAgain unseen = KnownLimits.ofRegisteredAgain("Forge", "1.19.2", new RuntimeException(REFUSED),
+				(registry, id) -> CREATES.registrant("create", "main", registering(frame("com.example.Generated$1", "run", null, -1))));
+		assertEquals(new KnownLimits.Registrant(CREATE, null, "main", CREATE, null), unseen.by());
+		assertEquals("Known limit on Forge 1.19.2: forge:loot_table_id, an entry of Forge's own, was registered into minecraft:loot_condition_type"
+				+ " while Create's main entrypoint ran (the Fabric mod create, create-fabric-0.5.1-i-build.1630+mc1.19.2.jar); Forge registers it again"
+				+ " after the Fabric mods' main entrypoints have run, and Fabric API's registry sync refuses it there, stopping the game (\"different"
+				+ " raw IDs\"); use the Forge build of Create (CORPUS-121)", unseen.limit());
+		DiagnosticsBlock shared = new DiagnosticsBlock(List.of(
+				new DiagnosticsBlock.Owner(CREATE, "create", Set.of("com/simibubi/create", "com/example/shared"), Set.of()),
+				new DiagnosticsBlock.Owner(PORTING_LIB_LOOT, "porting_lib_loot", Set.of("io/github/fabricators_of_create/porting_lib/loot",
+						"com/example/shared"), Set.of())), false);
+		assertEquals(new KnownLimits.Registrant(PORTING_LIB_LOOT, null, "main", PORTING_LIB_LOOT, CREATE), shared.registrant("porting_lib_loot", "main",
+				registering(frame("com.example.shared.Helper", "register", "Helper.java", 9),
+						frame("com.simibubi.create.Create", "onInitialize", "Create.java", 70))), "a frame two mods could run tells neither");
+		assertNull(CREATES.registrant("not_loaded", "main", registering()), "neither a loaded Fabric mod");
+	}
+
 	/** One object registered under two names has the same identity hash twice: the mod's own mistake, which the hint would hide. */
 	@Test
 	void oneObjectRegisteredTwiceIsNotReg13() {
-		assertNull(KnownLimits.ofFailure(new IllegalArgumentException(registeredTwice("36b858fa", "36b858fa"))));
+		assertNull(KnownLimits.ofFailure(new IllegalArgumentException(registeredTwice("36b858fa", "36b858fa")), KnownLimits.Side.UNKNOWN));
 	}
 
 	/** One line of the release's reports: the finding it prints, as pre-flight made it. */
@@ -427,9 +546,9 @@ class KnownLimitsTest {
 						+ "extractRenderStateWithTooltipAndSubtitles(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V\")")) {
 			assertNull(KnownLimits.ofFinding("Forge", finding(Severity.LEFT_OUT, message)), message);
 		}
-		assertNull(KnownLimits.ofFailure(new IllegalStateException(registeredTwice("1", "2"))), "another class");
-		assertNull(KnownLimits.ofFailure(new IllegalArgumentException("The name wover:portal has been registered twice, for a and b.")));
-		assertNull(KnownLimits.ofFailure(new IllegalArgumentException((String) null)));
+		assertNull(KnownLimits.ofFailure(new IllegalStateException(registeredTwice("1", "2")), KnownLimits.Side.UNKNOWN), "another class");
+		assertNull(KnownLimits.ofFailure(new IllegalArgumentException("The name wover:portal has been registered twice, for a and b."), KnownLimits.Side.UNKNOWN));
+		assertNull(KnownLimits.ofFailure(new IllegalArgumentException((String) null), KnownLimits.Side.UNKNOWN));
 		assertEquals("m: main entrypoint E threw java.lang.IllegalArgumentException: bad",
 				new EntrypointRunner.Failure("m", "main", "E", new IllegalArgumentException("bad")).describe());
 	}

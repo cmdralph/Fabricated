@@ -11,6 +11,7 @@
     "LivingEntityFluidTravelMixin",
     "MappedRegistryPendingHoldersMixin",
     "MappedRegistryEarlyWriteMixin",
+    "MappedRegistryPlatformIdsMixin",
     "NamespacedHolderHelperPendingHoldersMixin",
     "NamespacedWrapperEntryAddedMixin",
     "ForgeRegistryEntryAddedMixin",
@@ -26,6 +27,7 @@
     "ShapedRecipeUtilCraftingSizeMixin",
     "BucketItemEarlyFluidMixin",
     "BlockItemEarlyBlockMixin",
+    "ItemStackEarlyItemMixin",
     "LiquidBlockEarlyFluidMixin",
     "RecordItemEarlySoundMixin",
     "PotionBrewingMixBridgeMixin",
@@ -35,7 +37,10 @@
     "PoiTypesByStateMixin",
     "PoiTypesAllStatesMixin",
     "PackFabricConstructorMixin",
-    "BlockFabricFlammableMixin"
+    "BlockFabricFlammableMixin",
+    "BiomeSourcePossibleBiomesBridgeMixin",
+    "DataPackRegistriesHooksAccessor",
+    "DataPackRegistriesHooksMixin"
   ],
   "client": [
     "ParticleEngineProvidersBridgeMixin",
@@ -44,7 +49,8 @@
     "ForgeGuiHudSeamsMixin",
     "ItemPropertiesClampedOverloadsMixin",
     "ClientTooltipComponentManagerFabricMixin",
-    "CreateWorldScreenFabricDataPacksMixin"
+    "CreateWorldScreenFabricDataPacksMixin",
+    "MinecraftReloadFailureMixin"
   ],
   "injectors": {
     "defaultRequire": 1

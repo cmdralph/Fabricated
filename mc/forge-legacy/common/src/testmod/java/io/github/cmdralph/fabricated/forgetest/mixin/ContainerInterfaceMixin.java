@@ -6,6 +6,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -19,6 +20,7 @@ import io.github.cmdralph.fabricated.forgetest.ForgeInterfaceInjectorTest;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 /**
  * An interface mixin with the injectors Fabricated applies where Forge 43's and 47's Mixin applies none in an interface
@@ -47,6 +49,12 @@ public interface ContainerInterfaceMixin {
 		if (!((Object) this instanceof ForgeInterfaceInjectorTest.TestContainer)) return test.test((ItemStack) stack);
 		ForgeInterfaceInjectorTest.SEEN.add("test " + slot);
 		return slot == 1;
+	}
+
+	/** hasAnyOf's test, for the container of the argument check, as BCLib's hook replaces an argument of a call (CORPUS-126). */
+	@ModifyArg(method = "hasAnyOf", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/Container;hasAnyMatching(Ljava/util/function/Predicate;)Z"))
+	private Predicate<ItemStack> fabricatedForgeTest$anyDirt(Predicate<ItemStack> test) {
+		return (Object) this instanceof ForgeInterfaceInjectorTest.ArgContainer ? stack -> stack.is(Items.DIRT) : test;
 	}
 
 	/** getMaxStackSize's 64. */

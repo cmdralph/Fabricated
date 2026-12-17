@@ -63,7 +63,7 @@ missing) · — doesn't exist there
 | Flashback | ✅ | ✅ | ✅ | ✅ | ✅ | — | — | ✅ | ✅ | ✅ | ✅ | ✅ |
 | OneConfig and PolyPlus | ✅ | ✅ | ✅ | ✅ | ✅ | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 |
 | Continuity (connected textures through the renderer API) | ✅ | ✅ | ✅ | ✅ | ✅ | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 |
-| Popular Fabric mods (the corpora) | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 | ❔ 24 | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 |
+| Popular Fabric mods (the corpora) | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 24 | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 |
 | **Tests** | | | | | | | | | | | | |
 | One test-mod suite for every loader with this Minecraft version | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ 16 | ✅ 16 | ✅ 16 | ✅ 16 | ✅ 16 | ✅ 16 | ✅ 16 |
 
@@ -134,8 +134,18 @@ Notes:
     (`fabric-model-loading-api-v1`): its `fabric-models-v0` (model resource and variant providers, extra models) loads
     with its hooks, and no CI check covers it. The renderer API test mod puts its models in place as the model bakery
     finishes, as a Fabric mod for 1.19.2 does, so its model plugin checks don't run there (`ci/checks.tsv`).
-24. The corpus runs (informational, in extended runs) take each mod's newest Fabric build for 1.19.2 and haven't run on
-    Forge 43 yet.
+24. The corpus runs (informational, in extended runs) take each mod's newest Fabric build for 1.19.2, Create's Fabric
+    build left out on Forge 43, and MoreCulling's from its client corpus, known limits there (CORPUS-121, CORPUS-129).
+    On Forge 43 the main corpus server reaches its world, the test mod's check of the language adapters' order its one
+    failed check (CORPUS-122); the client corpus's client joins its world, where ImmediatelyFast 1.4 crashed it as it
+    drew the HUD, its access widener's entries for the game's unobfuscated rendering classes left out: they now apply,
+    UNVERIFIED in game (CORPUS-130).
+    The advanced corpus server makes its world with BCLib 2.1, BetterNether and BetterEnd (CORPUS-128), Better Combat's
+    main entrypoint failing beside First-person Model, as on Fabric (CORPUS-120); the advanced client's integrated
+    server makes its world, and the client is disconnected as it joins it (CORPUS-131). What failed Wilder Wild,
+    BetterNether, BetterEnd, Friends and Foes, TerraBlender, Better Mineshafts and seven mods' client entrypoints there
+    is fixed (CORPUS-117 to CORPUS-119, CORPUS-123, CORPUS-125 to CORPUS-128). The known limits and the open ones are
+    under *Unsupported on Forge*.
 
 ## How CI tests it
 
@@ -1291,6 +1301,34 @@ MixinExtras has NeoForge's jar, and a NeoForge mod nested in another jar has tha
   entrypoints, among them the listeners of its events). `ModContainerImpl`'s own internal methods are not provided.
   Other internal classes are not provided. A mod's code that reaches for another one, or for a member of Fabric
   Loader's API that Fabricated lacks, is listed among the report's linkage warnings before the game starts.
+- A service file in a Fabric jar naming providers the jar doesn't have, which Fabric's class path finds in any jar, is
+  declared by the module that has them all, where each class it names is served from one of the mod's own jars (the nest
+  tree of its top-level jar, at any depth), whichever mod's module serves it (PKG-6): OneConfig 1.8.0 declares UI
+  bridges whose classes its nested jar holds, and a jar's file goes with the package it gives up to another mod's
+  module, as on Fabric's class path. A module declares only providers it has, so where no Fabric mod's module has one (a
+  shaded library's file naming a class it dropped, or a class of the platform's or of a NeoForge mod), where they are in
+  several modules, where the module that has them declares that service with other providers, where another jar's file
+  of the service naming other providers would go to that module too, where the class served is another mod's jar's copy
+  with other bytes than the mod's own, or where the platform reads the file otherwise than Fabric does (one not named as
+  a class in a package, a line naming no class, and on NeoForge 21.1, which reads a file as it is, a comment after a
+  class name or bytes that aren't UTF-8), the file is left out, the report saying so under *Package guard*, and the
+  service has fewer providers than on Fabric. A service file never disables its mod (PKG-7). A jar's own service file is
+  read as ServiceLoader reads it, a comment from any `#` cut and its bytes read as UTF-8 with replacement (PKG-8): on
+  Forge its module declares it so, in the file's order, a line naming no class or a file not named as a class in a
+  package left out, and a file whose bytes aren't UTF-8 left out of the module, its providers declared all the same;
+  NeoForge 21.1 reads it as it is, so an own file with a comment after a class name, such bytes or such a name is left
+  out there; NeoForge 21.11 and later leave out one not named as a class in a package; the report says so for each. A
+  nested jar's files are Fabricated's to read, as above; a jar of the mods folder is read by the platform's own
+  discovery first, a known limit. On Forge 43 and 47, Forge's `ModDirTransformerDiscoverer` stops the game on a comment
+  after a class name, bytes that aren't UTF-8, a file not named as a class in a package that lists a provider, or a line
+  naming no class. On Forge 52 and 61 to 66, a file not named as a class in a package that lists a provider, or a line
+  naming no class, stops the game, and bytes that aren't UTF-8 end Forge's early discovery for the jars after it ("Error
+  during early discovery"). On Forge the game exits during launch, before any window, with the exception in `latest.log`
+  and the jar named only in its stack trace: there is no Minecraft crash report and no Fabricated report. On NeoForge
+  21.1, bytes that aren't UTF-8 stop the game in NeoForge's own early discovery: before the game's window, NeoForge's
+  early loading window shows its error dialog, "Failed to initialize the mod loading system and display", its details an
+  unexpected IO error setting up the game directory ("Input length = 1"); neither the dialog nor the logs name the jar,
+  and there is no Minecraft crash report and no Fabricated report.
 - A registry a mod creates through vanilla's own code (`BuiltInRegistries`) before NeoForge's registration has ended
   joins the root registry, which NeoForge froze after its new-registry event, as Fabric API's `FabricRegistryBuilder`
   registries do; an entry a mod registers in a vanilla registry before NeoForge's registration events is accepted, as
@@ -2034,12 +2072,49 @@ by the server runs (the colours, screens, key mappings and config screens by the
   and what it built but never registered is dropped at the registries' freeze with an error, where it stopped the
   freeze (all five, server run; HOLD-2). Fabricated's API runs what waits for the initializers once they ran
   (`Fabricated.get().afterEntrypoints`).
-- **Registration order:** a Fabric mod may make its objects first and register them after, in any order, as Fabric
-  lets it: a bucket made before its fluid is registered holds that fluid (all five), and on Forge 47 so do a liquid
-  block made before its fluid and a music disc made before its sound, and a block item registered before its block is
-  that block's item (server run; CORPUS-73). Forge's patches of those constructors, and Forge 47's of a block item's
-  block, looked the object up in its registry and threw: TechReborn's fluids didn't load (seen on Forge 47, 64 and 65)
-  nor Lootr's block items on Forge 47, and what they left registered stopped Forge's snapshot of the registries.
+- **Registration order:** a Fabric mod may make its objects first and register them after, in any order, as Fabric lets
+  it: a bucket made before its fluid is registered holds that fluid (all five), and on Forge 43 and 47 so do a liquid
+  block made before its fluid and a music disc made before its sound, a block item registered before its block is that
+  block's item (server run; CORPUS-73), and an item stack made before its item is registered holds that item (server
+  run; CORPUS-118). Forge's patches of those constructors, and Forge 43's and 47's of a block item's block, looked the
+  object up in its registry and threw: TechReborn's fluids didn't load (seen on Forge 47, 64 and 65) nor Lootr's block
+  items on Forge 47, Wilder Wild's wandering trader offers failed its main entrypoint on Forge 43, and what they left
+  registered stopped Forge's snapshot of the registries or, on Forge 43, the advanced corpus server and client.
+- **The registries open for the main entrypoints (Forge 43):** every registry Forge manages for vanilla is open while
+  the Fabric mods' main entrypoints run, those under 1.19.2's built-in registries' root too, which adds `worldgen/biome`
+  (Forge's own registries and other mods' stay frozen): a biome a Fabric mod registers into the built-in biome registry,
+  as BCLib's biome API registers BetterNether's and BetterEnd's, is registered (server run; CORPUS-119). Forge 43
+  manages that registry, and both mods' main entrypoints failed on its lock.
+- **Vanilla's item property methods (Forge 43):** vanilla's `ItemProperties.registerGeneric` and `register` taking a
+  clamped property function, which Forge 43 replaced with its own, are put back for Fabric API 0.77's object builder,
+  and are public, as Fabric API's transitive access widener makes vanilla's: a Fabric mod's own call registers its item
+  property (client run; CORPUS-117). Create's, Tech Reborn's, Modern Industrialization's, Moonlight's, Traveler's
+  Backpack's, Enhanced Block Entities' and Better Combat's client entrypoints failed on them.
+- **A biome source's possible biomes (Forge 43):** a Fabric mod reading or replacing vanilla's set of a biome source's
+  possible biomes, which Forge 43 keeps as a supplier of its own, goes through the in-game mod's bridge of the set, and
+  the source then gives what it wrote (server run; CORPUS-125): FrozenLib's, in Wilder Wild, stopped the server with
+  `NoSuchFieldError` as it was made. What the bridge reads is the set the game reads, an End source's custom biomes too,
+  which Fabric API's biome module puts into that set itself at each read where it lacks them, so a change in place and
+  a set written read back as on Fabric, a set written before the game first reads it is the one the game reads, and a
+  later read leaves the set as it is; a mod's override of `possibleBiomes()`, or a hook of it, reading the set reads it
+  without calling the method again (server run). A mixin's `@Shadow` of the set reads and writes it through the bridge
+  as well: TerraBlender 2.0 appends its regions' biomes so (CORPUS-123).
+- **The data pack registries (Forge 43):** a Fabric mod's mixin replacing vanilla's map of the data pack registries with
+  a copy, as BCLib 2.1's does to add its surface rules' registry, keeps the data pack registries Forge and Forge mods
+  add to that map later: Forge's own map gets the mod's entries, and the field keeps Forge's view of it (server run;
+  CORPUS-128). The copy left out Forge's `forge:biome_modifier`, so BCLib, BetterNether and BetterEnd couldn't make a
+  world. A map that removes or replaces one of the registries stays as the mod made it.
+- **A mixin's shadow of a field Forge retyped (Forge 43 and 47):** a Fabric mod's mixin shadowing a field Forge gave
+  another type, which the in-game mod bridges, reads and writes the field through the bridge, as the mod's own code
+  does: Friends and Foes' mixin puts its particles' providers into Forge's map by raw id, which a Forge 43 client
+  otherwise stopped on ("Redundant texture list for particle friendsandfoes:totem_of_freezing"; client run, CORPUS-123).
+  Where the bridge gives a stand-in of Forge's value (the particle providers by raw id), or a map, a collection, an
+  iterable, an iterator or a stream, which may be one, a mixin's read of it is taken for a call that uses it at once (a
+  lookup, a put or a removal, `computeIfAbsent`, `compute`, `computeIfPresent`, `merge`, `putAll`, `clear`, a count, a
+  membership test, `forEach`, a pass over its values or keys, a copy of them, a stream of them ended within the call);
+  where the mixin hands what it reads on, keeps a view of it past the call, or asks for its entries, whose `setValue`
+  the stand-in refuses, the mixin stays left out, the report saying why: Fabric API's registry sync hands the providers
+  to its tracker, which would re-key them as raw ids are remapped, where Forge's map by id needs none.
 - **Registry aliases:** an old name a Fabric mod keeps for a renamed entry with Fabric API's `FabricRegistry.addAlias`
   names that entry in the registries Forge manages, in their lookups by name and by key (which a data pack's references
   go through) and in Forge's own registry, its snapshots and its sync to clients (all five, with Fabric API; server
@@ -2469,10 +2544,12 @@ instead.
 - **Forge 47's interface mixins.** Its Mixin (0.8.5) applies no injector in an interface mixin. Fabricated applies these
   there itself, as Mixin applies them on Forge 52 and 61 to 66 (INTERFACE-1, INTERFACE-2): an `@Inject` at `HEAD`,
   `RETURN`, `TAIL`, a call or a field access, capturing locals or not; a `@Redirect` and MixinExtras' `@WrapOperation`
-  of a call; a `@ModifyConstant`; each with the target's parameters and MixinExtras' `@Local` where Mixin takes them.
-  The oxidizable blocks registry's (the test mod's pair is in vanilla's oxidation map), `TooltipComponentCallback`'s,
-  and Origins', owo-lib's, Carpet's, ServerCore's and Wilder Wild's hooks of this kind apply, and the test mod's
-  interface mixin checks each kind (server run). Other injectors in an interface mixin (`@ModifyVariable`, `@ModifyArg`,
+  of a call; a `@ModifyArg` of a call's argument, given that argument or all the call's arguments; a `@ModifyConstant`;
+  each with the target's parameters and MixinExtras' `@Local` where Mixin takes them. The oxidizable blocks registry's
+  (the test mod's pair is in vanilla's oxidation map), `TooltipComponentCallback`'s, and Origins', owo-lib's, Carpet's,
+  ServerCore's, Wilder Wild's and BCLib 2.1's hooks of this kind apply (BCLib adds its data pack registry of surface
+  rules so, which a world with BCLib, BetterNether or BetterEnd needs; CORPUS-126), and the test mod's interface mixin
+  checks each kind (server run). Other injectors in an interface mixin (`@ModifyVariable`, `@ModifyArgs`,
   `@ModifyReturnValue`, `@ModifyExpressionValue`...), slices, `@Coerce`, `@Share`, a `@Local` taken by name and a class
   constant a cast or an instanceof check names are left out there, as is a second `@Redirect` of a call one already
   replaces, at that call; a `@WrapOperation` wraps it, as MixinExtras chains them. Fabric API's recipe remainder hook is
@@ -2572,6 +2649,38 @@ instead.
   types), and the mod is marked as failed. On Fabric and NeoForge they are two entries. Use NeoForge, or the mod's
   Forge build (REG-13).
 
+- **An entry of Forge's own a Fabric mod registers (Forge 1.19.2).** Fabricated runs the Fabric mods' main entrypoints
+  in the registry event after the attributes', before Forge registers its own entries in later registries' events. A
+  Fabric mod registering one of Forge's own entries there stops the game before its world as Forge registers it again,
+  Fabric API's registry sync refusing it: Forge's loading error says "Attempted to register ID ... at different raw
+  IDs", and Fabricated's diagnostics block (in the log and the crash report) and the report's *Registries* section say
+  it is this known limit and name the Fabric mod whose code registered the entry, with the class, and the entrypoint
+  that ran where it is another mod's (or, where the code isn't shown, the mod whose entrypoint ran), and for a nested
+  jar the mod that bundles it, whose Forge build to use. Porting Lib's loot module for 1.19.2, in Create 0.5's Fabric
+  build, registers `forge:loot_table_id`: the stop names Porting Lib Base, whose jar in Create's serves the loot
+  module's classes, and Porting Lib Loot's main entrypoint, and says to use Create's Forge build on Forge 1.19.2;
+  Porting Lib for 1.20.1 registers no such entry (CORPUS-121).
+- **Mixin plugins and the language adapters (Forge 1.19.2).** Forge 43 hands Mixin the mods' files in its discovery's
+  order, where Forge 47 to 66 hand them sorted, so some Fabric mods' mixin config plugins load before Fabricated's,
+  which creates the Fabric mods' language adapters: an adapter a mod declares to run code before Mixin starts runs
+  after those plugins. No mod is known to be affected (CORPUS-122).
+- **A write of a field Forge retyped, which no bridge sets.** The in-game mod's bridges of the brewing mix's `from` and
+  `to` and of the particle providers (Forge 43, 47 and 52) and of a mob bucket's entity type (Forge 43 to 66) only get
+  the value. A Fabric mod's own write of one of those fields throws `NoSuchFieldError` where it runs (from an
+  entrypoint, the mod is marked failed and the game goes on without it; elsewhere it fails as any error in that code
+  does), and a mixin writing one is left out, the report saying why (CORPUS-125, CORPUS-123).
+- **Better Combat beside First-person Model on a dedicated server (Forge 1.19.2).** Better Combat 1.7's check for
+  First-person Model fails its main entrypoint on a dedicated server, as on Fabric, where the server then stops at
+  startup: Fabricated marks the mod failed and the server goes on without its main entrypoint ("parts of it may not
+  work"), the line saying it is the mod's own. Leave First-person Model, a client mod, off the server (CORPUS-120).
+- **MoreCulling 0.17 on a client (Forge 1.19.2).** The client stops during its first resource reload. Forge rebuilds the
+  block states' caches as mod loading completes, inside that reload and before the block models are baked, and
+  MoreCulling's culling shape hook there asks the block renderer for a model it hasn't got yet (`NullPointerException`);
+  the reload fails, and the client stops as Forge runs mod loading's last stages again ("NetworkDirection Channel
+  {forge:split} already registered"). The diagnostics block, in the log and the crash report, names MoreCulling. On
+  Fabric the caches are rebuilt before the block renderer exists and after the models are baked, never in between.
+  MoreCulling 0.24 loads on Forge 1.20.1 (CORPUS-129).
+
 ## Troubleshooting: the diagnostics block
 
 When the game stops on an error a Fabric mod is involved in, Fabricated writes one block, on every loader and version:
@@ -2589,7 +2698,9 @@ Fabricated:  leaves this mixin out from the next launch (logs/fabric-bridge-repo
   involved, each has its own lines, the most likely culprit first, at most three.
 - **Mixin**: the mod's mixin that failed as Mixin applied it, as `<config>:<mixin>`, as `skipMixins` takes it, and the
   game class Mixin was applying it to, where Mixin said. **Class** instead: the first frame of the stack trace in the
-  mod's own classes (on NeoForge, a handler Mixin merged into a game class counts as the mod's).
+  mod's own classes (a handler Mixin merged into a game class counts as the mod's). **Registered** (Forge 1.19.2), with
+  **Class** where it is shown: an entry of Forge's own that the mod's code registered, which stopped the game as Forge
+  registered it again (*Unsupported on Forge*, CORPUS-121).
 - **Loader**: NeoForge or Forge and its build, Minecraft's version and Fabricated's.
 - **Fabricated**: what it does about it. A mixin is left out from the next launch, and the next report says so, with the
   same block, under *Mixins left out (they failed as Mixin applied them in the last launch)*; it is tried again once the
@@ -2620,8 +2731,8 @@ Modrinth in CI (never redistributed):
 - **Sodium and Iris for NeoForge** with Fabric API and the renderer test mod: gated on 26.x, with and without CI's
   shader pack, and Sodium alone on 1.21.11 (see *Renderer mods*). Their Fabric builds load by default and are gated on
   every version, with and without the shader pack. Sodium Extra and Reese's Sodium Options (Fabric addons) next to
-  Sodium for NeoForge: gated on 26.1.2 and 26.2; informational on 26.3, where their builds ask for a newer Sodium than
-  the one CI pins.
+  the Sodium for NeoForge they ask for (0.9.4, where Iris 1.11.4 for 26.1.2 and 26.2 names 0.9.2): gated on 26.1.2 and
+  26.2; informational on 26.3.
 - **Continuity** (connected textures through Fabric's renderer API, with its default resource pack): gated on every
   version it has a build for; its connected textures reach a chunk section.
 - **Forgified Fabric API's renderer** beside Fabricated's seams, where Modrinth has a build of it (1.21.1, 26.1.2 and
@@ -2630,6 +2741,10 @@ Modrinth in CI (never redistributed):
   plugins declared the Fabric way: gated. Each creates and calls its plugin on every version (WTHIT has no 26.3 build).
 - **OneConfig and PolyPlus** (Fabric only), gated where Modrinth has builds for the version (every version since
   v0.6.0-beta): the client reaches its world with no Fabric mod disabled. Their nested
-  Kotlin, Compose and MixinSquared jars split packages between jars, which Fabricated now serves from one module.
+  Kotlin, Compose and MixinSquared jars split packages between jars, which Fabricated now serves from one module, and
+  the UI bridges OneConfig 1.8.0's jar declares, whose classes its nested jar holds, are declared by the module that
+  has them (PKG-6).
+  CI uses vanilla's world screens with PolyPlus (its config's `customWorlds` and `customConnecting` off), because
+  mc-runtime-test drives vanilla's world creation: PolyPlus's own world and connecting screens aren't exercised.
 
 To report a result for another mod, see [CONTRIBUTING.md](../CONTRIBUTING.md#reporting-a-compatibility-result).

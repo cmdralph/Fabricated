@@ -107,10 +107,10 @@ another mod's module answers logs `<check> SKIPPED: <why>`) and adds the run to 
 only the checks naming the run, `none`: informational); an informational run becomes a gate once it held on two
 extended runs in a row (CI-1). A platform or version a check doesn't apply to has its reason in the row's `why_not`,
 which the support matrix shows. A version's CI pins are in its folder: the loader in `gradle.properties`, Fabric API in
-its `fabric-api-plan.json`, the plugin hosts and the Sodium and Iris pairs in `ci_plugin_hosts`, `ci_renderers` and
-`ci_fabric_renderers`. The caches: Gradle's home per version, keyed by the build files (setup-gradle); each loader
-version's server and client install; the pinned downloads (Fabric API, the pinned Modrinth builds, HeadlessMC,
-mc-runtime-test). Only pushes to the base branches write them, everything else reads them, and the release builds
+its `fabric-api-plan.json`, the plugin hosts, the Sodium and Iris pairs and Sodium with its Fabric addons in
+`ci_plugin_hosts`, `ci_renderers`, `ci_fabric_renderers` and `ci_sodium_addons`. The caches: Gradle's home per version, keyed by the build files (setup-gradle); each loader
+version's server and client install; the pinned downloads (Fabric API, the pinned Modrinth builds but the Sodium addons',
+HeadlessMC, mc-runtime-test). Only pushes to the base branches write them, everything else reads them, and the release builds
 from an empty Gradle home.
 
 **What CI proves, per version** (`ci/runs.tsv`, `ci/checks.tsv`):
@@ -337,8 +337,12 @@ breaking overlay) through Fabric's renderer. On NeoForge that would drop level-a
    module sits in a nested holder class. Mixins that name them go in their own config, registered in the in-game mod's
    `neoforge.mods.toml` with `requiredMods` set to the module's NeoForge id (`fabricated-renderer.mixins.json`).
 7. **New hot-path code needs an allocation assertion.** For Minecraft-independent code, a `core` unit test measures
-   `com.sun.management.ThreadMXBean#getThreadAllocatedBytes` around a warmed-up loop and asserts zero. For code that
-   only runs in the game, the CI client run is the test, and the allocation argument goes in the commit message
+   `com.sun.management.ThreadMXBean#getThreadAllocatedBytes` around a warmed-up loop and asserts zero. Where the zero
+   is the compiled code's (C2's escape analysis takes out an iterator or a box the interpreter and C1's code make), the
+   loop is a method of its own, warmed up by calls of it and measured in one call, and the test is tagged `allocation`:
+   core's `allocationTest` task (part of `check`) runs those alone with `-Xbatch`, which makes each compile as its
+   method's calls reach the threshold, so the warm-up leaves the method compiled however loaded the machine is. For code
+   that only runs in the game, the CI client run is the test, and the allocation argument goes in the commit message
    (which call allocates nothing, and why).
 
 ## Mixin conventions

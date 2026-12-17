@@ -3,6 +3,248 @@
 What changed, and how it was verified, newest first. What is open and what comes next is in
 [`roadmap.md`](roadmap.md); this file is the history.
 
+## 2026-12-17: the 1.19.2 batch's review: hostile mods checked in bounded time, shadows another class of the mod may use (CORPUS-123, CORPUS-125, SEC-12)
+
+- **CORPUS-123**, more: a mixin's shadow of a field the platform retyped is not pointed at Fabricated's bridge where
+  another class of the mod names the mixin (one nested in it, or a mixin extending it, whichever config lists it or
+  plugin adds it), as that class may read the field too and would find none. The mixin stays left out, the report naming
+  the other class. No mod is known to have it.
+- **SEC-12**, for the shadows' check and repair, and for a mod's reads and writes of a retyped or private field: a
+  mixin's class is no longer read again for each shadow its target lacks (201 s for 8,000 of them), what a mixin does
+  with a value it reads through a bridge is followed in bounded time (88 s for one method before), a class's fields are
+  no longer listed again at each use of one (5.5 s for 10,000 uses in a class of 10,000 fields), and a long field name
+  no longer takes long at each use (18 s for 130,000). The first two came with this batch.
+- **Verified:** core's tests, the new ones failing before, and NeoForge 1.21.1's server part. No mod's shadow was pointed
+  at a bridge in a game since.
+
+## 2026-12-16: Essential 1.5.3 no longer crashes the client on Minecraft 1.21.1 and 1.21.11 (PRE-38)
+
+- **PRE-38** (P0 for clients with Essential 1.5.3), fixed: its refmap limits how many members each field reference may
+  match (`field_33816{,1}:Ljava/util/List;`). Pre-flight read that as a pattern naming no field and left out the
+  accessors reading one, so the game crashed as it opened its first screen (`NoSuchMethodError: ... getDrawables()`).
+  The name before the limit is now read, as Mixin reads it, and so is the descriptor after it where the runtime names
+  apart what Intermediary names alike (REMAP-5). The descriptor's pattern no longer reads a hostile string again from
+  each of its members (SEC-12): 125,000 characters of them took over 3 seconds.
+- **CI-16** (CI only), fixed: the extended client with Sodium's Fabric addons takes builds pinned together
+  (`ci_sodium_addons`), Sodium 0.9.4 among them. It took the addons' newest builds beside the Sodium pinned
+  with Iris, 0.9.2, which those released on 2026-12-08 and 2026-12-09 refuse.
+- **Verified:** core's tests, three of which failed before, and CI's script tests. Remapping and pre-flight of
+  Essential 1.5.3's jar against NeoForge 21.11.45's patched client leave out none of its accessors, where 33 findings
+  left them out before, and change no other finding. In the extended run 49913442093, `client-essential` and
+  `client-essential-first` pass on all five NeoForge versions, and `client-sodium-addons` on 26.1.2, 26.2 and 26.3. No
+  Forge client has run Essential 1.5.3.
+
+## 2026-12-07: ImmediatelyFast's access widener on Forge 43, members Minecraft ships under their official names, members the platforms name apart (CORPUS-130, REMAP-7)
+
+- **CORPUS-130** (P0 on Forge 43 clients with ImmediatelyFast 1.4), fixed: a Fabric mod's access widener or class
+  tweaker line naming a member by the official name Minecraft ships it under, which Forge renames, applies to that
+  member. Such lines were left out, the report saying the member didn't exist: on Forge 1.19.2 those for the members of
+  the rendering classes Minecraft ships unobfuscated (`com.mojang.blaze3d`), and on Forge 1.19.2 and 1.20.1 those for
+  the methods Minecraft keeps under their official names (a functional interface's `create` or `codec`). ImmediatelyFast
+  1.4's lines opening `GlStateManager.BLEND`, `DEPTH` and `RenderSystem.shaderLightDirections` apply, where its read of
+  `BLEND` crashed the client as it drew its first frame in a world (`IllegalAccessError`); UNVERIFIED in game. On
+  Forge 1.19.2 and 1.20.1 a line making a method Minecraft keeps under its official name extendable (a dispenser
+  behaviour's `dispense`) lets a mod's class override it. A line naming a member the class inherits is still left out,
+  as Fabric's widener changes only the class's own, the report naming the member as the line does. On NeoForge and
+  Forge 52 and 61 to 66, whose games keep the official names, those lines apply as before.
+- **REMAP-7** (P1), fixed: a Fabric mod's access widener or class tweaker line naming a member by an Intermediary name
+  that the platform's names give to more than one member applies to the line's member. Such lines were left out, the
+  report saying the member didn't exist: on NeoForge 1.21.1, 16 such members, among them `ServerLevel.sleepStatus` and
+  `ServerPlayer.textFilteringEnabled`; on Forge 1.19.2 and 1.20.1, 89 and 101, among them the records' fields and
+  their accessors. A line naming such a method on a class overriding it applies to the override, and a line naming a
+  member its class hasn't got is still left out, also where the class has a member of the name another class gives
+  it. No mod is known to have hit it; a line naming a method is UNVERIFIED in game.
+- **Verified:** core's tests, the pipeline test failing without each change, CI's script tests and the mixin inventory
+  on `main` and `forge-legacy`; Forge 43's server part, whose check of the test mod's widener opening a field failed
+  without the change (`IllegalAccessError`) and passes with it; Forge 43's and 47's, whose check of the test mod's
+  class overriding the method its widener makes extendable failed without the change (`IncompatibleClassChangeError`)
+  and passes with it; NeoForge 1.21.1's, Forge 43's and 47's, whose check of the test mod's widener opening a field by
+  an Intermediary name the platform gives apart per owner failed without the change (`IllegalAccessError`) and passes
+  with it; their reports otherwise as before (local runs). No member line of Fabric API 0.77's or 0.92's access
+  wideners names a member Forge renames from its official name. In MCPConfig's 1.19.2 jar of the client's and the
+  server's classes in Forge 43's names, every member a widener line can name, by its official or its Intermediary
+  name, takes the name that jar declares; ImmediatelyFast 1.4's lines all name members of that jar.
+
+## 2026-12-01: BCLib's worlds on Forge 43, MoreCulling's known limit, and the stop naming whose code registered Forge's entry (CORPUS-121, CORPUS-128, CORPUS-129)
+
+- **CORPUS-128** (P0 on Forge 43 with BCLib 2.1), fixed: a Fabric mod's mixin replacing vanilla's map of the data pack
+  registries with a copy, as BCLib 2.1's does to add its surface rules' registry, keeps the data pack registries Forge
+  and Forge mods add later. New worlds failed with "Missing registry: ResourceKey[minecraft:root /
+  forge:biome_modifier]"; BCLib, BetterNether and BetterEnd now make their world on Forge 43. A mod's map that removes
+  or replaces one of the registries stays as the mod made it.
+- **CORPUS-129**, a known limit on Forge 1.19.2: MoreCulling 0.17's Fabric build stops the client during its first
+  resource reload, where Forge rebuilds the block states' caches before the block models are baked and MoreCulling's
+  culling shape hook finds no model. The diagnostics block, in the log and the crash report, names MoreCulling, where
+  Forge's error named no mod. MoreCulling's Fabric build is left out of Forge 43's client corpus run.
+- **CORPUS-121**, the stop as Forge registers its own entry again: it names the Fabric mod whose code registered the
+  entry, with the class, and the entrypoint that ran where that is another mod's; for a nested jar it names the mod that
+  bundles it, whose Forge build to use. With Create 0.5's Fabric build it names Porting Lib Base, in Create's jar, and
+  Porting Lib Loot's main entrypoint, and says to use Create's Forge build, where it said to use the Forge build of
+  Porting Lib Loot, which has none. Where the code isn't shown, it says the entry was registered while the mod's
+  entrypoint ran.
+- **CORPUS-125**, more: Forge 43's bridge of a biome source's possible biomes no longer calls `possibleBiomes()`, so a
+  mod overriding that method to read the set, or hooking it, no longer overflows the stack; an End source's custom
+  biomes are in one set, so a change in place and a set written read back as on Fabric, and a set a mod writes before
+  the game first reads it is the one the game reads, the custom biomes put into it; a later read leaves the set as it
+  is.
+- **CORPUS-123**, more: where a getter-only bridge gives a stand-in, which the in-game mod marks as one (Forge 43's,
+  47's and 52's particle providers by raw id), or gives a map, a collection, an iterable, an iterator or a stream,
+  marked or not, a mixin's read of it is taken where the call uses it at once: an element's lookup or change,
+  `computeIfAbsent`, `compute`, `computeIfPresent`, `merge`, `putAll` and `clear`, a count, a membership test,
+  `forEach`, a pass over its values or keys, a copy of them into one of the JDK's collections or maps, or a stream of
+  them ended within the call. A mixin keeping a view, an iterator or a stream of what it reads past the call, writing
+  through a view, asking for its entries (whose `setValue` the particle providers refuse, where vanilla's map takes it)
+  or calling `replaceAll` is left out, the report saying why; so is one keeping a view of a map a bridge gives unmarked,
+  where the map may be the platform's own. Where the bridge gives the platform's own object of another type (a mob
+  bucket's entity type, a brewing mix's potion or item), any call on it is taken.
+- **CORPUS-127**, the corpus runs: a build CI pins (the Sodium and Iris pairs) stays where a dependent asks for another,
+  and a release date that isn't a string no longer stops the fetch. **CORPUS-120**, the report: an entrypoint's failure
+  is described where the mapping table fails to load.
+- **Open on Forge 43** (`roadmap.md`): ImmediatelyFast 1.4's Fabric build crashes the client as it draws its first frame
+  in a world, its access widener's entries for the game's unobfuscated rendering classes left out (CORPUS-130); the
+  advanced corpus's client is disconnected as it joins its world (CORPUS-131).
+- **Verified:** core's tests, CI's script tests and the mixin inventory on `main` and `forge-legacy`, the new tests of
+  the stop's line failing with the frames unread and without the bundling mod; Forge 43's server part, whose data pack
+  registries check failed without CORPUS-128's change, and whose possible biomes checks failed without CORPUS-125's (the
+  reentry check catching the `StackOverflowError`, the End source's change in place and set written not reading back);
+  Forge 43's corpus runs (local): the advanced corpus server, and the advanced client's integrated server, make their
+  world with BCLib, BetterNether and BetterEnd, the client corpus without MoreCulling gets past its resource reload into
+  its world (failed checks from 41 to 10), and with Create's Fabric build kept the stop names Porting Lib Base, in
+  Create's jar, Porting Lib Loot's entrypoint and Create's Forge build.
+
+## 2026-11-20: Forge 43's corpus, again: an interface mixin's @ModifyArg, a mixin's shadow of a field Forge retyped, the stop as Forge registers its own entry again, the corpus's dependencies (CORPUS-121, CORPUS-123, CORPUS-126, CORPUS-127)
+
+- **CORPUS-126** (P0 on Forge 43 with BCLib 2.1), fixed: a `@ModifyArg` in an interface mixin applies where the
+  running Mixin applies no injector in an interface mixin (SpongePowered's 0.8.5, on Forge 43 and 47), as Mixin's own
+  `@ModifyArg` would: BCLib's mixin adding its data pack registry of surface rules was left out, and a world couldn't
+  be made with BCLib, BetterNether or BetterEnd. A `@ModifyArgs` there is still left out.
+- **CORPUS-123** (P0 on Forge 43 clients with Friends and Foes, P1 with TerraBlender 2.0), fixed: a Fabric mod's
+  mixin shadowing a field Forge retyped, which the in-game mod bridges, reads and writes it through the bridge where
+  that means what it meant on vanilla's field. TerraBlender 2.0 loads on Forge 43, and Friends and Foes' particles are
+  registered there, where the client stopped loading its resources. Where the bridge gives a stand-in of Forge's value
+  and the mixin hands what it reads on, as Fabric API's registry sync does with the particle providers, the mixin stays
+  left out, the report saying why.
+- **CORPUS-121**, a known limit on Forge 1.19.2: where a Fabric mod's entrypoint registered an entry of Forge's own
+  and the game stops as Forge registers it again, the diagnostics block and the report name the mod and say so. Create
+  0.5's Fabric build, whose Porting Lib registers `forge:loot_table_id`, is left out of Forge 43's corpus runs; use
+  Create's Forge build there.
+- **CORPUS-122** is a known limit (P3): no mod is known to be affected by Forge 43 loading some mixin plugins before
+  the language adapters are created.
+- **CORPUS-127**, the corpus runs: where Fabric mods ask for different builds of a dependency, the one published last
+  is fetched, so Better Mineshafts gets the YUNG's API it needs on Forge 43.
+- **CORPUS-120**, the report: a game class's Intermediary name the game couldn't find is said to be the mod's own
+  only on a dedicated server, for a client class; elsewhere the line says it may be Fabricated's remapping miss and
+  points to the report.
+- **CORPUS-125**, more: a Fabric mod's read or write of a biome source's possible biomes through its own subclass,
+  from another of its classes, goes through the bridge too, and the set it reads is what the game reads, an End
+  source's custom biomes too. The bridges of the brewing mix, the particle providers and a mob bucket's type only
+  get their value: a mod's write of one still fails.
+- **Open on Forge 43** (`roadmap.md`): a world still can't be made with BCLib 2.1, its map of the data pack
+  registries leaving out Forge's own (CORPUS-128); MoreCulling 0.17 stops a client at its first resource reload
+  (CORPUS-129).
+- **Verified:** core's tests (836), CI's script tests and the mixin inventory on `main` and `forge-legacy`; Forge 43's
+  server, client and mods parts, with new checks of an interface mixin's `@ModifyArg`, a mixin's shadow of the particle
+  providers, an End source's possible biomes and the plain client's new world, each failing without its change; Forge
+  43's corpus runs before and after (local): the main corpus server's failed checks went from 70 to 2, the advanced
+  server and client load TerraBlender, Better Mineshafts and BCLib's surface rules mixin, and with Create's Fabric build
+  kept the stop names Porting Lib Loot; Forge 47's server part and advanced corpus server, and NeoForge 1.21.1's server
+  part and corpus server, left out the same mixins as their bases.
+
+## 2026-11-19: Forge 43's first corpus runs: item stacks of items registered later, 1.19.2's built-in biome registry, a biome source's possible biomes and vanilla's item property methods (CORPUS-117 to CORPUS-120, CORPUS-125)
+
+- **CORPUS-118** (P0 on Forge 43 with Wilder Wild), fixed: on Forge 43 and 47 an item stack made of an item not
+  registered yet holds that item, as vanilla's does, where Forge's patch of the stack looked the item up and threw.
+  Wilder Wild's wandering trader offers name block items it registers later, so its main entrypoint failed on Forge 43,
+  and what it had registered stopped the advanced corpus server and client.
+- **CORPUS-119** (P1), fixed: on Forge 43 a Fabric mod's main entrypoint can register into 1.19.2's built-in biome
+  registry, which Forge manages and kept locked while the entrypoints ran: BetterNether's and BetterEnd's biomes,
+  registered through BCLib's biome API, failed both mods.
+- **CORPUS-125** (P0 on Forge 43 with Wilder Wild), fixed: a Fabric mod's own read or write of a biome source's
+  possible biomes, vanilla's set, which Forge 43 keeps as a supplier of its own, goes through a bridge of the set in
+  Fabricated's in-game mod. FrozenLib, in Wilder Wild, replaces that set as the server is made, which stopped it with
+  `NoSuchFieldError`. On every platform, a Fabric mod's write of a field the platform retyped now calls the in-game
+  mod's bridge setter where it has one, as its reads already called the getter.
+- **CORPUS-117** (P1), fixed: on Forge 43 vanilla's `ItemProperties` methods taking a clamped property function, which
+  Fabricated puts back where Forge replaced them, are public, as Fabric API 0.77's transitive access widener makes
+  vanilla's for every mod. Create's, Tech Reborn's, Modern Industrialization's, Moonlight's, Traveler's Backpack's,
+  Enhanced Block Entities' and Better Combat's entrypoints failed calling them.
+- **CORPUS-120**, the report: an entrypoint failing on a game class the game hasn't got, named by Intermediary (a
+  client class on a dedicated server), is said to be the mod's own, as it fails so on Fabric too. Better Combat's main
+  entrypoint fails so on a server beside First-person Model.
+- **Open on Forge 43** then (how each ended is the next entry, 2026-11-20): Create's Fabric build for 1.19.2 stops the
+  game, its Porting Lib registering Forge's own `forge:loot_table_id` (CORPUS-121; use Create's Forge build); a world
+  can't be made with BCLib 2.1, its registry of surface rules added by a `@ModifyArg` in an interface mixin, which
+  Fabricated doesn't apply on Forge 43 (CORPUS-126); Friends and Foes' Fabric build stops the client loading its
+  particles and TerraBlender 2.0's stays disabled, their mixins shadowing fields Forge keeps otherwise (CORPUS-123; use
+  their Forge builds); some Fabric mods' mixin plugins load before Fabricated creates the language adapters, as Forge 43
+  hands Mixin the mods' files unsorted (CORPUS-122). Forge's event bus logging misses for javassist's classes is noise
+  (CORPUS-124).
+- **Verified:** core's tests, CI's script tests and the mixin inventory on `main` and `forge-legacy`; Forge 43's server,
+  client and mods parts, with new checks of an item stack made before its item is registered (Forge 47's server part
+  too), a biome registered into the built-in biome registry, a biome source's possible biomes read and replaced by
+  vanilla's names, and vanilla's item property methods called from a mod's class, each failing without its fix; Forge
+  43's four corpus runs before and after the fixes (local): the advanced server's failed checks went from 60 to 54 and
+  the advanced client's from 41 to 36, Wilder Wild's, BetterNether's and BetterEnd's main entrypoints and seven mods'
+  client entrypoints no longer failing, while the main corpus server and client still stop on CORPUS-121; without Create
+  the main corpus server reaches its world with only the language adapter check failing (CORPUS-122).
+
+## 2026-11-19: OneConfig 1.8.0's UI works on NeoForge: a service a Fabric jar declares with another jar's classes (PKG-6)
+
+- **PKG-6** (P0 for clients with OneConfig 1.8.0), fixed: OneConfig 1.8.0's jar declares its UI bridges as services
+  whose classes are in a jar it nests. A Java module can only declare the service providers it has, and those
+  declarations were left out, so OneConfig found none of its bridges, and its screens, PolyPlus's main menu and world
+  creation screen among them, failed every frame. The module holding a service's classes now declares it, whichever of
+  the jars comes first, where each class is served from one of the mod's own jars (any of those nested with it), or one
+  of them has it byte for byte, whichever mod's module serves it: a jar's file goes with the package it gives up to
+  another mod's module, as on Fabric's class path. A service file naming a class no Fabric mod has, or classes of
+  several mods, is still left out, and the report says why; so is one the platform would read otherwise than Fabric does
+  (not named as a class in a package, a line naming no class, and on NeoForge 21.1 a class name with a comment after it
+  or bytes that aren't UTF-8), one naming a class served from another mod's jar with other bytes, and two jars' files of
+  one service naming other providers.
+- **PKG-7** (P3, no case seen), fixed: a service file going with a package its jar gave up to another jar's module is
+  placed the same way, by where its classes are, so one naming a class no jar has is left out. No service file disables
+  its mod any more: where its providers can't be declared together, it is left out and the mod loads.
+- **PKG-8** (P0 where it applies, no mod seen), fixed: a Fabric jar's own service file with a comment after a class
+  name, which ServiceLoader on Fabric reads as the class name, stopped the game on NeoForge 21.1, whose module reader
+  takes the whole line as the name; one whose bytes aren't all UTF-8, which ServiceLoader reads with replacement, made
+  Forge 52 and later refuse the mod; and one named without a package that lists a provider stopped every platform.
+  NeoForge 21.1 now leaves out such an own file, so that the mod loads without that service; NeoForge 21.11 and later
+  leave out one not named as a class in a package; on Forge the module declares each file as ServiceLoader reads it, in
+  its order, a line or a file not naming a class left out, and a file of other bytes left out of the module with its
+  providers declared all the same. The report says so for each. A jar of the mods folder is read by the platform's own
+  discovery first, a known limit: on Forge 43 and 47 it stops on a comment after a class name, bytes that aren't UTF-8,
+  a name not a class's in a file that lists a provider, or a line naming no class; on Forge 52 and 61 to 66 on a name
+  not a class's in a file that lists a provider, or a line naming no class, and bytes that aren't UTF-8 end its early
+  discovery; on NeoForge 21.1 bytes that aren't UTF-8 stop it, its early window showing "Failed to initialize the mod
+  loading system and display". None of these name the jar outside a stack trace, and there is no crash report or
+  Fabricated report.
+- **The test mod** nests two jars with the providers of services its own jar declares, one of them in a package of the
+  test mod's own, which ServiceLoader must find in the game (`nested-service`, `split-package-service`, on every
+  platform), and the first has a service file of its own with a comment after its provider's name, which Forge's own
+  discovery doesn't read (`commented-service` on Forge and NeoForge 21.11 and later, `commented-service-left-out` on
+  NeoForge 21.1).
+- **CI's `client-polyfrost` run** gives PolyPlus vanilla's world and connecting screens (its `customWorlds` and
+  `customConnecting` off), as mc-runtime-test creates its world through vanilla's and PolyPlus 2.1.6 and 2.2.0 show
+  world creation in a screen of its own. A run of `ci/runs.tsv` can put a config file the repository holds in
+  `ci/config` in the client's config folder (`config:<file>`, a path from the repository's root; one leading out of
+  `ci/config` stops the run).
+- **Discovery allocates less** on NeoForge 21.11 and later, about 5 MB a launch: the packages of the game's and the
+  mods' jars are read with each folder's name made once (`ModulePackages`), where FML makes it for every file. On
+  NeoForge 26.2 a local server-fapi run allocates 298 to 300 MB, 68 to 69 MB in its cached launch, where it allocated
+  303 to 304 MB and 74 to 75 MB; CI's benchmark had failed there twice, at 10.2% and 10.3% over its baseline. The
+  packages are FML's own over the 215 jars of NeoForge 21.11, 26.2 and 26.3.
+- **Verified:** core's tests (862), CI's script tests and the mixin inventory; each of 42 mutants of the service
+  placement and reading fails a test, and a 43rd changes nothing. The package guard allocates as main's did; the startup
+  benchmark's server-fapi run on NeoForge 1.21.1 allocates 107 to 109 MB in its cached launch against main's 106 (107
+  with main's test mods), the rest the test mod's two nested jars. NeoForge 1.21.1's, Forge 47's and Forge 52's server
+  parts pass, `nested-service` and `split-package-service` among their checks, which failed on NeoForge 1.21.1 without
+  the fix, and NeoForge 1.21.1's corpus server run passes, its left-out mixins as before. NeoForge 1.21.1's server part,
+  which the test mod's own file with a comment stopped before the game started, passes with the nested jar's such file
+  left out (`commented-service-left-out`); NeoForge 1.21.11's server run, Forge 47's server part and Forge 52's find its
+  provider (`commented-service`). OneConfig 1.8.0 on NeoForge 1.21.1 and 1.21.11 finds every bridge and no screen of its
+  fails, and `client-polyfrost` passes on both (46 and 43 checks). On NeoForge 1.21.1's client, a mods-folder jar with a
+  Latin-1 byte in a service file stops the game in NeoForge's early discovery, as the known limit says.
+
 ## 2026-11-19: The v0.6.0-beta.4 release notes and version
 
 - **Fabricated 0.6.0-beta.4** adds Minecraft 1.19.2 on Forge 43, in beta, with Fabric's renderer API and the Fabric

@@ -113,6 +113,7 @@ public final class MappingComposer {
 	private static MappingTable compose(Reader intermediaryTiny, Proguard pg, boolean plain) throws IOException, MappingException {
 		Map<String, String> classes = new HashMap<>();
 		Map<String, Map<String, String>> members = new HashMap<>();
+		Set<String> otherSide = new HashSet<>();
 		// official class → intermediary class, to translate descriptors for qualified keys
 		Map<String, String> officialToIntermediary = new HashMap<>();
 		List<String[]> memberLines = new ArrayList<>();
@@ -136,6 +137,8 @@ public final class MappingComposer {
 						officialToIntermediary.put(p[1], p[2]);
 						String mojang = pg.classes.get(p[1]);
 						if (mojang != null && !mojang.equals(p[2])) classes.put(p[2], mojang);
+						// Intermediary names the merged game's classes; this side's mappings, only its own.
+						if (mojang == null) otherSide.add(p[2]);
 					}
 					case "FIELD", "METHOD" -> {
 						if (p.length < 5) throw new MappingException("Malformed " + p[0] + " line " + lineNo);
@@ -160,7 +163,8 @@ public final class MappingComposer {
 			members.computeIfAbsent(intermediaryName, k -> new HashMap<>())
 					.put(intermediaryOwner + "." + intermediaryName + intermediaryDesc, mojang);
 		}
-		MappingTable table = MappingTable.fromMembers(classes, members).withOverloadedMethods(overloadedMethods(memberLines, pg, officialToIntermediary));
+		MappingTable table = MappingTable.fromMembers(classes, members).withOverloadedMethods(overloadedMethods(memberLines, pg, officialToIntermediary))
+				.withOtherSideClasses(otherSide);
 		if (!plain) return table;
 		Map<String, String> plainMembers = plainMethods(memberLines, pg, officialToIntermediary);
 		plainMembers.putAll(plainFields(memberLines, pg, officialToIntermediary));
