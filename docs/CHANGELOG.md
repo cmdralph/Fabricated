@@ -16,9 +16,9 @@ What changed, and how it was verified, newest first. What is open and what comes
 - **Verified:** the build of every NeoForge and Forge version, core's, the loader API's and the API's tests, CI's script
   tests and the mixin inventory, on every platform branch; a local run of every server scenario on every NeoForge and
   Forge version (2026-12-17). The new check `absent-class` failed without the fix on NeoForge 1.21.1, 1.21.11 and 26.2
-  and on Forge 1.20.1 and 26.3, and on Forge 26.3 with any one of the fix's parts taken out. CI hasn't run it yet, and no
-  client has run in a game with it: that the advanced corpus's clients get past the crash on Forge 26.2 and 26.3 is
-  UNVERIFIED in game until CI's extended run.
+  and on Forge 1.20.1 and 26.3, and on Forge 26.3 with any one of the fix's parts taken out. In
+  CI, the full matrix of all three branches passed, its clients included, and in Forge's extended run 50142849276 the
+  advanced corpus's clients on 26.2 and 26.3, which had stopped on the crash, started and joined a world.
 
 ## 2026-12-17: the 1.19.2 batch's review: hostile mods checked in bounded time, shadows another class of the mod may use (CORPUS-123, CORPUS-125, SEC-12)
 
