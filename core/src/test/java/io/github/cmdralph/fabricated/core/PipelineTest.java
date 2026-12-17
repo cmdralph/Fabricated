@@ -4076,6 +4076,89 @@ class PipelineTest {
 		}
 	}
 
+	/**
+	 * CORPUS-123: another class of the mod may read a mixin's shadow too, naming the mixin or itself as the field's owner,
+	 * and would find no field once the shadow is dropped for Fabricated's bridge. So the mixin is left as it is, and out:
+	 * where a mixin of another config extends it, where one the config's plugin adds does, and where one nested beside it
+	 * in the same class does, whose nest members only the outer class lists. One no other class names is repaired, the
+	 * class it is nested in aside.
+	 */
+	@Test
+	void aShadowAnotherClassOfTheModMayUseIsLeftAsItIs(@TempDir Path game) throws Exception {
+		Map<String, String> minecraft = new HashMap<>();
+		Map<String, String> mod = new HashMap<>();
+		for (String name : List.of("Alone", "Grouped", "Listed", "Plugged", "Nested")) {
+			minecraft.put("net/minecraft/world/" + name + ".java", "package net.minecraft.world; import java.util.Set; public class " + name + " {"
+					+ " public Set<String> fabricated$get$biomes() { return Set.of(); } public void fabricated$set$biomes(Set<String> biomes) { } }");
+			minecraft.put("net/minecraft/world/Sub" + name + ".java", "package net.minecraft.world; public class Sub" + name + " extends " + name + " { }");
+		}
+		String parent = "@org.spongepowered.asm.mixin.Mixin(net.minecraft.world.%1$s.class) %2$s abstract class %1$sMixin {"
+				+ " @org.spongepowered.asm.mixin.Shadow %3$s java.util.Set<String> biomes; public int count() { return biomes.size(); } }";
+		String child = "@org.spongepowered.asm.mixin.Mixin(net.minecraft.world.Sub%1$s.class) %2$s abstract class Sub%1$sMixin extends %1$sMixin {"
+				+ " public int twice() { return 2 * super.biomes.size(); } }";
+		mod.put("com/use/mixin/AloneMixin.java", "package com.use.mixin; " + parent.formatted("Alone", "public", "protected"));
+		for (String name : List.of("Listed", "Plugged")) {
+			mod.put("com/use/mixin/" + name + "Mixin.java", "package com.use.mixin; " + parent.formatted(name, "public", "protected"));
+			mod.put("com/use/mixin/Sub" + name + "Mixin.java", "package com.use.mixin; " + child.formatted(name, "public"));
+		}
+		mod.put("com/use/mixin/Outer.java", "package com.use.mixin; class Outer { " + parent.formatted("Grouped", "static", "private") + " " + parent.formatted("Nested", "static", "private") + " "
+				+ child.formatted("Nested", "static") + " }");
+		Map<String, byte[]> classes = TestSources.compile(game.resolve("src"), TestSources.MIXIN_ANNOTATIONS, minecraft, mod);
+		TestJars jar = TestJars.create().fabricModJson(TestJars.modJson("use-mod", "1.0", "\"mixins\":[\"use.mixins.json\",\"other.mixins.json\"]"))
+				.text("use.mixins.json", "{\"required\":true,\"package\":\"com.use.mixin\",\"plugin\":\"com.use.Plugin\",\"mixins\":[\"AloneMixin\",\"ListedMixin\","
+						+ "\"PluggedMixin\",\"Outer$GroupedMixin\",\"Outer$NestedMixin\",\"Outer$SubNestedMixin\"]}")
+				.text("other.mixins.json", "{\"required\":true,\"package\":\"com.use.mixin\",\"mixins\":[\"SubListedMixin\"]}");
+		Map<String, byte[]> installed = new HashMap<>();
+		classes.forEach((name, data) -> {
+			if (name.startsWith("com/use/")) jar.bytes(name + ".class", data);
+			else if (name.startsWith("net/minecraft/")) installed.put(name, data);
+		});
+
+		Pipeline.Result result = Pipeline.run(input(game, List.of(jar.write(game.resolve("mods/use.jar"))), Namespace.OFFICIAL, installed, null));
+
+		String report = result.report().render();
+		for (String repaired : List.of("AloneMixin", "Outer$GroupedMixin")) {
+			assertTrue(report.contains("com.use.mixin." + repaired + "] @Shadow field biomes is one NeoForge gave another type"), repaired + ": " + report);
+		}
+		for (String[] left : new String[][] {{"ListedMixin", "SubListedMixin"}, {"PluggedMixin", "SubPluggedMixin"}, {"Outer$NestedMixin", "Outer$SubNestedMixin"}}) {
+			assertFalse(report.contains("com.use.mixin." + left[0] + "] @Shadow field biomes is one NeoForge gave another type"), left[0] + ": " + report);
+			assertTrue(report.contains("LEFT_OUT [use.mixins.json com.use.mixin." + left[0] + "] @Shadow field biomes (Ljava/util/Set;) does not exist"),
+					left[0] + ": " + report);
+			assertTrue(report.contains("the mod's class com.use.mixin." + left[1] + ", which names this mixin, may use the field too"), left[0] + ": " + report);
+		}
+	}
+
+	/** CORPUS-123: a multi-release jar's copies of a mixin and of the class it is nested in, for a later Java, are no other classes using its shadow. */
+	@Test
+	void aShadowsMixinIsRepairedInAMultiReleaseJar(@TempDir Path game) throws Exception {
+		MappingTable table = MappingComposer.compose(new StringReader("v1\tofficial\tintermediary\nCLASS\ta\tnet/minecraft/class_1\n"),
+				new StringReader("net.minecraft.world.Other -> a:\n"));
+		String mixin = "@org.spongepowered.asm.mixin.Mixin(net.minecraft.world.Thing.class) public %s abstract class ThingMixin {"
+				+ " @org.spongepowered.asm.mixin.Shadow protected java.util.Set<String> biomes; public int count() { return biomes.size(); } }";
+		Map<String, byte[]> classes = TestSources.compile(game.resolve("src"), TestSources.MIXIN_ANNOTATIONS,
+				Map.of("net/minecraft/world/Thing.java", "package net.minecraft.world; import java.util.Set; public class Thing {"
+						+ " public Set<String> fabricated$get$biomes() { return Set.of(); } public void fabricated$set$biomes(Set<String> biomes) { } }"),
+				Map.of("com/multi/mixin/ThingMixin.java", "package com.multi.mixin; " + mixin.formatted(""),
+						"com/multi/mixin/Outer.java", "package com.multi.mixin; public class Outer { " + mixin.formatted("static") + " }"));
+		TestJars jar = TestJars.create().fabricModJson(TestJars.modJson("multi-mod", "1.0", "\"mixins\":[\"multi.mixins.json\"]"))
+				.text("META-INF/MANIFEST.MF", "Manifest-Version: 1.0\nMulti-Release: true\n\n")
+				.text("multi.mixins.json", "{\"required\":true,\"package\":\"com.multi.mixin\",\"mixins\":[\"ThingMixin\",\"Outer$ThingMixin\"]}");
+		Map<String, byte[]> installed = new HashMap<>();
+		classes.forEach((name, data) -> {
+			if (name.startsWith("com/multi/")) jar.bytes(name + ".class", data).bytes("META-INF/versions/21/" + name + ".class", data);
+			else if (name.startsWith("net/minecraft/")) installed.put(name, data);
+		});
+
+		Pipeline.Result result = Pipeline.run(input(game, List.of(jar.write(game.resolve("mods/multi.jar"))), Namespace.INTERMEDIARY, installed,
+				(cache, path) -> new Pipeline.Mappings(() -> table, "test-hash")));
+
+		String report = result.report().render();
+		for (String repaired : List.of("ThingMixin", "Outer$ThingMixin")) {
+			assertTrue(report.contains("com.multi.mixin." + repaired + "] @Shadow field biomes is one NeoForge gave another type"), repaired + ": " + report);
+		}
+		assertFalse(report.contains("LEFT_OUT"), report);
+	}
+
 	@Test
 	void mixinsAPluginAddsGetTheRepairsOfListedOnes(@TempDir Path game) throws Exception {
 		// As Friends and Foes' plugin adds its CommandsMixin: a @Redirect whose injection point array of one NeoForge

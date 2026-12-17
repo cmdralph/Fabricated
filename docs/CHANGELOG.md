@@ -3,6 +3,20 @@
 What changed, and how it was verified, newest first. What is open and what comes next is in
 [`roadmap.md`](roadmap.md); this file is the history.
 
+## 2026-12-17: the 1.19.2 batch's review: hostile mods checked in bounded time, shadows another class of the mod may use (CORPUS-123, CORPUS-125, SEC-12)
+
+- **CORPUS-123**, more: a mixin's shadow of a field the platform retyped is not pointed at Fabricated's bridge where
+  another class of the mod names the mixin (one nested in it, or a mixin extending it, whichever config lists it or
+  plugin adds it), as that class may read the field too and would find none. The mixin stays left out, the report naming
+  the other class. No mod is known to have it.
+- **SEC-12**, for the shadows' check and repair, and for a mod's reads and writes of a retyped or private field: a
+  mixin's class is no longer read again for each shadow its target lacks (201 s for 8,000 of them), what a mixin does
+  with a value it reads through a bridge is followed in bounded time (88 s for one method before), a class's fields are
+  no longer listed again at each use of one (5.5 s for 10,000 uses in a class of 10,000 fields), and a long field name
+  no longer takes long at each use (18 s for 130,000). The first two came with this batch.
+- **Verified:** core's tests, the new ones failing before, and NeoForge 1.21.1's server part. No mod's shadow was pointed
+  at a bridge in a game since.
+
 ## 2026-12-16: Essential 1.5.3 no longer crashes the client on Minecraft 1.21.1 and 1.21.11 (PRE-38)
 
 - **PRE-38** (P0 for clients with Essential 1.5.3), fixed: its refmap limits how many members each field reference may

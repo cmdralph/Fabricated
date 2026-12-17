@@ -5,9 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -14413,7 +14415,7 @@ class MixinPreflightTest {
 		Map<String, byte[]> classes = TestSources.compile(dir, TestSources.MIXIN_ANNOTATIONS, game, mod);
 		Map<String, byte[]> modClasses = new HashMap<>(classes);
 		MixinConfigFile config = MixinConfigFile.parse(config(true, "AppendMixin", "RegisterMixin", "TrackerMixin", "WriteMixin", "KeysMixin", "NestedMixin"));
-		MixinPreflight preflight = preflight(new ClassIndex(classes::get), modClasses::get, ClassBytesSource.EMPTY, false);
+		MixinPreflight preflight = preflight(new ClassIndex(classes::get), modClasses::get, ClassBytesSource.EMPTY, false).ownClasses(classes.keySet());
 
 		List<PreflightFinding> repairs = new java.util.ArrayList<>();
 		Map<String, byte[]> repaired = preflight.repairs("test.mixins.json", config, Refmap.EMPTY, Set.of(), repairs);
@@ -14438,7 +14440,7 @@ class MixinPreflightTest {
 						+ " field in replace()V (CORPUS-123)."), findings.stream().map(PreflightFinding::suggestion).toList().subList(0, 2));
 		// A view of the stand-in kept, and nested classes that may reach the field, are left out too.
 		assertTrue(findings.get(2).suggestion().contains("the mixin stores a view of what it reads in a field in keep()V"), findings.get(2).suggestion());
-		assertTrue(findings.get(3).suggestion().contains("the mixin's nested classes com.example.mixin.NestedMixin$Inner may use the field too"),
+		assertTrue(findings.get(3).suggestion().contains("the mod's class com.example.mixin.NestedMixin$Inner, which names this mixin, may use the field too"),
 				findings.get(3).suggestion());
 
 		// As Mixin merges them: the mixins' methods, naming their targets, read and write what the platform keeps.
@@ -14452,6 +14454,139 @@ class MixinPreflightTest {
 		Object engine = loader.loadClass("net.minecraft.world.Engine").getConstructor().newInstance();
 		engine.getClass().getMethod("register", int.class, String.class).invoke(engine, 7, " smoke ");
 		assertEquals(Map.of("id7", "smoke"), engine.getClass().getMethod("byId").invoke(engine));
+	}
+
+	/**
+	 * SEC-12: a mixin's class is read no more often for many shadows its target lacks than for one, whether the target has
+	 * a bridge of the field they name or not: the check read it again for each, 200 s for 8,000 in a class of 3 MB.
+	 */
+	@Test
+	void aMixinsClassIsReadAsOftenForManyMissingShadowsAsForOne() throws Exception {
+		assertEquals(readsOfAMixinMissing(1, false), readsOfAMixinMissing(50, false), "no bridge of the fields");
+		assertEquals(readsOfAMixinMissing(1, true), readsOfAMixinMissing(50, true), "all named as one bridged field by the refmap");
+	}
+
+	/** How often the repairs and the check read a mixin with {@code shadows} shadows of fields its target lacks, {@code bridged}: named as one field with a bridge. */
+	private static int readsOfAMixinMissing(int shadows, boolean bridged) throws Exception {
+		ClassNode target = new ClassNode();
+		target.visit(Opcodes.V17, Opcodes.ACC_PUBLIC, "net/minecraft/world/Engine", null, "java/lang/Object", null);
+		MethodNode getter = new MethodNode(Opcodes.ACC_PUBLIC, "fabricated$get$providers", "()Ljava/util/Map;", null, null);
+		getter.visitInsn(Opcodes.ACONST_NULL);
+		getter.visitInsn(Opcodes.ARETURN);
+		getter.visitMaxs(1, 1);
+		target.methods.add(getter);
+		ClassNode mixin = mixinInto("com/example/mixin/ManyMixin", "net/minecraft/world/Engine");
+		StringBuilder refmap = new StringBuilder("{\"mappings\":{\"com/example/mixin/ManyMixin\":{");
+		MethodNode keep = new MethodNode(Opcodes.ACC_PUBLIC, "keep", "()Ljava/util/Map;", null, null);
+		for (int i = 0; i < shadows; i++) {
+			FieldNode field = new FieldNode(Opcodes.ACC_PRIVATE, "f" + i, "Ljava/util/Map;", null, null);
+			field.visibleAnnotations = List.of(new AnnotationNode(MixinNames.SHADOW));
+			mixin.fields.add(field);
+			refmap.append(i == 0 ? "" : ",").append("\"f").append(i).append("\":\"").append(bridged ? "providers" : "other" + i).append(":Ljava/util/Map;\"");
+		}
+		keep.visitVarInsn(Opcodes.ALOAD, 0);
+		keep.visitFieldInsn(Opcodes.GETFIELD, mixin.name, "f0", "Ljava/util/Map;");
+		keep.visitInsn(Opcodes.ARETURN);
+		keep.visitMaxs(1, 1);
+		mixin.methods.add(keep);
+		Map<String, byte[]> classes = Map.of(target.name, bytes(target), mixin.name, bytes(mixin));
+		int[] reads = new int[1];
+		MixinPreflight preflight = preflight(new ClassIndex(classes::get), name -> {
+			if (name.equals(mixin.name)) reads[0]++;
+			return classes.get(name);
+		}, ClassBytesSource.EMPTY, false);
+		MixinConfigFile config = MixinConfigFile.parse(config(true, "ManyMixin"));
+		Refmap names = Refmap.parse(refmap.append("}}}").toString());
+		List<PreflightFinding> repairs = new java.util.ArrayList<>();
+		assertEquals(Map.of(), preflight.repairs("test.mixins.json", config, names, Set.of(), repairs), repairs.toString());
+		assertEquals(shadows, preflight.check("test.mixins.json", config, names, Set.of()).size());
+		return reads[0];
+	}
+
+	/**
+	 * SEC-12: a class made to take long is refused in bounded time: many reads kept in one local that many instructions
+	 * load (88 s for a method of 36 KB), a view kept in many locals, and a stream's steps by the thousand, which followed
+	 * one within the other overflowed the stack.
+	 */
+	@Test
+	void aShadowsUsesMadeToTakeLongToFollowAreRefusedInBoundedTime() {
+		String map = "Ljava/util/Map;";
+		ClassNode target = new ClassNode();
+		target.visit(Opcodes.V17, Opcodes.ACC_PUBLIC, "net/minecraft/world/Engine", null, "java/lang/Object", null);
+		target.methods.add(new MethodNode(Opcodes.ACC_PUBLIC, "fabricated$get$providers", "()" + map, null, null));
+		Function<Consumer<MethodNode>, RetypedShadows.Bridged> repair = code -> {
+			ClassNode mixin = mixinInto("com/example/mixin/LongMixin", "net/minecraft/world/Engine");
+			FieldNode field = new FieldNode(Opcodes.ACC_PRIVATE, "providers", map, null, null);
+			field.visibleAnnotations = List.of(new AnnotationNode(MixinNames.SHADOW));
+			mixin.fields.add(field);
+			for (int i = 0; i < 20; i++) {
+				MethodNode method = new MethodNode(Opcodes.ACC_PUBLIC, "m" + i, "()V", null, null);
+				code.accept(method);
+				method.visitInsn(Opcodes.RETURN);
+				mixin.methods.add(method);
+			}
+			return RetypedShadows.repair(mixin, field, "providers", map, List.of(target), name -> null, () -> null);
+		};
+		BiConsumer<MethodNode, Integer> keepValues = (m, local) -> {
+			m.visitVarInsn(Opcodes.ALOAD, 0);
+			m.visitFieldInsn(Opcodes.GETFIELD, "com/example/mixin/LongMixin", "providers", map);
+			m.visitMethodInsn(Opcodes.INVOKEINTERFACE, "java/util/Map", "values", "()Ljava/util/Collection;", true);
+			m.visitVarInsn(Opcodes.ASTORE, local);
+		};
+		Consumer<MethodNode> size = m -> {
+			m.visitMethodInsn(Opcodes.INVOKEINTERFACE, "java/util/Collection", "size", "()I", true);
+			m.visitInsn(Opcodes.POP);
+		};
+		assertTimeoutPreemptively(Duration.ofSeconds(10), () -> {
+			assertNull(repair.apply(m -> {
+				for (int i = 0; i < 800; i++) keepValues.accept(m, 1);
+				for (int i = 0; i < 4000; i++) m.visitVarInsn(Opcodes.ALOAD, 1);
+				for (int i = 0; i < 4000; i++) size.accept(m);
+			}), "one local");
+			String longType = "(L" + "a".repeat(60_000) + ";)V";
+			assertNull(repair.apply(m -> {
+				m.visitVarInsn(Opcodes.ALOAD, 0);
+				m.visitFieldInsn(Opcodes.GETFIELD, "com/example/mixin/LongMixin", "providers", map);
+				for (int i = 0; i < 16_000; i++) {
+					m.visitInsn(Opcodes.ACONST_NULL);
+					m.visitMethodInsn(Opcodes.INVOKESTATIC, "com/example/Long", "take", longType, false);
+				}
+				m.visitMethodInsn(Opcodes.INVOKEINTERFACE, "java/util/Map", "size", "()I", true);
+				m.visitInsn(Opcodes.POP);
+			}), "long descriptors");
+			assertNull(repair.apply(m -> {
+				for (int i = 1; i <= 4000; i++) keepValues.accept(m, i);
+				for (int i = 1; i <= 4000; i++) {
+					m.visitVarInsn(Opcodes.ALOAD, i);
+					size.accept(m);
+				}
+			}), "many locals");
+			RetypedShadows.Bridged steps = repair.apply(m -> {
+				m.visitVarInsn(Opcodes.ALOAD, 0);
+				m.visitFieldInsn(Opcodes.GETFIELD, "com/example/mixin/LongMixin", "providers", map);
+				m.visitMethodInsn(Opcodes.INVOKEINTERFACE, "java/util/Map", "values", "()Ljava/util/Collection;", true);
+				m.visitMethodInsn(Opcodes.INVOKEINTERFACE, "java/util/Collection", "stream", "()Ljava/util/stream/Stream;", true);
+				for (int i = 0; i < 12000; i++) m.visitMethodInsn(Opcodes.INVOKEINTERFACE, "java/util/stream/Stream", "distinct", "()Ljava/util/stream/Stream;", true);
+				m.visitMethodInsn(Opcodes.INVOKEINTERFACE, "java/util/stream/Stream", "count", "()J", true);
+				m.visitInsn(Opcodes.POP2);
+			});
+			assertEquals(20, steps.reads(), "a long stream is read at once all the same");
+		});
+	}
+
+	private static ClassNode mixinInto(String name, String target) {
+		ClassNode mixin = new ClassNode();
+		mixin.visit(Opcodes.V17, Opcodes.ACC_PUBLIC | Opcodes.ACC_ABSTRACT, name, null, "java/lang/Object", null);
+		AnnotationVisitor targets = mixin.visitAnnotation("Lorg/spongepowered/asm/mixin/Mixin;", false).visitArray("value");
+		targets.visit(null, Type.getObjectType(target));
+		targets.visitEnd();
+		return mixin;
+	}
+
+	private static byte[] bytes(ClassNode node) {
+		ClassWriter writer = new ClassWriter(0);
+		node.accept(writer);
+		return writer.toByteArray();
 	}
 
 	/**
