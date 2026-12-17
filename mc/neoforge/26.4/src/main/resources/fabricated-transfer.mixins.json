@@ -1,0 +1,35 @@
+{
+  "required": true,
+  "package": "net.fabricmc.fabric.mixin.transfer",
+  "compatibilityLevel": "JAVA_21",
+  "mixinextras": {
+    "minVersion": "0.5.0"
+  },
+  "mixins": [
+    "AbstractFurnaceBlockEntityMixin",
+    "BaseContainerBlockEntityMixin",
+    "BucketItemAccessor",
+    "BucketItemMixin",
+    "BundleContentsAccessor",
+    "ChiseledBookShelfBlockEntityMixin",
+    "CompoundContainerAccessor",
+    "CrafterBlockMixin",
+    "FluidAttributesMixin",
+    "FluidMixin",
+    "InsertIntoContainerDispenseBehaviorMixin",
+    "ItemContainerContentsAccessor",
+    "ItemMixin",
+    "ItemStorageInitMixin",
+    "ItemStackAccessor",
+    "JukeboxBlockEntityMixin",
+    "ListBackedContainerMixin",
+    "ShelfBlockEntityMixin",
+    "SimpleContainerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "overwrites": {
+    "requireAnnotations": true
+  }
+}

@@ -6,7 +6,7 @@ import java.util.Set;
 /**
  * Game constructors a platform replaced with one taking vanilla's parameters and then a name (LOOT-3): {@code LootPool}'s,
  * whose name Forge 47 takes as a {@code String} and NeoForge (21.1 to 26.3) as an {@code Optional<String>}, neither keeping
- * vanilla's (read in their {@code LootPool} classes; Forge 52 and 61 to 66 keep it). A mod's call of vanilla's calls the
+ * vanilla's (read in their {@code LootPool} classes; Forge 52 and 61 to 67 keep it). A mod's call of vanilla's calls the
  * platform's with no name, as the platform's builder passes for a pool given none (null on Forge 47, an empty
  * {@code Optional} on NeoForge: their {@code LootPool$Builder.build}), and its widener's line for vanilla's opens the
  * platform's.

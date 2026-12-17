@@ -10,7 +10,7 @@ import java.nio.charset.StandardCharsets;
  * they name only the JDK's classes. Each class of the object, its superclasses below the one whose method it asks of and
  * the interfaces they implement that extend the extension's interface are asked whether they declare the method
  * ({@code getDeclaredMethod}), so only their own methods' types are loaded: {@code Class.getMethod} loads the types of
- * every public method of the classes and interfaces, and Forge 66's extensions name client classes, absent on a
+ * every public method of the classes and interfaces, and Forge 66's and 67's extensions name client classes, absent on a
  * dedicated server. Fabricated's default bridges, declared where a Fabric mod's interface brings a second default of the
  * method, don't count (SEAM-7, {@link #declares}). Where it can't tell (a class it can't load), the object is taken to
  * override it, and the platform's call is made. The answer is asked once for each class: the game class keeps the
@@ -138,6 +138,44 @@ final class KeepsDefault {
 			return !overrides;
 		} catch (RuntimeException | LinkageError e) {
 			return false;
+		}
+	}
+
+	/**
+	 * {@link #keepsMethods} of methods whose declaring classes are given by name, as {@code from}'s loader finds them
+	 * (SEAM-8: the methods a sound set's default leads through, where an interface is a platform's, and the list names
+	 * both platforms' for a game class that can't tell which it runs on). A class the loader hasn't got is the other
+	 * platform's: nothing declares over it, so its methods count as kept. A class it has but can't load, or any other
+	 * failure, makes the object's class take for an override, as {@link #keepsMethods} does.
+	 */
+	static boolean keepsMethodsNamed(ClassValue<Object[]> known, Object object, Class<?> from, String[] bases, String[] names, Class<?>[][] params) {
+		try {
+			Class<?> type = object.getClass();
+			Boolean overrides = answer(known, type);
+			if (overrides == null) {
+				try {
+					overrides = false;
+					for (int i = 0; i < names.length && !overrides; i++) {
+						Class<?> base = classNamed(from, bases[i]);
+						overrides = base != null && declaresOver(type, base, names[i], params[i]);
+					}
+				} catch (RuntimeException | LinkageError e) {
+					overrides = true;
+				}
+				keep(known, type, overrides);
+			}
+			return !overrides;
+		} catch (RuntimeException | LinkageError e) {
+			return false;
+		}
+	}
+
+	/** The class of that name as {@code from}'s loader has it, without initialising it; null where it has none. */
+	private static Class<?> classNamed(Class<?> from, String name) {
+		try {
+			return Class.forName(name, false, from.getClassLoader());
+		} catch (ClassNotFoundException e) {
+			return null;
 		}
 	}
 

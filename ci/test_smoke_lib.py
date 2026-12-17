@@ -100,6 +100,69 @@ class RetryTest(unittest.TestCase):
         self.assertEqual((self.bin / "calls").read_text().strip(), "1")
 
 
+# A curl that records the URLs it was asked for, in a file beside itself, and answers with a jar (or, with FAIL, an HTTP error).
+RECORDING_CURL = """#!/usr/bin/env bash
+out=/dev/stdout
+while [ "$#" -gt 0 ]; do
+	if [ "$1" = -o ]; then out="$2"; shift; else url="$1"; fi
+	shift
+done
+echo "$url" >> "$(dirname "$0")/urls"
+if [ -n "${FAIL:-}" ]; then exit 22; fi
+printf 'upstream jar' > "$out"
+"""
+
+
+class RuntimeTestTest(unittest.TestCase):
+    """install_runtime_test: the build's stand-in for mc-runtime-test where the build made one, else upstream's download."""
+
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        self.bin = self.dir / "bin"
+        self.bin.mkdir()
+        curl = self.bin / "curl"
+        curl.write_text(RECORDING_CURL)
+        curl.chmod(0o755)
+        self.cache = self.dir / "cache"
+        self.cache.mkdir()
+        self.testmods = self.dir / "testmods"
+        self.testmods.mkdir()
+        self.mods = self.dir / "mods"
+        self.mods.mkdir()
+
+    def install(self, mc, fail=False):
+        # The adapter's variables are set here, so that the test doesn't depend on which platform's adapter the branch has;
+        # smoke-lib.sh's cache is left empty, so a download always asks curl.
+        prelude = f"mc={mc}; mcrt_loader=neoforge; testmods_dir={self.testmods}; "
+        if fail:
+            prelude += "export FAIL=1; "
+        return source_lib(prelude + f'install_runtime_test {self.mods} 4.5.2; echo "status $?"', self.cache, self.bin)
+
+    def urls(self):
+        recorded = self.bin / "urls"
+        return recorded.read_text().split() if recorded.is_file() else []
+
+    def test_the_stand_in_is_used_where_the_build_made_one(self):
+        (self.testmods / "mc-runtime-test.jar").write_text("stand-in")
+        _, output = self.install("26.4")
+        self.assertIn("status 0", output)
+        self.assertEqual({p.name: p.read_text() for p in self.mods.iterdir()}, {"mc-runtime-test.jar": "stand-in"})
+        self.assertEqual(self.urls(), [])
+
+    def test_a_version_the_build_made_none_for_downloads_upstreams(self):
+        _, output = self.install("1.21.1")
+        self.assertIn("status 0", output)
+        name = "mc-runtime-test-1.21.1-4.5.2-neoforge-release.jar"
+        self.assertEqual(self.urls(), [f"https://github.com/headlesshq/mc-runtime-test/releases/download/4.5.2/{name}"])
+        self.assertEqual({p.name: p.read_text() for p in self.mods.iterdir()}, {name: "upstream jar"})
+
+    def test_no_stand_in_and_no_download_fails_clearly(self):
+        _, output = self.install("26.4", fail=True)
+        self.assertIn("status 1", output)
+        self.assertIn("::error::mc-runtime-test-26.4-4.5.2-neoforge-release.jar couldn't be downloaded, and the build made no stand-in for Minecraft 26.4", output)
+        self.assertEqual(list(self.mods.iterdir()), [])
+
+
 class ConfigFileTest(unittest.TestCase):
     """config_file, which smoke.sh's config: token names a file by: ci/config's files only, named from the repository's root."""
 

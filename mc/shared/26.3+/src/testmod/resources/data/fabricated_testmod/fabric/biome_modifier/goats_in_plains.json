@@ -1,0 +1,11 @@
+{
+  "type": "fabric:add_spawns",
+  "biomes": "minecraft:plains",
+  "spawners": [
+    {
+      "type": "minecraft:goat",
+      "count": 2,
+      "weight": 3
+    }
+  ]
+}

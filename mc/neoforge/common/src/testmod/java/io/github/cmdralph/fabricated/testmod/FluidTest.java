@@ -19,16 +19,15 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.level.material.Fluid;
-import net.neoforged.neoforge.fluids.FluidType;
-import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
 /**
- * CI test for Fabric mods' fluids under NeoForge, which asks every fluid for a fluid type and throws for a mod's fluid
- * without one. Two fluids, one of them tagged {@code minecraft:water} by the test mod's data: each family has one
- * registered type, read from Fabric's attributes (the block's light and name), water-like only for the tagged one.
- * Placing the other in the world asks NeoForge whether it meets another fluid, and a pig moves through a column of it
- * as through air.
+ * CI test for Fabric mods' fluids under NeoForge, which asks every fluid for a fluid type up to 26.3 and throws for a
+ * mod's fluid without one. Two fluids, one of them tagged {@code minecraft:water} by the test mod's data: each family
+ * has one registered type, read from Fabric's attributes (the block's light and name), water-like only for the tagged
+ * one (26.4 has no types: {@link FluidTypeChecks} asks the hooks that replaced them). Placing the other in the world
+ * asks NeoForge whether it meets another fluid, and a pig moves through a column of it as the version's checks expect.
  */
 public final class FluidTest implements ModInitializer {
 	private static final TagKey<Fluid> DRY_TAG = TagKey.create(Registries.FLUID, Identifier.fromNamespaceAndPath("fabricated_testmod", "dry"));
@@ -41,6 +40,7 @@ public final class FluidTest implements ModInitializer {
 		// Lava's block properties: its light (15) reaches the type through Fabric's default attributes.
 		dry = new Family("dry_fluid", Blocks.LAVA);
 		wet = new Family("wet_fluid", Blocks.WATER);
+		FluidTypeChecks.register();
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
 			List<String> failed = new ArrayList<>();
 			try {
@@ -57,15 +57,7 @@ public final class FluidTest implements ModInitializer {
 	}
 
 	private static void check(ServerLevel level, List<String> failed) {
-		FluidType type = dry.source.getFluidType();
-		if (dry.flowing.getFluidType() != type) failed.add("the flowing fluid has another type");
-		if (!dry.id.equals(NeoForgeRegistries.FLUID_TYPES.getKey(type))) failed.add("registered as " + NeoForgeRegistries.FLUID_TYPES.getKey(type));
-		if (type.getLightLevel() != 15) failed.add("light " + type.getLightLevel());
-		if (!type.getDescriptionId().equals(dry.block.getDescriptionId())) failed.add("description id " + type.getDescriptionId());
-		if (!type.getDescription().getString().equals(dry.block.getName().getString())) failed.add("name " + type.getDescription().getString());
-		if (FluidTypeCompat.waterLike(type) || !FluidTypeCompat.waterLike(wet.source.getFluidType())) {
-			failed.add("water-like: untagged " + FluidTypeCompat.waterLike(type) + ", tagged " + FluidTypeCompat.waterLike(wet.source.getFluidType()));
-		}
+		FluidTypeChecks.check(dry, wet, level, failed);
 
 		// Placing a liquid block asks NeoForge's fluid interactions about it, which ask for its type.
 		BlockPos bottom = new BlockPos(20, TestCompat.maxY(level) - 30, 20);
@@ -85,21 +77,24 @@ public final class FluidTest implements ModInitializer {
 		double fell = start - pig.getY();
 		pig.discard();
 		for (int i = 0; i < 8; i++) level.setBlockAndUpdate(bottom.above(i), Blocks.AIR.defaultBlockState());
-		// About 4 blocks through air in 10 ticks; none where NeoForge's movement for mod fluids applies (26.2 and later).
-		if (fell < 2.0) failed.add("a pig fell " + fell + " blocks through the fluid in 10 ticks");
+		FluidTypeChecks.checkFall(fell, failed);
 	}
 
-	/** A source, its flowing fluid and its liquid block, registered under {@code fabricated_testmod:<name>}. */
+	/** A source, its flowing fluid and its liquid block, registered under {@code <namespace>:<name>}. */
 	static final class Family {
 		final Identifier id;
-		final TestFluid source;
-		final TestFluid flowing;
+		final FlowingFluid source;
+		final FlowingFluid flowing;
 		final LiquidBlock block;
 
 		Family(String name, Block properties) {
-			id = Identifier.fromNamespaceAndPath("fabricated_testmod", name);
-			source = Registry.register(BuiltInRegistries.FLUID, id, new TestFluid.Source(this));
-			flowing = Registry.register(BuiltInRegistries.FLUID, Identifier.fromNamespaceAndPath("fabricated_testmod", name + "_flowing"), new TestFluid.Flowing(this));
+			this("fabricated_testmod", name, properties);
+		}
+
+		Family(String namespace, String name, Block properties) {
+			id = Identifier.fromNamespaceAndPath(namespace, name);
+			source = TestFluid.registerSource(this, id);
+			flowing = TestFluid.registerFlowing(this, Identifier.fromNamespaceAndPath(namespace, name + "_flowing"));
 			ResourceKey<Block> key = ResourceKey.create(Registries.BLOCK, id);
 			block = Registry.register(BuiltInRegistries.BLOCK, key, FluidTestCompat.liquidBlock(source, TestCompat.withId(BlockBehaviour.Properties.ofFullCopy(properties), key)));
 		}

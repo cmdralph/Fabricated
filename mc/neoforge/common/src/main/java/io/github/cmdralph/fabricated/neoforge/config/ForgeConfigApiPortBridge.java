@@ -11,6 +11,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,7 +39,9 @@ import net.neoforged.fml.loading.FMLPaths;
  * Forge Config API Port's Fabric API on NeoForge. The port is a copy of NeoForge's config system for Fabric, so on
  * NeoForge its jar is replaced by this: configs go to the Fabric mod's NeoForge container (with the port's file names,
  * {@code <fabric id>-<type>.toml}) and its events come from NeoForge's config events; its screens are
- * {@link ForgeConfigApiPortScreens}.
+ * {@link ForgeConfigApiPortScreens}. Version 5 of its API (the registry and events here) is typed on NeoForge's own
+ * classes, which the port copied unrenamed; version 6 (Minecraft 26.4's), whose copies are in packages of its own,
+ * has its registry and events in the 26.4 sources, which register and forward through this class too.
  *
  * <p>On Fabric the port loads every config but the per-world one as it is registered, and Fabric mods read their
  * values right after; NeoForge loads them later in mod loading. Until then the spec reads the file as it is on disk
@@ -53,20 +56,12 @@ public final class ForgeConfigApiPortBridge {
 	public static final ConfigRegistry REGISTRY = new ConfigRegistry() {
 		@Override
 		public void register(String modId, ModConfig.Type type, IConfigSpec spec) {
-			register(modId, type, spec, String.format(Locale.ROOT, "%s-%s.toml", modId, type.extension()));
+			ForgeConfigApiPortBridge.register(modId, type, spec, defaultFileName(modId, type));
 		}
 
 		@Override
 		public void register(String modId, ModConfig.Type type, IConfigSpec spec, String fileName) {
-			if (spec.isEmpty()) return; // as the port: nothing to write
-			Optional<? extends ModContainer> container = container(modId);
-			if (container.isEmpty()) {
-				LOGGER.warn("Config {} of {} is not registered: no mod has that id", fileName, modId);
-				return;
-			}
-			ModConfig config = ConfigTracker.INSTANCE.registerConfig(type, spec, container.get(), fileName);
-			if (type == ModConfig.Type.STARTUP || perWorld(type)) return;
-			if (!loadedByNeoForge(type) || !open(config)) preload(config);
+			ForgeConfigApiPortBridge.register(modId, type, spec, fileName);
 		}
 	};
 
@@ -93,16 +88,44 @@ public final class ForgeConfigApiPortBridge {
 					EventFactory.createArrayBacked(ModConfigEvents.Unloading.class, listeners -> config -> {
 						for (ModConfigEvents.Unloading l : listeners) l.onModConfigUnloading(config);
 					}));
-			IEventBus bus = container(id).map(ModContainer::getEventBus).orElse(null);
-			if (bus == null) {
-				LOGGER.warn("Config events of {} never fire: no mod has that id", id);
-			} else {
-				bus.addListener(ModConfigEvent.Loading.class, e -> events.loading().invoker().onModConfigLoading(e.getConfig()));
-				bus.addListener(ModConfigEvent.Reloading.class, e -> events.reloading().invoker().onModConfigReloading(e.getConfig()));
-				bus.addListener(ModConfigEvent.Unloading.class, e -> events.unloading().invoker().onModConfigUnloading(e.getConfig()));
-			}
+			forward(id, config -> events.loading().invoker().onModConfigLoading(config),
+					config -> events.reloading().invoker().onModConfigReloading(config),
+					config -> events.unloading().invoker().onModConfigUnloading(config));
 			return events;
 		});
+	}
+
+	/** The file name the port gives a config registered without one: {@code <fabric id>-<type>.toml}. */
+	public static String defaultFileName(String modId, ModConfig.Type type) {
+		return String.format(Locale.ROOT, "%s-%s.toml", modId, type.extension());
+	}
+
+	/**
+	 * Registers a config of a Fabric mod with its NeoForge container, as the port's registry does (of any version of its
+	 * API), and loads it as far as Fabric mods expect.
+	 */
+	public static void register(String modId, ModConfig.Type type, IConfigSpec spec, String fileName) {
+		if (spec.isEmpty()) return; // as the port: nothing to write
+		Optional<? extends ModContainer> container = container(modId);
+		if (container.isEmpty()) {
+			LOGGER.warn("Config {} of {} is not registered: no mod has that id", fileName, modId);
+			return;
+		}
+		ModConfig config = ConfigTracker.INSTANCE.registerConfig(type, spec, container.get(), fileName);
+		if (type == ModConfig.Type.STARTUP || perWorld(type)) return;
+		if (!loadedByNeoForge(type) || !open(config)) preload(config);
+	}
+
+	/** Passes NeoForge's config events of a Fabric mod's NeoForge container on, as that mod's events of the port's API. */
+	public static void forward(String modId, Consumer<ModConfig> loading, Consumer<ModConfig> reloading, Consumer<ModConfig> unloading) {
+		IEventBus bus = container(modId).map(ModContainer::getEventBus).orElse(null);
+		if (bus == null) {
+			LOGGER.warn("Config events of {} never fire: no mod has that id", modId);
+			return;
+		}
+		bus.addListener(ModConfigEvent.Loading.class, e -> loading.accept(e.getConfig()));
+		bus.addListener(ModConfigEvent.Reloading.class, e -> reloading.accept(e.getConfig()));
+		bus.addListener(ModConfigEvent.Unloading.class, e -> unloading.accept(e.getConfig()));
 	}
 
 
@@ -165,6 +188,14 @@ public final class ForgeConfigApiPortBridge {
 	 */
 	public static ModContainer modContainer(String fabricModId) {
 		return container(fabricModId).orElseThrow(() -> new IllegalArgumentException("No mod has the id " + fabricModId));
+	}
+
+	/**
+	 * The NeoForge container of a Fabric mod's Fabric container, for Fabric mods that open version 6 of the port's
+	 * {@code ConfigurationScreen}, which takes the Fabric container (translation passes NeoForge's instead).
+	 */
+	public static ModContainer modContainer(net.fabricmc.loader.api.ModContainer fabricContainer) {
+		return modContainer(fabricContainer.getMetadata().getId());
 	}
 
 	static Optional<? extends ModContainer> container(String fabricModId) {

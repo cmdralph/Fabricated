@@ -32,7 +32,7 @@ import io.github.cmdralph.fabricated.core.translate.PlatformDescriptor;
 import io.github.cmdralph.fabricated.core.translate.TranslationEnvironment.Namespace;
 
 /**
- * What Forge 52 and 61 to 66 do below the game where Forge 47 does otherwise ({@code loader/forge-shared/src/fml47}):
+ * What Forge 52 and 61 to 67 do below the game where Forge 47 does otherwise ({@code loader/forge-shared/src/fml47}):
  * their securemodules (2.2.24 on Forge 52 and 61), upstream Mixin 0.8.7, and the game in Mojang's names, as their
  * installer leaves it (docs/PORTING.md §4.1, read in the forge branch's server smoke, and in Forge 52's install profile,
  * which names the same files): in {@code <libraries>/net/minecraft/<side>/<mc>/}, {@code <side>-<mc>-unpacked.jar} is

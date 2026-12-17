@@ -15,7 +15,7 @@ verified), [`PORTING.md`](PORTING.md) (the 1.20.1 and Forge evaluation and the p
 - **Branches** (`roadmap.md`, *Branches*): each platform is on its own branch, with the same folder structure. `main`
   holds the shared code (`core`, `api`, `fabric-loader-api`, `loader/common`, `mc/shared`, `mc/mc.gradle`, the code
   both Forge platforms share, the shared CI scripts and the documents) and NeoForge (`loader/neoforge`, `mc/neoforge`,
-  `ci/neoforge`). `forge` adds Minecraft Forge 52 for 1.21.1 and Forge 61 to 66 (`mc/forge`, `ci/forge`),
+  `ci/neoforge`). `forge` adds Minecraft Forge 52 for 1.21.1 and Forge 61 to 67 (`mc/forge`, `ci/forge`),
   `forge-legacy` Forge 43 for 1.19.2 (in beta) and Forge 47 for 1.20.1 (`mc/forge-legacy`, `ci/forge-legacy`); both
   build the discovery services in `main`'s `loader/forge-shared`. Work on `main` goes from `claude/dev`, Forge work from
   `claude/dev-forge` or `claude/dev-forge-legacy` (cut from the platform branch), one pull request per task, its full
@@ -37,8 +37,8 @@ verified), [`PORTING.md`](PORTING.md) (the 1.20.1 and Forge evaluation and the p
   modules' jars).
 - **Verify, never assume.** A Minecraft, NeoForge, FML or Fabric API class, method or field is used only after
   reading it: in this repository, in the NeoForge sources for that line (`neoforged/NeoForge` branches `1.21.1`,
-  `1.21.11`, `26.1.x`, `26.2.x`, `26.3.x`; the Minecraft code NeoForge changes is in `patches/`), in Forge's
-  (`MinecraftForge/MinecraftForge` branches `1.19.2`, `1.20.1`, `1.21.1`, `1.21.11`, `26.1.2`, `26.2`, `26.3`), or in
+  `1.21.11`, `26.1.x`, `26.2.x`, `26.3.x`, `26.4.x`; the Minecraft code NeoForge changes is in `patches/`), in Forge's
+  (`MinecraftForge/MinecraftForge` branches `1.19.2`, `1.20.1`, `1.21.1`, `1.21.11`, `26.1.2`, `26.2`, `26.3`, `26.4`), or in
   the Fabric API sources at the tag this version's plan names (`fabricApiVersion` in `mc/<platform>/<version>/src/fabricated/resources/META-INF/fabricated/fabric-api-plan.json`).
   Signatures differ between versions (Fabric's renderer API changed between 26.2 and 26.3, for example). Anything
   that can't be checked is marked `UNVERIFIED` in `roadmap.md`.
@@ -77,11 +77,11 @@ verified), [`PORTING.md`](PORTING.md) (the 1.20.1 and Forge evaluation and the p
 
 **Local builds.** The cloud container reaches `maven.neoforged.net`, `maven.minecraftforge.net`, Mojang and
 `maven.fabricmc.net` (checked on 2026-10-27; a session whose network policy blocks them can run only the `coreOnly`
-build). Forge 43, 47, 52 and 61 to 66 and NeoForge 1.21.1, 1.21.11 and 26.1.2 have been built locally, and a server
-smoke runs locally on the game's Java (`/root/.gradle/jdks` holds 17 and 25, `/usr/lib/jvm` 21). NeoForge 26.2 and
-26.3 don't build locally: NeoForge's source transformer (JST 2.0.10) doesn't apply NeoForge's access transformer line for the anonymous
-class `HolderSet$1`, and recompiling the game fails, while CI builds both (why CI differs is UNVERIFIED); the fast
-job covers them. `compileJava` doesn't check mixin targets or injection points: those fail when the game applies
+build). Every version builds locally, and a server smoke runs locally on the game's Java (`/root/.gradle/jdks` holds
+17 and 25, `/usr/lib/jvm` 21). NeoForge's builds compile against the game as NeoForge's installer patches it
+(`disableRecompilation` in `mc/platform-neoforge.gradle`), as CI always did: ModDevGradle recompiles the decompiled
+game unless `CI=true`, which fails on 26.2 and later (NeoForge's access transformer line for the anonymous class
+`HolderSet$1` doesn't reach its sources). `compileJava` doesn't check mixin targets or injection points: those fail when the game applies
 them, which a server or client run shows. A pull request changing documentation alone (`docs/`, `*.md`) runs no CI,
 and a push of it runs only the unit tests.
 
@@ -179,9 +179,10 @@ mc/neoforge/<version>        (one Gradle project per Minecraft version, MDG)
   ├─ source set loader  = loader/common + loader/neoforge ──► core   (FML SPI only; early-services class loader)
   ├─ source set main    = in-game NeoForge mod  ──compileOnly──► loader output, core
   │     sources: mc/neoforge/<version>/src/main/java + mc/neoforge/<version>/src/fabricapi/java (vendored native Fabric API modules)
-  │              + the folders the version's `shared_sources` lists: mc/neoforge/common (all; renamed for 1.21.1),
+  │              + the folders the version's `shared_sources` lists: mc/neoforge/common (all; renamed for 1.21.1 and 26.4),
   │                mc/neoforge/common121 (1.21.1, 1.21.11), mc/neoforge/common12111 (1.21.11, 26.x), mc/neoforge/common26 (26.x),
-  │                mc/neoforge/common26early (26.1.2, 26.2), mc/neoforge/common26late (26.2, 26.3)
+  │                mc/neoforge/common26early (26.1.2, 26.2), mc/neoforge/common26late (26.2 and later), mc/neoforge/common263
+  │                (26.3 and later), and what 26.4 doesn't compile: mc/neoforge/commonto263 (1.21.1 to 26.3), common12111to263, common26to263
   │     compileOnly: the jars of the plan's pass-through Fabric API modules (typed calls), in Mojang's names: as
   │       published on 26.x, remapped from Intermediary's by core's remapper on 1.21.1 and 1.21.11 (remapFabricApi)
   ├─ source sets testmod, testmodbroken, testmodfrapi  ──compileOnly──► Fabric API (all its modules), fabric-loader-api, api
@@ -239,7 +240,7 @@ point fails at startup, in CI. Four injections set `require = 0` on purpose, eac
 
 ### What exists, per version (verified against Fabric API sources)
 
-| | 1.21.11 (0.141.6) | 26.1.2 (0.155.3) | 26.2 (0.161.0) | 26.3 (0.164.0) |
+| | 1.21.11 (0.141.6) | 26.1.2 (0.155.3) | 26.2 (0.161.0) | 26.3 and 26.4 (0.169.4) |
 |---|---|---|---|---|
 | `fabric-renderer-api-v1` | pass-through (its mixins NeoForge's code can't take left out, M5) | pass-through | pass-through | pass-through |
 | `fabric-renderer-indigo` (the renderer) | pass-through | pass-through | pass-through | pass-through |
@@ -251,7 +252,7 @@ point fails at startup, in CI. Four injections set `require = 0` on purpose, eac
 
 The 26.x surface is **not** the 1.x API most documentation describes. There is no `RenderMaterial`,
 `MaterialFinder` or `BlendMode`. Material state is per quad, on `MutableQuadView`: `chunkLayer`,
-`itemRenderType`, `emissive`, `diffuseShade` (26.1.2, 26.2) or `shadeDirectionOverride` (26.3),
+`itemRenderType`, `emissive`, `diffuseShade` (26.1.2, 26.2) or `shadeDirectionOverride` (26.3 and 26.4),
 `ambientOcclusion(TriState)`, `foilType`, `shadeMode`, `animated`, `tintIndex`, `atlas`, `tag`. Models implement
 `FabricBlockStateModel.emitQuads(QuadEmitter, BlockAndTintGetter, BlockPos, BlockState, RandomSource, Predicate<Direction>)`,
 injected into vanilla's `BlockStateModel`. `Renderer` has three methods: `quadEmitter(Consumer)`, `mutableMesh()`

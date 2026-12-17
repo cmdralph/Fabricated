@@ -24,7 +24,7 @@ import io.github.cmdralph.fabricated.core.bytecode.ClassFiles;
  * A mod loader class whose instance methods the platform made static, the class an interface and its static accessor
  * private, that a Fabric mod still calls through that accessor (PLUGIN-1): Forge 64 turned FML's {@code LoadingModList}
  * so, and MixinConstraints, which Flashback nests, calls {@code LoadingModList.get().getModFileById(id)} in its Forge
- * abstraction, built for Forge 47. That call can't link on Forge 64 to 66 ({@code IncompatibleClassChangeError}), and
+ * abstraction, built for Forge 47. That call can't link on Forge 64 to 67 ({@code IncompatibleClassChangeError}), and
  * MixinConstraints' mixin plugin stopped the game as Mixin selected Flashback's config.
  *
  * <p>A mod's call of such a method on what the accessor returns, with only its arguments pushed in between, becomes a

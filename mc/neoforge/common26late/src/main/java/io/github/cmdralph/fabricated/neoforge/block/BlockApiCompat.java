@@ -1,5 +1,6 @@
 package io.github.cmdralph.fabricated.neoforge.block;
 
+import io.github.cmdralph.fabricated.neoforge.fluid.FluidCompat;
 import net.fabricmc.fabric.api.block.v1.FluidFlowEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -9,10 +10,7 @@ import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
-import net.neoforged.neoforge.common.NeoForgeMod;
 import net.neoforged.neoforge.fluids.FluidInteractionRegistry;
-import net.neoforged.neoforge.fluids.FluidType;
-import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
 /** Native {@code fabric-block-api-v1}, the parts of the API only 26.2 and later have: enchanting power and fluid flow events. */
 public final class BlockApiCompat {
@@ -28,20 +26,17 @@ public final class BlockApiCompat {
 
 	/**
 	 * Fabric's {@code FluidFlowEvents.ALLOW}, asked where NeoForge lets fluids interact with their surroundings: when a
-	 * neighbour of a liquid block changes (where vanilla makes obsidian or basalt). Returning false there stops the
-	 * liquid spreading from that update, as upstream. NeoForge has no hook where a liquid block is placed or a fluid
-	 * flows into a new position, so the event isn't asked there.
+	 * neighbour of a liquid block changes (where vanilla makes obsidian or basalt), and on 26.4 also once a liquid block
+	 * is placed, by a flow too, as its {@code onPlace} asks the registry first. Returning false there stops the liquid
+	 * spreading from that update, as upstream. NeoForge has no hook before a fluid flows into a position, so the event
+	 * isn't asked there.
 	 */
 	public static void register(IEventBus modBus) {
-		modBus.addListener(FMLCommonSetupEvent.class, event -> event.enqueueWork(() -> {
-			for (FluidType type : NeoForgeRegistries.FLUID_TYPES) {
-				if (type == NeoForgeMod.EMPTY_TYPE.value()) continue;
-				FluidInteractionRegistry.addInteraction(type, new FluidInteractionRegistry.InteractionInformation(
+		modBus.addListener(FMLCommonSetupEvent.class, event -> event.enqueueWork(() ->
+				FluidCompat.addInteractionToEveryFluid(new FluidInteractionRegistry.InteractionInformation(
 						(level, pos, relativePos, fluid) -> relativePos.equals(pos.relative(FIRST_SOURCE_SIDE))
 								&& !FluidFlowEvents.ALLOW.invoker().allowFlow(fluid, level, pos),
 						(level, pos, relativePos, fluid) -> {
-						}));
-			}
-		}));
+						}))));
 	}
 }

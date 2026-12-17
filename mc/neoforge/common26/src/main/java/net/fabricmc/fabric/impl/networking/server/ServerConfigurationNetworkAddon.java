@@ -3,6 +3,8 @@ package net.fabricmc.fabric.impl.networking.server;
 import java.util.HashSet;
 import java.util.Set;
 
+import org.jspecify.annotations.Nullable;
+
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
@@ -20,6 +22,7 @@ import net.fabricmc.fabric.mixin.networking.accessor.ServerCommonPacketListenerI
 /** Configuration-phase networking state of one connection. */
 public final class ServerConfigurationNetworkAddon extends ChanneledNetworkAddon<ServerConfigurationNetworking.ConfigurationPacketHandler<?>> {
 	private final ServerConfigurationPacketListenerImpl listener;
+	private volatile @Nullable String clientBrand;
 
 	ServerConfigurationNetworkAddon(ServerConfigurationPacketListenerImpl listener) {
 		super(ServerNetworkingImpl.CONFIGURATION, listener.getConnection());
@@ -43,6 +46,15 @@ public final class ServerConfigurationNetworkAddon extends ChanneledNetworkAddon
 	/** Whether this configuration phase was entered from play through {@code ServerPlayNetworking.reconfigure}. */
 	public boolean isReconfiguring() {
 		return ServerNetworkingImpl.RECONFIGURING.contains(this.connection);
+	}
+
+	/** The brand the client sent, as upstream's internals give it (fabric-mod-protocol-api-v1 names it to a client it refuses), or null before. */
+	public @Nullable String getClientBrand() {
+		return this.clientBrand;
+	}
+
+	public void setClientBrand(String brand) {
+		this.clientBrand = brand;
 	}
 
 	public MinecraftServer server() {

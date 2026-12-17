@@ -230,6 +230,7 @@ public final class TestMod implements ModInitializer, DedicatedServerModInitiali
 		});
 		event.register(() -> LOGGER.info("FABRICATED-TEST fabric api base event OK"));
 		event.invoker().run();
+		EventTestCompat.check();
 
 		// Native fabric-lifecycle-events-v1: these fire from NeoForge's server events.
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> LOGGER.info("FABRICATED-TEST lifecycle server started OK"));

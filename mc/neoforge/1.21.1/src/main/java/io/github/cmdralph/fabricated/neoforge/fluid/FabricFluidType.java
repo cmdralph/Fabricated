@@ -28,6 +28,7 @@ import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.common.NeoForgeMod;
 import net.neoforged.neoforge.common.SoundAction;
 import net.neoforged.neoforge.common.SoundActions;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -94,6 +95,11 @@ public final class FabricFluidType extends FluidType {
 	/** Whether entities move through this fluid as through air: a Fabric fluid that isn't water to them. */
 	public static boolean leavesEntitiesAlone(FluidState state) {
 		return !state.isEmpty() && state.getType().getFluidType() instanceof FabricFluidType type && !type.water();
+	}
+
+	/** Whether a fluid type is a Fabric fluid's that is water to entities: one tagged {@code minecraft:water}, as vanilla decides. */
+	public static boolean isWater(FluidType type) {
+		return type instanceof FabricFluidType fabric && fabric.water();
 	}
 
 	private static FabricFluidType of(Fluid fluid) {
@@ -190,9 +196,26 @@ public final class FabricFluidType extends FluidType {
 		return water();
 	}
 
+	/**
+	 * Whether the entity drowns with its eyes in the fluid, which is water to it: one that can't breathe under water.
+	 * NeoForge asks {@code canBreatheUnderwater} itself only for its own water, as vanilla does for the water tag, so
+	 * guardians, turtles and the undead keep their air here, as they do in water. NeoForge's air code leaves the water
+	 * breathing effect and creative players to itself.
+	 */
 	@Override
+	@SuppressWarnings("deprecation")
 	public boolean canDrownIn(LivingEntity entity) {
-		return water();
+		return !entity.canBreatheUnderwater() && water();
+	}
+
+	/**
+	 * Whether the rider stays on the vehicle with its eyes in the fluid. NeoForge answers for its own water only, where
+	 * vanilla throws the rider off a vehicle that dismounts under water, which it does in any fluid tagged
+	 * {@code minecraft:water}: the fluid answers as NeoForge's water does.
+	 */
+	@Override
+	public boolean canRideVehicleUnder(Entity vehicle, Entity rider) {
+		return !water() || NeoForgeMod.WATER_TYPE.value().canRideVehicleUnder(vehicle, rider);
 	}
 
 	@Override

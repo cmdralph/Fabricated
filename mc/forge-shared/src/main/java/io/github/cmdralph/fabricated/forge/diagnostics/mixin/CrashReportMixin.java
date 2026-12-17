@@ -17,7 +17,7 @@ import io.github.cmdralph.fabricated.forge.diagnostics.LoadingErrors;
  * leave out (APPLY-1). A report Forge makes as mod loading fails has the failures as its errors' causes instead, which
  * it holds aside ({@link LoadingErrors}). Where the throwable involves a Fabric mod, the report's details start with
  * Fabricated's diagnostics block, which is logged too ({@link CrashDiagnostics}); the rest of the report is left as it
- * is. Forge 43 to 66.
+ * is. Forge 43 to 67.
  */
 @Mixin(CrashReport.class)
 abstract class CrashReportMixin {

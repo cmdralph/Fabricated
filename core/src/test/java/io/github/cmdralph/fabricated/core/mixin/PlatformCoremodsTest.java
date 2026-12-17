@@ -353,7 +353,7 @@ class PlatformCoremodsTest {
 	}
 
 	@Test
-	void forge61To66PointTheCallAtTheirEventHookInTheMethodsTheirListNamesAndTheListedClassesLambdasAndRunSo() throws Exception {
+	void forge61To67PointTheCallAtTheirEventHookInTheMethodsTheirListNamesAndTheListedClassesLambdasAndRunSo() throws Exception {
 		// CORPUS-78: Forge's MethodRedirector, a ModLauncher transformer, so before Mixin, points PatrolSpawner's call at
 		// ForgeEventFactory.onFinalizeSpawn: Friends & Foes' @Inject at a PatrollingMonster's call there found nothing.
 		Map<String, byte[]> game = forgeGame();
@@ -399,10 +399,10 @@ class PlatformCoremodsTest {
 	}
 
 	@Test
-	void forge61To66sTransformersAreDescribedForTheirVersionsAndNotForge47sOrAnother() {
+	void forge61To67sTransformersAreDescribedForTheirVersionsAndNotForge47sOrAnother() {
 		// Each Forge branch's finalize_spawn_targets.json, as this build ships it: 1.21.11's lists 27 classes, 26.1.2's,
-		// 26.2's and 26.3's 23 (CORPUS-78: 26.1.2's, Forge 64's, is not 26.1's, which lists 27).
-		Map<String, Integer> classes = Map.of("1.21.11", 27, "26.1.2", 23, "26.2", 23, "26.3", 23);
+		// 26.2's, 26.3's and 26.4's (Forge 67) 23 (CORPUS-78: 26.1.2's, Forge 64's, is not 26.1's, which lists 27).
+		Map<String, Integer> classes = Map.of("1.21.11", 27, "26.1.2", 23, "26.2", 23, "26.3", 23, "26.4", 23);
 		classes.forEach((version, count) -> {
 			assertEquals(count, PlatformCoremods.forge(version).redirectedClasses(), version);
 			assertEquals(count, PlatformDescriptor.FORGE.coremods(version).redirectedClasses(), version);
@@ -412,10 +412,12 @@ class PlatformCoremodsTest {
 			assertEquals(FORGE_HOOKS, patrols.hookOwner(), version);
 		});
 		assertFalse(PlatformCoremods.forge("1.21.11").redirectsIn(STRUCTURE_TEMPLATE).isEmpty());
-		for (String version : List.of("26.1.2", "26.2", "26.3")) {
+		for (String version : List.of("26.1.2", "26.2", "26.3", "26.4")) {
 			for (String unlisted : List.of(STRUCTURE_TEMPLATE, TADPOLE)) assertTrue(PlatformCoremods.forge(version).redirectsIn(unlisted).isEmpty(), version + " " + unlisted);
 		}
-		for (String line : List.of("1.21.11", "26.1.2", "26.2", "26.3")) {
+		// Forge 67's list is Forge 66's: its transformers' sources didn't change between the two.
+		assertEquals(PlatformCoremods.forgeSpawnTargets("26.3"), PlatformCoremods.forgeSpawnTargets("26.4"));
+		for (String line : List.of("1.21.11", "26.1.2", "26.2", "26.3", "26.4")) {
 			PlatformCoremods.forgeSpawnTargets(line).forEach((target, methods) -> {
 				assertTrue(target.startsWith("net/minecraft/"), target);
 				methods.forEach(method -> assertTrue(method.indexOf('(') > 0 && method.contains(")"), target + " " + method));
@@ -423,7 +425,7 @@ class PlatformCoremodsTest {
 		}
 		// Forge 47's 1.20.1 is described on its branch; another version's transformers aren't known (each version has its
 		// own branch and list, 26.1.2's not 26.1's), so the game is as its jars have it.
-		for (String version : List.of("1.20.1", "1.21.10", "1.21.110", "26.1", "26.1.1", "26.2.1", "26.10", "26.4", "27.1")) {
+		for (String version : List.of("1.20.1", "1.21.10", "1.21.110", "26.1", "26.1.1", "26.2.1", "26.10", "26.5", "27.1")) {
 			assertSame(PlatformCoremods.NONE, PlatformCoremods.forge(version), version);
 			assertSame(PlatformCoremods.NONE, PlatformDescriptor.FORGE.coremods(version), version);
 		}
@@ -453,7 +455,7 @@ class PlatformCoremodsTest {
 	}
 
 	@Test
-	void forge61To66ReadAFieldThroughItsGetterInTheGettersShapeTooAndNotBiomesOn26_3() throws Exception {
+	void forge61To67ReadAFieldThroughItsGetterInTheGettersShapeTooAndNotBiomesOn26_3And26_4() throws Exception {
 		byte[] biome = biome(true, true);
 		// NeoForge's transformer leaves a method of the getter's descriptor reading the field; Forge's check meant to do so
 		// compares a string with a method, so it reads the getter there too.
@@ -463,8 +465,10 @@ class PlatformCoremodsTest {
 		assertEquals(BIOME + ".getModifiedClimateSettings()" + CLIMATE, callByMethod(onForge).get("climate"));
 		assertEquals(BIOME + ".getModifiedClimateSettings()" + CLIMATE, callByMethod(onForge).get("hasPrecipitation"));
 		assertTrue(readsField(onForge, "getModifiedClimateSettings"), "the getter reads the field");
-		// Forge 66 no longer redirects Biome's fields.
-		assertArrayEquals(biome, PlatformCoremods.forge("26.3").over(Map.of(BIOME, biome)::get).read(BIOME));
+		// Forge 66 and 67 no longer redirect Biome's fields.
+		for (String version : List.of("26.3", "26.4")) {
+			assertArrayEquals(biome, PlatformCoremods.forge(version).over(Map.of(BIOME, biome)::get).read(BIOME), version);
+		}
 	}
 
 	/** Whether the class's method of that name reads the climate field itself. */

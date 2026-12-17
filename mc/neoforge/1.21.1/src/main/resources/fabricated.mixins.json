@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "ServerConfigurationPacketListenerImplMixin",
+    "EarlyConfigurationTasksMixin",
     "ServerCommonPacketListenerDisconnectMixin",
     "PlayerListViewMixin",
     "ChunkGeneratorFeaturesMixin",
@@ -41,6 +42,7 @@
     "NetworkAddonHolderMixin",
     "ServerPayloadSendMixin",
     "BlockApiCacheInvalidationMixin",
+    "EntityFabricWaterMixin",
     "LivingEntityFluidTravelMixin",
     "FluidTypeMixin",
     "NetworkRegistryAccessor",

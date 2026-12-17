@@ -15,7 +15,6 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallba
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.KeyMapping;
@@ -62,20 +61,20 @@ public final class ClientApiTestMod implements ClientModInitializer {
 			if (Arrays.asList(client.options.keyMappings).contains(mapping)) FrapiTestMod.LOGGER.info("FABRICATED-TEST key mapping OK");
 			else FrapiTestMod.LOGGER.error("FABRICATED-TEST key mapping FAILED: the game's options don't list it");
 		});
-		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("fabricated_testmod_frapi", "check"), (graphics, deltaTracker) -> drawn("hud element"));
-		HudElementRegistry.attachElementAfter(VanillaHudElements.CHAT, Identifier.fromNamespaceAndPath("fabricated_testmod_frapi", "after_chat"), (graphics, deltaTracker) -> {
+		FrapiTestCompat.addLast(Identifier.fromNamespaceAndPath("fabricated_testmod_frapi", "check"), () -> drawn("hud element"));
+		FrapiTestCompat.attachAfter(VanillaHudElements.CHAT, Identifier.fromNamespaceAndPath("fabricated_testmod_frapi", "after_chat"), () -> {
 			if (guiHidden(Minecraft.getInstance())) drawnWhereVanillaIsnt.add("chat, with the GUI hidden");
 			else drawn("hud element after chat");
 		});
-		HudElementRegistry.attachElementAfter(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("fabricated_testmod_frapi", "after_sleep"), (graphics, deltaTracker) -> {
+		FrapiTestCompat.attachAfter(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("fabricated_testmod_frapi", "after_sleep"), () -> {
 			if (guiHidden(Minecraft.getInstance())) hiddenFrames++;
 		});
-		HudElementRegistry.attachElementAfter(VanillaHudElements.HEALTH_BAR, Identifier.fromNamespaceAndPath("fabricated_testmod_frapi", "after_health"), (graphics, deltaTracker) -> {
+		FrapiTestCompat.attachAfter(VanillaHudElements.HEALTH_BAR, Identifier.fromNamespaceAndPath("fabricated_testmod_frapi", "after_health"), () -> {
 			Minecraft client = Minecraft.getInstance();
 			if (client.gameMode == null || !client.gameMode.canHurtPlayer()) drawnWhereVanillaIsnt.add("the health bar, in a game mode the player can't be hurt in");
 		});
-		HudElementRegistry.attachElementAfter(VanillaHudElements.EXPERIENCE_LEVEL, Identifier.fromNamespaceAndPath("fabricated_testmod_frapi", "after_experience"),
-				(graphics, deltaTracker) -> {
+		FrapiTestCompat.attachAfter(VanillaHudElements.EXPERIENCE_LEVEL, Identifier.fromNamespaceAndPath("fabricated_testmod_frapi", "after_experience"),
+				() -> {
 					Minecraft client = Minecraft.getInstance();
 					if (client.gameMode == null || !client.gameMode.hasExperience() || client.player == null || client.player.experienceLevel <= 0) {
 						drawnWhereVanillaIsnt.add("the experience level, without experience to show");
@@ -90,7 +89,7 @@ public final class ClientApiTestMod implements ClientModInitializer {
 		});
 		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
 			screenInitialized = true;
-			ScreenEvents.afterExtract(screen).register((shown, graphics, mouseX, mouseY, tickProgress) -> screenDrawn = true);
+			FrapiTestCompat.afterScreenDrawn(screen, () -> screenDrawn = true);
 		});
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) -> {
 			dispatcher.register(LiteralArgumentBuilder.literal("fabricated_testmod_frapi"));

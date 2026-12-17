@@ -52,7 +52,7 @@ import io.github.cmdralph.fabricated.core.bytecode.ClassFiles;
  * applied, and finds the values array only while it is still final, which the shadow's {@code @Mutable} would undo; and
  * each registers its constant ({@code IExtensibleEnum.init}) in statics set after the values array, such as
  * {@code MobCategory}'s map by name, which its codec reads.
- * Where Forge's {@code init} of such an enum can't return (Forge 61 to 66's {@code RecipeBookType}, whose {@code init}
+ * Where Forge's {@code init} of such an enum can't return (Forge 61 to 67's {@code RecipeBookType}, whose {@code init}
  * throws "This is not implemented yet"), or reaches another class than the enum (Forge 47's {@code RecipeBookType},
  * whose {@code init} initializes {@code RecipeBookSettings} before the mod's own mixin there can read its type), the
  * mixin also skips it for the mod's constants, which Fabric gives no such hook (CORPUS-80: Farmer's Delight's recipe
@@ -216,7 +216,7 @@ final class EnumValuesMixins {
 	/**
 	 * Whether the enum's Forge {@code init}, which its factories call on each constant they make, can return. Not when it
 	 * has no return, nor when it runs straight through a call to a method of the enum or the game that has none (Forge 61
-	 * to 66's {@code RecipeBookType.init} calls {@code RecipeBookSettings.register}, which throws "This is not implemented
+	 * to 67's {@code RecipeBookType.init} calls {@code RecipeBookSettings.register}, which throws "This is not implemented
 	 * yet", so no constant its factory makes survives it). True where that can't be told: a branch, a handler, a method
 	 * without code here, or a call that may go elsewhere (a virtual one).
 	 */

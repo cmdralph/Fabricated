@@ -64,7 +64,7 @@ import net.minecraftforge.forgespi.locating.ModFileFactory;
  * files found so far, before its own jar-in-jar locator. It runs Fabricated's discovery pipeline over the Fabric jars in
  * the mods folder and hands Forge every translated Fabric mod as a mod file, the jar remapped to the names Forge runs the
  * game with ({@link IntermediaryMappings}) and overlaid with the generated descriptor ({@link ForgeStack#descriptor}),
- * and Fabricated's in-game mod nested in its jar. What Forge 47 does otherwise than Forge 52 and 61 to 66 below the
+ * and Fabricated's in-game mod nested in its jar. What Forge 47 does otherwise than Forge 52 and 61 to 67 below the
  * game is in {@link ForgeStack}, of which each has its own (mc/mc.gradle's {@code loader_variant}). Forge's only error
  * path here stops the game, so anything that goes wrong is logged and Fabric support is off for the launch; the Fabric
  * mods that weren't loaded are in the log, Fabricated's report and Forge's loading warnings (which the in-game mod

@@ -2,7 +2,13 @@
 // ModDevGradle's settings, the in-game mod's neoforge.mods.toml, and how a source set gets the game to compile against.
 
 neoForge {
-    version = project.neoforge_version
+    enable {
+        version = project.neoforge_version
+        // Compile against the game NeoForge's installer patches, as ModDevGradle does by default only where CI=true: it
+        // recompiles the game's sources elsewhere, which fails on 26.2 and later (NeoForge's access transformer lines for the
+        // anonymous HolderSet$1 don't reach its sources).
+        disableRecompilation = true
+    }
     // The in-game mod's access transformer (shipped in game-mod.jar and applied by NeoForge at runtime).
     accessTransformers {
         from(rootProject.file('mc/neoforge/common/src/main/resources/META-INF/accesstransformer.cfg'))
@@ -23,6 +29,10 @@ ext.gameDependencies = { SourceSet sourceSet -> neoForge.addModdingDependenciesT
 if (([projectDir] + sharedSources.collect { rootProject.file(it) }).any { new File(it, 'src/testmod/resources/fabricated-testmod-neoforge.mixins.json').isFile() }) {
     testmodDescriptor.testmod << [mixins: ['fabricated-testmod-neoforge.mixins.json']]
 }
+
+// The platform's half's checks of a command registered with Fabric API, whose command module only runs with its jar, and
+// of the tasks before the game's configuration.
+testmodDescriptor.testmod << [entrypoints: [main: ['io.github.cmdralph.fabricated.testmod.FabricCommandTest', 'io.github.cmdralph.fabricated.testmod.EarlyConfigurationTest']]]
 
 // Mixin configs only this version ships (from its own src/main/resources), declared in the in-game mod's mods.toml.
 def versionMixins = (project.findProperty('version_mixin_configs') ?: '').split(',')*.trim().findAll { it }

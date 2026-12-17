@@ -24,7 +24,7 @@ import net.minecraft.client.player.LocalPlayer;
  * nothing waits; a check that never logs still fails, at most that much later. Logs whether it held, and how it ended.
  */
 public final class ClientHold implements ClientModInitializer {
-	/** mc-runtime-test's count: it tests and quits once the client's player has ticked this many times (4.5.2). */
+	/** mc-runtime-test's count: it tests and quits once the client's player has ticked this many times (4.5.2, and the stand-in for it on 26.4). */
 	static final int WORLD_TICKS = 100;
 	/** The longest hold: well within the client runs' time limit (SMOKE_TIMEOUT, 7 minutes or more). */
 	static final int MAX_HOLD_SECONDS = 60;

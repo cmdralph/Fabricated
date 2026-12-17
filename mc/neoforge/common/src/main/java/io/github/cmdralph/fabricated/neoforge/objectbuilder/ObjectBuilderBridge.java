@@ -179,7 +179,7 @@ public final class ObjectBuilderBridge {
 	 * instead, so only the vanilla flag is set there.
 	 */
 	public static <T extends Entity> EntityType.Builder<T> setAlwaysUpdateVelocity(EntityType.Builder<T> builder, boolean alwaysUpdateVelocity) {
-		if (VANILLA_TRACK_DELTAS == null) return builder.setShouldReceiveVelocityUpdates(alwaysUpdateVelocity);
+		if (VANILLA_TRACK_DELTAS == null) return VelocityCompat.neoForgeFlag(builder, alwaysUpdateVelocity);
 		try {
 			VANILLA_TRACK_DELTAS.setBoolean(builder, alwaysUpdateVelocity);
 		} catch (IllegalAccessException e) {

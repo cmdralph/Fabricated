@@ -120,7 +120,7 @@ public final class ModTranslator {
 	private static final String REDIRECT = "Lorg/spongepowered/asm/mixin/injection/Redirect;";
 	/**
 	 * A NeoForge biome or structure modifier, or a Forge biome modifier, which that loader applies from any jar and Fabric
-	 * never reads (MODIFIER-1, MODIFIER-2): NeoForge's folders, and Forge's, which Forge 47 to 66 read alike (a registry
+	 * never reads (MODIFIER-1, MODIFIER-2): NeoForge's folders, and Forge's, which Forge 47 to 67 read alike (a registry
 	 * outside {@code minecraft}'s namespace in a folder named for it). Each loader reads only its own. Forge's structure
 	 * modifiers stay: Forge's one structure modifier that changes nothing, {@code forge:none}, decodes to one shared
 	 * instance, which a registry refuses under a second name (MODIFIER-3).
@@ -134,7 +134,7 @@ public final class ModTranslator {
 			.getBytes(StandardCharsets.UTF_8);
 	private static final byte[] NO_STRUCTURE_MODIFIER = "{\"type\": \"neoforge:clear_spawns\", \"structures\": []}\n".getBytes(StandardCharsets.UTF_8);
 	/**
-	 * Forge's, the same: features added to no biome, a new modifier each file, which Forge 47 to 66 decode alike. Not
+	 * Forge's, the same: features added to no biome, a new modifier each file, which Forge 47 to 67 decode alike. Not
 	 * {@code forge:none}, whose one instance a registry refuses under a second name (MODIFIER-3).
 	 */
 	private static final byte[] NO_FORGE_BIOME_MODIFIER = "{\"type\": \"forge:add_features\", \"biomes\": [], \"features\": [], \"step\": \"vegetal_decoration\"}\n"
@@ -1955,7 +1955,7 @@ public final class ModTranslator {
 
 	/**
 	 * A mixin config declaring a compatibility level the running Mixin doesn't know (LEVEL-1: Fabric API for 26.x declares
-	 * JAVA_25 and Forge 64 to 66 run Mixin 0.8.7, whose levels end at JAVA_21), or one above the Java the game runs on
+	 * JAVA_25 and Forge 64 to 67 run Mixin 0.8.7, whose levels end at JAVA_21), or one above the Java the game runs on
 	 * (LEVEL-2: a JAVA_21 config on Forge 47's Java 17), would stop the game as Mixin reads it. It declares the level it can
 	 * load at instead ({@link MixinCompat#loadableLevel}). Returns the config as it will load.
 	 */

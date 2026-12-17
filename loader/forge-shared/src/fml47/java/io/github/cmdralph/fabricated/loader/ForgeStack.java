@@ -19,7 +19,7 @@ import io.github.cmdralph.fabricated.core.translate.PlatformDescriptor;
 import io.github.cmdralph.fabricated.core.translate.TranslationEnvironment.Namespace;
 
 /**
- * What Forge 47 and 43 do below the game where Forge 52 and 61 to 66 do otherwise
+ * What Forge 47 and 43 do below the game where Forge 52 and 61 to 67 do otherwise
  * ({@code loader/forge-shared/src/modern}): their securejarhandler (2.1.10, Forge 43's 2.1.4), SpongePowered's Mixin
  * 0.8.5, and the game in Mojang's class names and SRG's member names, as their installer leaves it, its install profile
  * naming the files (Forge's 1.20.1 {@code build.gradle}; which launchers keep them is UNVERIFIED, docs/PORTING.md

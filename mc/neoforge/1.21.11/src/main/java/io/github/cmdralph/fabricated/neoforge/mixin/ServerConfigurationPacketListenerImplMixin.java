@@ -1,8 +1,11 @@
 package io.github.cmdralph.fabricated.neoforge.mixin;
 
-import org.spongepowered.asm.mixin.Mixin;
+import java.util.Queue;
 
-import io.github.cmdralph.fabricated.neoforge.networking.NetworkingBridge;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+
 import net.fabricmc.fabric.api.networking.v1.FabricServerConfigurationNetworkHandler;
 import net.fabricmc.fabric.mixin.networking.accessor.ServerCommonPacketListenerImplAccessor;
 import net.minecraft.server.MinecraftServer;
@@ -10,15 +13,19 @@ import net.minecraft.server.network.ConfigurationTask;
 import net.minecraft.server.network.ServerConfigurationPacketListenerImpl;
 
 /**
- * Fabric's configuration-task methods on the configuration listener, mapped to NeoForge: tasks are added to
- * NeoForge's task queue (during {@code ServerConfigurationConnectionEvents.CONFIGURE}) and finished through
- * NeoForge's {@code finishCurrentTask}, on the server thread. Adds methods only.
+ * Fabric's configuration-task methods on the configuration listener, mapped to NeoForge: tasks join the game's task
+ * queue, as upstream's do, and finish through NeoForge's {@code finishCurrentTask}, on the server thread. Adds
+ * methods only.
  */
 @Mixin(ServerConfigurationPacketListenerImpl.class)
 abstract class ServerConfigurationPacketListenerImplMixin implements FabricServerConfigurationNetworkHandler {
+	@Shadow
+	@Final
+	private Queue<ConfigurationTask> configurationTasks;
+
 	@Override
 	public void addTask(ConfigurationTask task) {
-		NetworkingBridge.addConfigurationTask((ServerConfigurationPacketListenerImpl) (Object) this, task);
+		configurationTasks.add(task);
 	}
 
 	@Override

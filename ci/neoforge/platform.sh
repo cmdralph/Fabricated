@@ -31,10 +31,11 @@ install_client() {
 	java -jar installer.jar --installClient "$1" > installer.log 2>&1 || { cat installer.log; return 1; }
 }
 
-# Every test mod on a server, the deliberately broken ones included; on a client only the working one, as the broken
-# ones would put NeoForge's warning screen in front of the game.
+# Every test mod on a server, the deliberately broken ones included (not mc-runtime-test's stand-in, which only a client
+# runs, smoke-lib.sh's install_runtime_test); on a client only the working one, as the broken ones would put NeoForge's
+# warning screen in front of the game.
 server_testmods() {
-	cp "$testmods_dir"/*.jar "$1/"
+	cp "$testmods_dir"/fabricated-*.jar "$1/"
 }
 client_testmods() {
 	cp "$testmods_dir/fabricated-testmod.jar" "$1/"

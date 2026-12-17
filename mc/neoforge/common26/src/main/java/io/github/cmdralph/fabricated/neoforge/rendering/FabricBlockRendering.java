@@ -2,7 +2,6 @@ package io.github.cmdralph.fabricated.neoforge.rendering;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -11,7 +10,6 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
@@ -26,7 +24,6 @@ import net.fabricmc.fabric.api.client.renderer.v1.render.ChunkSectionLayerHelper
 import net.fabricmc.fabric.api.client.renderer.v1.render.FabricBlockModelRenderState;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.color.block.BlockColors;
-import net.minecraft.client.renderer.SectionBufferBuilderPack;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.BlockModelRenderState;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
@@ -71,11 +68,6 @@ public final class FabricBlockRendering {
 	private FabricBlockRendering() {
 	}
 
-	/** The section compiler's per-layer buffers, which Fabricated's mixin exposes. */
-	public interface SectionLayers {
-		BufferBuilder fabricated$layer(Map<ChunkSectionLayer, BufferBuilder> startedLayers, SectionBufferBuilderPack builders, ChunkSectionLayer layer);
-	}
-
 	/** A moving block renderer's buffers, which Fabricated's mixin exposes. */
 	public interface MovingBlockBuffers {
 		VertexConsumer fabricated$buffer(RenderType type);
@@ -118,13 +110,14 @@ public final class FabricBlockRendering {
 	}
 
 	/**
-	 * Draws one block of a chunk section, as NeoForge's block renderer would have with the same arguments. False if the
+	 * Draws one block of a chunk section, as NeoForge's block renderer would have with the same arguments: each finished
+	 * quad (lit, tinted and offset by the renderer, in the section's coordinates) goes to {@code output}, which puts it
+	 * into the section's buffers the way the game version's buffers take it, and only while this call runs. False if the
 	 * model threw: NeoForge's renderer then draws the block (quads already sent stay in this build of the section).
 	 */
-	public static boolean tesselate(SectionLayers layers, Map<ChunkSectionLayer, BufferBuilder> startedLayers, SectionBufferBuilderPack builders,
-			boolean ambientOcclusion, BlockColors blockColors,
+	public static boolean tesselate(Consumer<MutableQuadView> output, boolean ambientOcclusion, BlockColors blockColors,
 			float x, float y, float z, BlockAndTintGetter level, BlockPos pos, BlockState state, BlockStateModel model, long seed) {
-		return Frapi.tesselate(layers, startedLayers, builders, ambientOcclusion, blockColors, x, y, z, level, pos, state, model, seed);
+		return Frapi.tesselate(output, ambientOcclusion, blockColors, x, y, z, level, pos, state, model, seed);
 	}
 
 	/**
@@ -301,8 +294,7 @@ public final class FabricBlockRendering {
 			}
 		}
 
-		static boolean tesselate(SectionLayers layers, Map<ChunkSectionLayer, BufferBuilder> startedLayers, SectionBufferBuilderPack builders,
-				boolean ambientOcclusion, BlockColors blockColors,
+		static boolean tesselate(Consumer<MutableQuadView> output, boolean ambientOcclusion, BlockColors blockColors,
 				float x, float y, float z, BlockAndTintGetter level, BlockPos pos, BlockState state, BlockStateModel model, long seed) {
 			SectionState section = SECTION.get();
 			if (section == null || section.ambientOcclusion != ambientOcclusion || section.blockColors != blockColors) {
@@ -310,9 +302,7 @@ public final class FabricBlockRendering {
 				section = new SectionState(RENDERER, ambientOcclusion, blockColors);
 				SECTION.set(section);
 			}
-			section.layers = layers;
-			section.startedLayers = startedLayers;
-			section.builders = builders;
+			section.output = output;
 			Throwable thrown = null;
 			Throwable outer = HeldThrows.begin();
 			try {
@@ -324,9 +314,7 @@ public final class FabricBlockRendering {
 				thrown = t;
 			} finally {
 				// The section's buffers are only reachable while it compiles.
-				section.layers = null;
-				section.startedLayers = null;
-				section.builders = null;
+				section.output = null;
 			}
 			thrown = failure(HeldThrows.end(outer), thrown);
 			if (thrown == null) return true;
@@ -473,9 +461,7 @@ public final class FabricBlockRendering {
 		final BlockColors blockColors;
 		final AltModelBlockRenderer renderer;
 		final QuadEmitter emitter;
-		@Nullable SectionLayers layers;
-		@Nullable Map<ChunkSectionLayer, BufferBuilder> startedLayers;
-		@Nullable SectionBufferBuilderPack builders;
+		@Nullable Consumer<MutableQuadView> output;
 
 		SectionState(Renderer renderer, boolean ambientOcclusion, BlockColors blockColors) {
 			this.ambientOcclusion = ambientOcclusion;
@@ -486,12 +472,12 @@ public final class FabricBlockRendering {
 		}
 
 		/**
-		 * A finished quad (lit, tinted and offset by the renderer) goes to its layer's buffer, as upstream does. Quads
-		 * only arrive during {@code tesselateBlock}, while the section's buffers are set.
+		 * A finished quad (lit, tinted and offset by the renderer) goes to the section's buffers, as upstream does. Quads
+		 * only arrive during {@code tesselateBlock}, while the section's output is set.
 		 */
 		@Override
 		public void accept(MutableQuadView quad) {
-			quad.buffer(OverlayTexture.NO_OVERLAY, layers.fabricated$layer(startedLayers, builders, quad.chunkLayer()));
+			output.accept(quad);
 		}
 	}
 
