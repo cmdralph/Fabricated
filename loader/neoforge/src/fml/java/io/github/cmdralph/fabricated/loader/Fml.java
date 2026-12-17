@@ -8,12 +8,14 @@ import java.util.Set;
 import java.util.jar.Manifest;
 
 import net.neoforged.fml.jarcontents.JarContents;
-import net.neoforged.fml.jarmoduleinfo.JarModuleInfo;
 import net.neoforged.fml.loading.FMLLoader;
 import net.neoforged.neoforgespi.locating.IDiscoveryPipeline;
 import net.neoforged.neoforgespi.locating.IModFile;
 import net.neoforged.neoforgespi.locating.IncompatibleFileReporting;
 import net.neoforged.neoforgespi.locating.ModFileDiscoveryAttributes;
+
+import io.github.cmdralph.fabricated.core.translate.ModulePackages;
+import io.github.cmdralph.fabricated.core.translate.PlatformDescriptor;
 
 /**
  * What Fabricated reads of NeoForge's FML and its mod files, on FML 10 and later (NeoForge 21.11 and 26.x), whose mod
@@ -21,6 +23,11 @@ import net.neoforged.neoforgespi.locating.ModFileDiscoveryAttributes;
  */
 final class Fml {
 	private Fml() {
+	}
+
+	/** How FML 10 and later learn of a translated mod: NeoForge's way ({@link PlatformDescriptor#NEOFORGE}). */
+	static PlatformDescriptor descriptor() {
+		return PlatformDescriptor.NEOFORGE;
 	}
 
 	static String minecraftVersion() {
@@ -75,9 +82,11 @@ final class Fml {
 		return file.getContents().containsFile(path);
 	}
 
-	/** The packages of a mod file's module, '.'-separated. */
+	/** The packages of a mod file's module, '.'-separated, as FML's {@code JarModuleInfo.scanModulePackages} has them. */
 	static Set<String> packages(IModFile file) {
-		return JarModuleInfo.scanModulePackages(file.getContents());
+		ModulePackages packages = new ModulePackages();
+		file.getContents().visitContent((path, resource) -> packages.add(path));
+		return packages.get();
 	}
 
 	static Manifest manifest(IModFile file) {

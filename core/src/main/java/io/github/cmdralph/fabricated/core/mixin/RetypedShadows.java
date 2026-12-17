@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
@@ -123,10 +124,11 @@ final class RetypedShadows {
 	 * @param desc  the field's descriptor, as the mixin's refmap resolves it
 	 * @param types the classes pre-flight reads (the game's, the platform's, the libraries'), by internal name; null for
 	 *              one it doesn't have
+	 * @param user  another class of the mod that names the mixin, by internal name, or null where none does
 	 */
 	static Bridged repair(ClassNode mixin, FieldNode field, String name, String desc, List<ClassNode> targets,
-			Function<String, ClassIndex.ClassInfo> types) {
-		Plan plan = plan(mixin, field, name, desc, targets, types);
+			Function<String, ClassIndex.ClassInfo> types, Supplier<String> user) {
+		Plan plan = plan(mixin, field, name, desc, targets, types, user);
 		if (plan == null || plan.refused() != null) return null;
 		int reads = 0;
 		int writes = 0;
@@ -149,9 +151,14 @@ final class RetypedShadows {
 	 * declares it and has a bridge of it; null where there's no bridge, or the repair would take it.
 	 */
 	static String refusal(ClassNode mixin, FieldNode field, String name, String desc, List<ClassNode> targets,
-			Function<String, ClassIndex.ClassInfo> types) {
-		Plan plan = plan(mixin, field, name, desc, targets, types);
+			Function<String, ClassIndex.ClassInfo> types, Supplier<String> user) {
+		Plan plan = plan(mixin, field, name, desc, targets, types, user);
 		return plan == null ? null : plan.refused();
+	}
+
+	/** Whether the class has a bridge of the field: where it has none, {@link #refusal} has nothing to say. */
+	static boolean bridges(ClassNode target, String name, String desc) {
+		return publicInstance(target, MixinNames.BRIDGE_GETTER + name, "()" + desc) != null;
 	}
 
 	/** The bridge's methods, and why the repair refuses the mixin, or null where it doesn't; null where there's no bridge. */
@@ -159,7 +166,7 @@ final class RetypedShadows {
 	}
 
 	private static Plan plan(ClassNode mixin, FieldNode field, String name, String desc, List<ClassNode> targets,
-			Function<String, ClassIndex.ClassInfo> types) {
+			Function<String, ClassIndex.ClassInfo> types, Supplier<String> user) {
 		if ((mixin.access & Opcodes.ACC_INTERFACE) != 0 || (field.access & Opcodes.ACC_STATIC) != 0 || targets.isEmpty()
 				|| Annotations.find(field, MixinNames.SHADOW) == null) {
 			return null;
@@ -176,14 +183,18 @@ final class RetypedShadows {
 			marked |= Annotations.find(get, MixinNames.STAND_IN_BRIDGE) != null;
 		}
 		String bridge = targets.get(0).name.replace('/', '.') + "." + getter;
-		if (mixin.nestMembers != null && !mixin.nestMembers.isEmpty()) {
-			return new Plan(getter, setter, "the mixin's nested classes " + String.join(", ", mixin.nestMembers).replace('/', '.')
-					+ " may use the field too, which Fabricated doesn't follow, so its bridge (" + bridge + ") doesn't serve the shadow");
+		// A class nested in the mixin, or a mixin extending it, may use the field too, and would find none once the shadow is
+		// dropped. No other class of a mod names a mixin, so one that does counts, whatever it uses.
+		String other = user.get();
+		if (other != null) {
+			return new Plan(getter, setter, "the mod's class " + other.replace('/', '.') + ", which names this mixin, may use the field too, which"
+					+ " Fabricated doesn't follow, so its bridge (" + bridge + ") doesn't serve the shadow");
 		}
 		boolean standIn = !settable && (marked || container(desc, types));
 		Held held = standIn ? Held.STAND_IN : Held.OBJECT;
+		int[] steps = {MAX_STEPS};
 		for (MethodNode method : mixin.methods) {
-			Set<LabelNode> joins = null;
+			Uses uses = null;
 			for (AbstractInsnNode insn : method.instructions) {
 				if (!isUse(insn, mixin, field)) continue;
 				if (insn.getOpcode() == Opcodes.PUTFIELD) {
@@ -194,8 +205,8 @@ final class RetypedShadows {
 					continue;
 				}
 				if (settable) continue;
-				if (joins == null) joins = joins(method);
-				String escape = escape(method, insn, held, joins, new HashSet<>());
+				if (uses == null) uses = new Uses(method, steps);
+				String escape = uses.escape(insn, held);
 				if (escape == null) continue;
 				return new Plan(getter, setter, "Fabricated's bridge of it (" + bridge + ") gives " + (marked
 						? "a stand-in for the platform's value, true to vanilla's field at each use"
@@ -241,50 +252,130 @@ final class RetypedShadows {
 	}
 
 	/**
-	 * What the code does with the value an instruction puts on the stack, where it doesn't use it at once as {@code held}
-	 * allows, said with the method it is in and why that is refused: followed instruction by instruction, counting the
-	 * values put above it, up to the one taking it off, and on to what a call on it that gives a view of it, an iterator
-	 * or a stream gives, and, for a view, an iterator or a stream kept in a local, to each read of the local
-	 * ({@code locals}, those followed already). A copy into a new collection or map of the JDK's ({@link #copies}) uses
-	 * it at once. Anything this can't follow (a jump, a label something jumps to, a copy on the stack, an instruction
-	 * whose count of values it doesn't know) counts as keeping it. Null where it is used at once.
+	 * The most instructions {@link Uses} goes through for one shadow, a call counting for more the longer its descriptor,
+	 * which each look at it reads: far more than a mixin's uses of a field take, and a bound on those of a class made to
+	 * take long (SEC-12).
 	 */
-	private static String escape(MethodNode method, AbstractInsnNode push, Held held, Set<LabelNode> joins, Set<String> locals) {
-		String what = what(held);
-		String in = " in " + method.name + method.desc;
-		int above = 0;
-		for (AbstractInsnNode insn = push.getNext(); insn != null; insn = insn.getNext()) {
-			if (insn.getOpcode() < 0) {
-				if (insn instanceof LabelNode label && joins.contains(label)) return "reads it where its code branches" + in + ", which Fabricated doesn't follow";
-				continue;
-			}
-			if (insn instanceof MethodInsnNode call && call.getOpcode() != Opcodes.INVOKESTATIC && call.getOpcode() != Opcodes.INVOKESPECIAL
-					&& Type.getArgumentTypes(call.desc).length == above) {
-				return called(method, call, held, joins, locals);
-			}
-			if (above == 0 && held != Held.OBJECT && copies(insn)) return null;
-			if (insn.getOpcode() == Opcodes.DUP && above > 0) {
-				above++;
-				continue;
-			}
-			if ((held == Held.VIEW || held == Held.STREAM) && above == 0 && insn.getOpcode() == Opcodes.ASTORE) {
-				return local(method, ((VarInsnNode) insn).var, held, joins, locals);
-			}
-			int[] effect = effect(insn);
-			if (effect == null) return "uses " + what + " in a way Fabricated doesn't follow" + in;
-			if (effect[0] > above) {
-				String kept = insn instanceof MethodInsnNode call ? "passes " + what + " to " + call.owner.replace('/', '.') + "." + call.name
-						: insn instanceof InvokeDynamicInsnNode ? "captures " + what + " in a lambda"
-						: insn.getOpcode() == Opcodes.PUTFIELD || insn.getOpcode() == Opcodes.PUTSTATIC ? "stores " + what + " in a field"
-						: insn.getOpcode() >= Opcodes.ISTORE && insn.getOpcode() <= Opcodes.ASTORE ? "keeps " + what + " in a local"
-						: null;
-				if (kept == null) return "uses " + what + " otherwise than as a call's receiver" + in + ", which Fabricated doesn't follow";
-				return kept + in + (held == Held.OBJECT ? ", which Fabricated doesn't follow"
-						: ", which could keep it past a change of what the stand-in follows (the ids it is keyed by)");
-			}
-			above += effect[1] - effect[0];
+	private static final int MAX_STEPS = 1_000_000;
+
+	/** A local variable holding a view, an iterator or a stream. */
+	private record Local(int var, Held held) {
+	}
+
+	/** What one method of a mixin does with the values it reads through a bridge without a setter. */
+	private static final class Uses {
+		private final MethodNode method;
+		private final String in;
+		private final Set<LabelNode> joins;
+		/** The locals followed, or to follow: each once, whichever reads are kept in it. */
+		private final Set<Local> locals = new HashSet<>();
+		private final ArrayDeque<Local> pending = new ArrayDeque<>();
+		/** The instructions left to go through, shared by the mixin's methods. */
+		private final int[] steps;
+
+		Uses(MethodNode method, int[] steps) {
+			this.method = method;
+			this.in = " in " + method.name + method.desc;
+			this.joins = joins(method);
+			this.steps = steps;
 		}
-		return "uses " + what + " in a way Fabricated doesn't follow" + in;
+
+		/**
+		 * What the code does with the value an instruction puts on the stack, where it doesn't use it at once as
+		 * {@code held} allows, said with the method it is in and why that is refused; null where it is used at once. A
+		 * view, an iterator or a stream of it kept in a local is followed to each read of the local.
+		 */
+		String escape(AbstractInsnNode push, Held held) {
+			String escape = follow(push, held);
+			while (escape == null && !pending.isEmpty()) {
+				Local local = pending.poll();
+				for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null && escape == null; insn = insn.getNext()) {
+					if (--steps[0] < 0) return tooMuch(local.held());
+					if (insn instanceof VarInsnNode load && load.getOpcode() == Opcodes.ALOAD && load.var == local.var()) escape = follow(load, local.held());
+				}
+			}
+			return escape;
+		}
+
+		/**
+		 * {@link #escape} for one value on the stack: followed instruction by instruction, counting the values put above
+		 * it, up to the one taking it off, and on to what a call on it that gives a view of it, an iterator or a stream
+		 * gives. A copy into a new collection or map of the JDK's ({@link #copies}) uses it at once. Anything this can't
+		 * follow (a jump, a label something jumps to, a copy on the stack, an instruction whose count of values it doesn't
+		 * know) counts as keeping it.
+		 */
+		private String follow(AbstractInsnNode push, Held held) {
+			int above = 0;
+			for (AbstractInsnNode insn = push.getNext(); insn != null; insn = insn.getNext()) {
+				steps[0] -= insn instanceof MethodInsnNode call ? 1 + call.desc.length() / 64
+						: insn instanceof InvokeDynamicInsnNode indy ? 1 + indy.desc.length() / 64 : 1;
+				if (steps[0] < 0) return tooMuch(held);
+				if (insn.getOpcode() < 0) {
+					if (insn instanceof LabelNode label && joins.contains(label)) return "reads it where its code branches" + in + ", which Fabricated doesn't follow";
+					continue;
+				}
+				if (insn instanceof MethodInsnNode call && call.getOpcode() != Opcodes.INVOKESTATIC && call.getOpcode() != Opcodes.INVOKESPECIAL
+						&& Type.getArgumentTypes(call.desc).length == above) {
+					if (held == Held.OBJECT || AT_ONCE.get(held).contains(call.name)) return null;
+					Held gives = gives(held, call.name);
+					if (gives == null) return called(call, held);
+					held = gives;
+					above = 0;
+					continue;
+				}
+				if (above == 0 && held != Held.OBJECT && copies(insn)) return null;
+				if (insn.getOpcode() == Opcodes.DUP && above > 0) {
+					above++;
+					continue;
+				}
+				if ((held == Held.VIEW || held == Held.STREAM) && above == 0 && insn.getOpcode() == Opcodes.ASTORE) {
+					Local local = new Local(((VarInsnNode) insn).var, held);
+					if (locals.add(local)) pending.add(local);
+					return null;
+				}
+				String what = what(held);
+				int[] effect = effect(insn);
+				if (effect == null) return "uses " + what + " in a way Fabricated doesn't follow" + in;
+				if (effect[0] > above) {
+					String kept = insn instanceof MethodInsnNode call ? "passes " + what + " to " + call.owner.replace('/', '.') + "." + call.name
+							: insn instanceof InvokeDynamicInsnNode ? "captures " + what + " in a lambda"
+							: insn.getOpcode() == Opcodes.PUTFIELD || insn.getOpcode() == Opcodes.PUTSTATIC ? "stores " + what + " in a field"
+							: insn.getOpcode() >= Opcodes.ISTORE && insn.getOpcode() <= Opcodes.ASTORE ? "keeps " + what + " in a local"
+							: null;
+					if (kept == null) return "uses " + what + " otherwise than as a call's receiver" + in + ", which Fabricated doesn't follow";
+					return kept + in + (held == Held.OBJECT ? ", which Fabricated doesn't follow"
+							: ", which could keep it past a change of what the stand-in follows (the ids it is keyed by)");
+				}
+				above += effect[1] - effect[0];
+			}
+			return "uses " + what(held) + " in a way Fabricated doesn't follow" + in;
+		}
+
+		private String tooMuch(Held held) {
+			return "uses " + what(held) + in + " in more code than Fabricated follows";
+		}
+
+		/** Why a call on the value followed isn't taken. */
+		private String called(MethodInsnNode call, Held held) {
+			if (held == Held.STAND_IN && (call.name.equals("entrySet") || call.name.endsWith("EntrySet"))) {
+				return "calls " + call.name + " on what it reads" + in + ", whose entries may not write the platform's value as vanilla's map's do (setValue)";
+			}
+			if (held == Held.STAND_IN && call.name.equals("replaceAll")) {
+				return "calls replaceAll on what it reads" + in + ", which writes through its entries, which may not write the platform's value as"
+						+ " vanilla's map's do (setValue)";
+			}
+			return "calls " + call.name + " on " + what(held) + in + ", a call Fabricated doesn't know to use it at once";
+		}
+	}
+
+	/** What a call of that name on the value gives that the repair follows in turn, or null. */
+	private static Held gives(Held held, String call) {
+		return switch (held) {
+			case STAND_IN -> VIEWS.contains(call) ? Held.VIEW : null;
+			case VIEW -> call.equals("iterator") ? Held.VIEW : call.equals("stream") || call.equals("parallelStream") ? Held.STREAM : null;
+			case STREAM -> call.equals("iterator") ? Held.VIEW : STREAM_STEPS.contains(call) ? Held.STREAM : null;
+			case OBJECT -> null;
+		};
 	}
 
 	private static String what(Held held) {
@@ -293,27 +384,6 @@ final class RetypedShadows {
 			case STREAM -> "a stream of what it reads";
 			case OBJECT, STAND_IN -> "what it reads";
 		};
-	}
-
-	/** {@link #escape} for a call whose receiver is the value followed. */
-	private static String called(MethodNode method, MethodInsnNode call, Held held, Set<LabelNode> joins, Set<String> locals) {
-		if (held == Held.OBJECT || AT_ONCE.get(held).contains(call.name)) return null;
-		Held gives = switch (held) {
-			case STAND_IN -> VIEWS.contains(call.name) ? Held.VIEW : null;
-			case VIEW -> call.name.equals("iterator") ? Held.VIEW : call.name.equals("stream") || call.name.equals("parallelStream") ? Held.STREAM : null;
-			case STREAM -> call.name.equals("iterator") ? Held.VIEW : STREAM_STEPS.contains(call.name) ? Held.STREAM : null;
-			case OBJECT -> null;
-		};
-		if (gives != null) return escape(method, call, gives, joins, locals);
-		String in = " in " + method.name + method.desc;
-		if (held == Held.STAND_IN && (call.name.equals("entrySet") || call.name.endsWith("EntrySet"))) {
-			return "calls " + call.name + " on what it reads" + in + ", whose entries may not write the platform's value as vanilla's map's do (setValue)";
-		}
-		if (held == Held.STAND_IN && call.name.equals("replaceAll")) {
-			return "calls replaceAll on what it reads" + in + ", which writes through its entries, which may not write the platform's value as"
-					+ " vanilla's map's do (setValue)";
-		}
-		return "calls " + call.name + " on " + what(held) + in + ", a call Fabricated doesn't know to use it at once";
 	}
 
 	/**
@@ -329,18 +399,6 @@ final class RetypedShadows {
 		return call.getOpcode() == Opcodes.INVOKESPECIAL && call.name.equals("<init>") && COPIES.contains(call.owner)
 				|| call.getOpcode() == Opcodes.INVOKESTATIC && call.name.equals("copyOf")
 						&& (call.owner.equals("java/util/List") || call.owner.equals("java/util/Set") || call.owner.equals("java/util/Map"));
-	}
-
-	/** {@link #escape} for a view, an iterator or a stream kept in a local: what each read of the local does with it. */
-	private static String local(MethodNode method, int var, Held held, Set<LabelNode> joins, Set<String> locals) {
-		if (!locals.add(var + " " + held)) return null;
-		for (AbstractInsnNode insn : method.instructions) {
-			if (insn instanceof VarInsnNode load && load.getOpcode() == Opcodes.ALOAD && load.var == var) {
-				String escape = escape(method, load, held, joins, locals);
-				if (escape != null) return escape;
-			}
-		}
-		return null;
 	}
 
 	/** The labels the method's code jumps to, or its exception handlers start at. */
