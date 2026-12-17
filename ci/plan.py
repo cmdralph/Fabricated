@@ -44,7 +44,8 @@ NO_TARGET = re.compile(r"^(docs/|.*\.md$|\.github/workflows/release\.yml$|ci/cur
 FABRIC_API_PLAN = "src/fabricated/resources/META-INF/fabricated/fabric-api-plan.json"
 # Values a plan hands to a shell or a cache key: a branch's files decide them, so they are checked.
 SAFE = {"minecraft": r"\d+(\.\d+)+", "loader": r"[0-9A-Za-z.+-]+", "java": r"\d+", "fabric_api": r"[0-9A-Za-z.+-]*",
-        "plugin_hosts": r"[0-9A-Za-z@ ._-]*", "renderers": r"[0-9A-Za-z@ ._-]*", "fabric_renderers": r"[0-9A-Za-z@ ._-]*"}
+        "plugin_hosts": r"[0-9A-Za-z@ ._-]*", "renderers": r"[0-9A-Za-z@ ._-]*", "fabric_renderers": r"[0-9A-Za-z@ ._-]*",
+        "sodium_addons": r"[0-9A-Za-z@ ._-]*"}
 HERE = Path(__file__).resolve().parent
 
 
@@ -108,7 +109,8 @@ def target(root, platform, version):
     result = {"platform": platform, "minecraft": version, "loader": props[LOADER_PROPERTY[platform]],
               "java": props["java_version"], "fabric_api": fabric_api, "plugin_hosts": props.get("ci_plugin_hosts", ""),
               "renderers": props.get("ci_renderers", "sodium iris"),
-              "fabric_renderers": props.get("ci_fabric_renderers", "sodium iris")}
+              "fabric_renderers": props.get("ci_fabric_renderers", "sodium iris"),
+              "sodium_addons": props.get("ci_sodium_addons", "")}
     for key, pattern in SAFE.items():
         if not re.fullmatch(pattern, result[key]):
             raise SystemExit(f"mc/{platform}/{version}: {key} {result[key]!r} is not {pattern}")

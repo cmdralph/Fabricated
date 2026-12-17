@@ -3,6 +3,21 @@
 What changed, and how it was verified, newest first. What is open and what comes next is in
 [`roadmap.md`](roadmap.md); this file is the history.
 
+## 2026-12-16: Essential 1.5.3 no longer crashes the client on Minecraft 1.21.1 and 1.21.11 (PRE-38)
+
+- **PRE-38** (P0 for clients with Essential 1.5.3), fixed: its refmap limits how many members each field reference may
+  match (`field_33816{,1}:Ljava/util/List;`). Pre-flight read that as a pattern naming no field and left out the
+  accessors reading one, so the game crashed as it opened its first screen (`NoSuchMethodError: ... getDrawables()`).
+  The name before the limit is now read, as Mixin reads it, and so is the descriptor after it where the runtime names
+  apart what Intermediary names alike (REMAP-5). The descriptor's pattern no longer reads a hostile string again from
+  each of its members (SEC-12): 125,000 characters of them took over 3 seconds.
+- **CI-16** (CI only), fixed: the extended client with Sodium's Fabric addons takes builds pinned together
+  (`ci_sodium_addons`), Sodium 0.9.4 among them. It took the addons' newest builds beside the Sodium pinned
+  with Iris, 0.9.2, which those released on 2026-12-08 and 2026-12-09 refuse.
+- **Verified:** core's tests, three of which failed before, and CI's script tests. Remapping and pre-flight of Essential 1.5.3's jar against
+  NeoForge 21.11.45's patched client leave out none of its accessors, where 33 findings left them out before, and
+  change no other finding. A client hasn't run it yet.
+
 ## 2026-12-07: ImmediatelyFast's access widener on Forge 43, members Minecraft ships under their official names, members the platforms name apart (CORPUS-130, REMAP-7)
 
 - **CORPUS-130** (P0 on Forge 43 clients with ImmediatelyFast 1.4), fixed: a Fabric mod's access widener or class
@@ -156,6 +171,63 @@ What changed, and how it was verified, newest first. What is open and what comes
   the advanced client's from 41 to 36, Wilder Wild's, BetterNether's and BetterEnd's main entrypoints and seven mods'
   client entrypoints no longer failing, while the main corpus server and client still stop on CORPUS-121; without Create
   the main corpus server reaches its world with only the language adapter check failing (CORPUS-122).
+
+## 2026-11-19: OneConfig 1.8.0's UI works on NeoForge: a service a Fabric jar declares with another jar's classes (PKG-6)
+
+- **PKG-6** (P0 for clients with OneConfig 1.8.0), fixed: OneConfig 1.8.0's jar declares its UI bridges as services
+  whose classes are in a jar it nests. A Java module can only declare the service providers it has, and those
+  declarations were left out, so OneConfig found none of its bridges, and its screens, PolyPlus's main menu and world
+  creation screen among them, failed every frame. The module holding a service's classes now declares it, whichever of
+  the jars comes first, where each class is served from one of the mod's own jars (any of those nested with it), or one
+  of them has it byte for byte, whichever mod's module serves it: a jar's file goes with the package it gives up to
+  another mod's module, as on Fabric's class path. A service file naming a class no Fabric mod has, or classes of
+  several mods, is still left out, and the report says why; so is one the platform would read otherwise than Fabric does
+  (not named as a class in a package, a line naming no class, and on NeoForge 21.1 a class name with a comment after it
+  or bytes that aren't UTF-8), one naming a class served from another mod's jar with other bytes, and two jars' files of
+  one service naming other providers.
+- **PKG-7** (P3, no case seen), fixed: a service file going with a package its jar gave up to another jar's module is
+  placed the same way, by where its classes are, so one naming a class no jar has is left out. No service file disables
+  its mod any more: where its providers can't be declared together, it is left out and the mod loads.
+- **PKG-8** (P0 where it applies, no mod seen), fixed: a Fabric jar's own service file with a comment after a class
+  name, which ServiceLoader on Fabric reads as the class name, stopped the game on NeoForge 21.1, whose module reader
+  takes the whole line as the name; one whose bytes aren't all UTF-8, which ServiceLoader reads with replacement, made
+  Forge 52 and later refuse the mod; and one named without a package that lists a provider stopped every platform.
+  NeoForge 21.1 now leaves out such an own file, so that the mod loads without that service; NeoForge 21.11 and later
+  leave out one not named as a class in a package; on Forge the module declares each file as ServiceLoader reads it, in
+  its order, a line or a file not naming a class left out, and a file of other bytes left out of the module with its
+  providers declared all the same. The report says so for each. A jar of the mods folder is read by the platform's own
+  discovery first, a known limit: on Forge 43 and 47 it stops on a comment after a class name, bytes that aren't UTF-8,
+  a name not a class's in a file that lists a provider, or a line naming no class; on Forge 52 and 61 to 66 on a name
+  not a class's in a file that lists a provider, or a line naming no class, and bytes that aren't UTF-8 end its early
+  discovery; on NeoForge 21.1 bytes that aren't UTF-8 stop it, its early window showing "Failed to initialize the mod
+  loading system and display". None of these name the jar outside a stack trace, and there is no crash report or
+  Fabricated report.
+- **The test mod** nests two jars with the providers of services its own jar declares, one of them in a package of the
+  test mod's own, which ServiceLoader must find in the game (`nested-service`, `split-package-service`, on every
+  platform), and the first has a service file of its own with a comment after its provider's name, which Forge's own
+  discovery doesn't read (`commented-service` on Forge and NeoForge 21.11 and later, `commented-service-left-out` on
+  NeoForge 21.1).
+- **CI's `client-polyfrost` run** gives PolyPlus vanilla's world and connecting screens (its `customWorlds` and
+  `customConnecting` off), as mc-runtime-test creates its world through vanilla's and PolyPlus 2.1.6 and 2.2.0 show
+  world creation in a screen of its own. A run of `ci/runs.tsv` can put a config file the repository holds in
+  `ci/config` in the client's config folder (`config:<file>`, a path from the repository's root; one leading out of
+  `ci/config` stops the run).
+- **Discovery allocates less** on NeoForge 21.11 and later, about 5 MB a launch: the packages of the game's and the
+  mods' jars are read with each folder's name made once (`ModulePackages`), where FML makes it for every file. On
+  NeoForge 26.2 a local server-fapi run allocates 298 to 300 MB, 68 to 69 MB in its cached launch, where it allocated
+  303 to 304 MB and 74 to 75 MB; CI's benchmark had failed there twice, at 10.2% and 10.3% over its baseline. The
+  packages are FML's own over the 215 jars of NeoForge 21.11, 26.2 and 26.3.
+- **Verified:** core's tests (862), CI's script tests and the mixin inventory; each of 42 mutants of the service
+  placement and reading fails a test, and a 43rd changes nothing. The package guard allocates as main's did; the startup
+  benchmark's server-fapi run on NeoForge 1.21.1 allocates 107 to 109 MB in its cached launch against main's 106 (107
+  with main's test mods), the rest the test mod's two nested jars. NeoForge 1.21.1's, Forge 47's and Forge 52's server
+  parts pass, `nested-service` and `split-package-service` among their checks, which failed on NeoForge 1.21.1 without
+  the fix, and NeoForge 1.21.1's corpus server run passes, its left-out mixins as before. NeoForge 1.21.1's server part,
+  which the test mod's own file with a comment stopped before the game started, passes with the nested jar's such file
+  left out (`commented-service-left-out`); NeoForge 1.21.11's server run, Forge 47's server part and Forge 52's find its
+  provider (`commented-service`). OneConfig 1.8.0 on NeoForge 1.21.1 and 1.21.11 finds every bridge and no screen of its
+  fails, and `client-polyfrost` passes on both (46 and 43 checks). On NeoForge 1.21.1's client, a mods-folder jar with a
+  Latin-1 byte in a service file stops the game in NeoForge's early discovery, as the known limit says.
 
 ## 2026-11-19: The v0.6.0-beta.4 release notes and version
 
