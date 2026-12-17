@@ -91,8 +91,9 @@ public final class AbsentClasses {
 	/**
 	 * Whether Fabric has the class where the running platform may not: one of the game (but for its client's on a
 	 * dedicated server, which lacks them on Fabric too), its libraries from Mojang, Fabric Loader or Fabric API. A mixin
-	 * naming one that isn't there needs what the platform lacks, so Mixin stops on it as before, and Fabricated leaves
-	 * that mixin out from the next launch on (APPLY-1). Were it applied, its code would fail each time it runs.
+	 * naming one that isn't there needs what the platform lacks, so a Mixin that looks it up stops on it as before, and
+	 * Fabricated leaves that mixin out from the next launch on (APPLY-1). Were it applied, its code would fail each time
+	 * it runs.
 	 */
 	public static boolean onFabric(String internalName, boolean clientSide) {
 		return internalName.startsWith("net/fabricmc/") || (internalName.startsWith("net/minecraft/") || internalName.startsWith("com/mojang/"))
