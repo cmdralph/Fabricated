@@ -117,7 +117,8 @@ What changed, and how it was verified, newest first. What is open and what comes
 - **Verified:** the build of every NeoForge and Forge version, core's, the loader API's and the API's tests, CI's script
   tests and the mixin inventory, on every platform branch; a local run of every server scenario on NeoForge 26.4 and
   26.3 and on Forge 26.4, 26.3, 1.20.1 and 1.19.2 (2026-12-13 and 12-14), and of the server, Fabric API and stand-in
-  scenarios on 1.21.1, 1.21.11, 26.1.2 and 26.2 on both; NeoForge 26.3's Fabric API scenario with 0.164.0's jar (all but
+  scenarios on 1.21.1, 1.21.11, 26.1.2 and 26.2 on both; every server scenario again on 1.21.1 to 26.4 on both, with the
+  changes of 2026-12-16 and 12-17 and Forge 26.4 on 67.0.6 (2026-12-17); NeoForge 26.3's Fabric API scenario with 0.164.0's jar (all but
   the mod protocol check, whose module it hasn't got). The checks of EVENT-1, LOADER-7, LIB-4 and NET-16 failed without
   the fix on NeoForge, and FLUID-6's on NeoForge 1.21.1 and 26.3 and on Forge 1.19.2, 1.20.1, 1.21.1 and 26.3. Without
   the game: Fabricated's mixins against each NeoForge version's patched classes, client and server; Fabric API's jar

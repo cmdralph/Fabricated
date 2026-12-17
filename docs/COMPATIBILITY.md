@@ -162,7 +162,7 @@ Notes:
     of these runs has been made.
 28. Fabricated's 26.4 on Forge is a beta, as on NeoForge: it builds against Forge 67.0.6 (Java 25), the pin, with Fabric
     API 0.169.4+26.4, and CI has not run on it yet, so every cell of this column is ⚪ or worse, the server cells
-    included (`local run, 2026-12-13`: made locally on 67.0.4 with the test mods alone and with Fabric API's jar, each to be
+    included (`local run, 2026-12-17`: made locally on the pin with the test mods alone and with Fabric API's jar, each to be
     replaced by CI's result). No client has run in a game, and every client cell says `UNVERIFIED in game`. Forge
     26.3's pin moved to Fabric API 0.169.4+26.3 as well: CI's last runs there used 0.164.0, and the new pin has had
     local server runs only, so its cells are CI's of 0.164.0 until CI runs again.
@@ -2679,7 +2679,7 @@ What else differs on Forge, for Fabric mods in general:
 ### Minecraft 26.4 on Forge
 
 26.4 runs Fabric API 0.169.4 on Forge 67.0.6 (Java 25), a version Fabricated builds in beta with no CI run (note 28 of
-the matrix): its server checks were run locally on 67.0.4 (2026-12-13), with the test mods alone and with Fabric API's jar, and no
+the matrix): its server checks were run locally on it (2026-12-17), with the test mods alone and with Fabric API's jar, and no
 client has run in a game, so what is said of the client here is read in the code, `UNVERIFIED in game`. The native
 modules are the three of 26.3 (`fabric-api-base`, `fabric-loot-api-v3`, `fabric-key-mapping-api-v1`), and the rest load
 from the official jar; no module is disabled on the server or by the plan. These are the differences for a Fabric mod
