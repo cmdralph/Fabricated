@@ -14,9 +14,11 @@ What changed, and how it was verified, newest first. What is open and what comes
 - **CI-16** (CI only), fixed: the extended client with Sodium's Fabric addons takes builds pinned together
   (`ci_sodium_addons`), Sodium 0.9.4 among them. It took the addons' newest builds beside the Sodium pinned
   with Iris, 0.9.2, which those released on 2026-12-08 and 2026-12-09 refuse.
-- **Verified:** core's tests, three of which failed before, and CI's script tests. Remapping and pre-flight of Essential 1.5.3's jar against
-  NeoForge 21.11.45's patched client leave out none of its accessors, where 33 findings left them out before, and
-  change no other finding. A client hasn't run it yet.
+- **Verified:** core's tests, three of which failed before, and CI's script tests. Remapping and pre-flight of
+  Essential 1.5.3's jar against NeoForge 21.11.45's patched client leave out none of its accessors, where 33 findings
+  left them out before, and change no other finding. In the extended run 49913442093, `client-essential` and
+  `client-essential-first` pass on all five NeoForge versions, and `client-sodium-addons` on 26.1.2, 26.2 and 26.3. No
+  Forge client has run Essential 1.5.3.
 
 ## 2026-12-07: ImmediatelyFast's access widener on Forge 43, members Minecraft ships under their official names, members the platforms name apart (CORPUS-130, REMAP-7)
 
