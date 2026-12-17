@@ -410,29 +410,28 @@ class PipelineTest {
 	}
 
 	/**
-	 * CFG-5: from Minecraft 26.4 on Forge Config API Port's config system is in packages of its own, under which mods use
-	 * it: its jar loads on NeoForge too, with NeoForge's classes for the specs it still copies.
+	 * CFG-6: the port's jar for Minecraft 26.4 (version 6 of its API, its own copy of FML's config classes in packages of its
+	 * own) is replaced as the older ones are: FML 13 seals its loaded config to its own class, which the port's can't
+	 * be, so its jar never loads on NeoForge. A mod requiring the port resolves at the jar's version, and the report says
+	 * which versions of its API Fabricated provides.
 	 */
 	@Test
-	void theConfigPortLoadsWhereItsConfigSystemIsItsOwn(@TempDir Path game) throws Exception {
+	void theConfigPortOfMinecraft264IsReplacedToo(@TempDir Path game) throws Exception {
 		Path mods = Files.createDirectories(game.resolve("mods"));
-		String config = "fuzs/forgeconfigapiport/fabric/fml/config/ModConfig", spec = "net/neoforged/neoforge/common/ModConfigSpec";
+		String config = "fuzs/forgeconfigapiport/fabric/fml/config/ModConfig", api = "fuzs/forgeconfigapiport/fabric/api/v6/ConfigRegistry";
 		Path port = TestJars.create().fabricModJson(TestJars.modJson("forgeconfigapiport", "26.4.2", "\"name\":\"Forge Config API Port\""))
 				.bytes(config + ".class", TestJars.emptyClass(config, "java/lang/Object"))
-				.bytes(spec + ".class", TestJars.emptyClass(spec, "java/lang/Object"))
+				.bytes(api + ".class", TestJars.emptyClass(api, "java/lang/Object"))
 				.write(mods.resolve("port.jar"));
-		Pipeline.Input in = input(game, List.of(port), Namespace.OFFICIAL, Map.of(), null, List.of());
+		Path user = TestJars.create().fabricModJson(TestJars.modJson("port_user", "1.0.0", "\"depends\":{\"forgeconfigapiport\":\">=26.4\"}"))
+				.write(mods.resolve("user.jar"));
 
-		for (String minecraft : List.of("26.4", "26.4.1", "26.10", "27.1")) {
-			Pipeline.Result result = Pipeline.run(with(in, "minecraftVersion", minecraft));
-			String report = result.report().render();
-			assertTrue(result.mods().stream().anyMatch(m -> m.translated().candidate().id().equals("forgeconfigapiport")), minecraft + report);
-			assertTrue(report.contains("bundles package net.neoforged.neoforge.common, which the platform already provides"), minecraft + report);
-		}
-		for (String minecraft : List.of("1.21.1", "1.21.11", "26.1.2", "26.3")) {
-			Pipeline.Result result = Pipeline.run(with(in, "minecraftVersion", minecraft));
-			assertTrue(result.mods().isEmpty(), minecraft + result.report().render());
-		}
+		Pipeline.Result result = Pipeline.run(input(game, List.of(port, user), Namespace.OFFICIAL, Map.of(), null, List.of()));
+		String report = result.report().render();
+		assertTrue(result.report().mods().stream().anyMatch(r -> r.id().equals("forgeconfigapiport") && r.status() == Report.Status.SKIPPED
+				&& r.detail().contains("version 6")), report);
+		assertTrue(result.mods().stream().noneMatch(m -> m.translated().candidate().id().equals("forgeconfigapiport")), report);
+		assertTrue(result.mods().stream().anyMatch(m -> m.translated().candidate().id().equals("port_user")), report);
 	}
 
 	/**
@@ -599,16 +598,12 @@ class PipelineTest {
 
 	/** {@code in} with another platform's descriptor. */
 	private static Pipeline.Input withDescriptor(Pipeline.Input in, PlatformDescriptor descriptor) throws Exception {
-		return with(in, "descriptor", descriptor);
-	}
-
-	private static Pipeline.Input with(Pipeline.Input in, String component, Object value) throws Exception {
 		java.lang.reflect.RecordComponent[] parts = Pipeline.Input.class.getRecordComponents();
 		Class<?>[] types = new Class<?>[parts.length];
 		Object[] values = new Object[parts.length];
 		for (int i = 0; i < parts.length; i++) {
 			types[i] = parts[i].getType();
-			values[i] = parts[i].getName().equals(component) ? value : parts[i].getAccessor().invoke(in);
+			values[i] = types[i] == PlatformDescriptor.class ? descriptor : parts[i].getAccessor().invoke(in);
 		}
 		return Pipeline.Input.class.getDeclaredConstructor(types).newInstance(values);
 	}

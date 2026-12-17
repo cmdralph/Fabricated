@@ -275,8 +275,8 @@ Candidates outside the steps above, each waiting for a mod or a report that need
   column are `UNVERIFIED in game`: key mapping contexts, the registry freeze on a client, the creative inventory's
   pages, the renderer API's particle hooks, and the plugin hosts and renderer mods CI is set up to run there (Simple
   Voice Chat, Sodium and Iris). Forge 66's Fabric API 0.169.4 has had the same local server runs, no CI run.
-- Forge Config API Port's own jar on NeoForge 26.4 (CFG-5): that it loads, with the mods using it, and its configs and
-  screens. Core's test covers only that it isn't replaced; the next extended run's corpora have mods using it.
+- Forge Config API Port's version 6 on NeoForge 26.4 (CFG-5): its config screens, from a mod's factory or the port's
+  default, and the constructors of its `ConfigurationScreen`, are unit-tested only; no client check registers one.
 - The Mixin behaviour version NeoForge 21.1's FML 4 applies a config at (`mixin_lowest=0.16.4` assumes its own Mixin's),
   and the one Forge 47 accepts (`0.8.5`).
 - FC-7 on Windows (junctions), and an in-game allocation baseline for the chunk meshing path (CI has no GPU or

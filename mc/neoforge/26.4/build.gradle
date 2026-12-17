@@ -5,13 +5,17 @@ plugins {
 
 apply from: rootProject.file('mc/mc.gradle')
 
-// Forge Config API Port's jar loads on 26.4 (CFG-5), so the in-game mod doesn't stand in for its API.
-sourceSets.main.java.exclude 'fuzs/forgeconfigapiport/**', 'io/github/cmdralph/fabricated/neoforge/config/ForgeConfigApiPort*'
+// The test mod's check of Forge Config API Port's API version 6 (Minecraft 26.4's), which compiles against stand-ins of the
+// port's own classes (src/testmodstubs), as a Fabric mod does: they use Fabric API's event class.
+dependencies {
+    testmodstubsCompileOnly fabricApi(['fabric-api-base'])
+}
 
 // The test mod's checks of what only Fabric API 0.169 and later for 26.3 and 26.4 has: mod protocols, one of which its
-// descriptor declares, and payload types with a decode predicate.
+// descriptor declares, and payload types with a decode predicate, and, for 26.4, Forge Config API Port's API version 6.
 testmodDescriptor.testmod << [
-        entrypoints: [main: ['io.github.cmdralph.fabricated.testmod.ModProtocolTest', 'io.github.cmdralph.fabricated.testmod.DecodePredicateTest']],
+        entrypoints: [main: ['io.github.cmdralph.fabricated.testmod.ModProtocolTest', 'io.github.cmdralph.fabricated.testmod.DecodePredicateTest',
+                             'io.github.cmdralph.fabricated.testmod.ConfigPortTest']],
         custom: ['fabric:mod_protocol_v1': [id: 'fabricated_testmod:declared', name: 'Fabricated Test Mod', version: '1.2.3']],
 ]
 

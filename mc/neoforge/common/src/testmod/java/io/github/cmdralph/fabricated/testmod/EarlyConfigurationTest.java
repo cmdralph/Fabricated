@@ -34,10 +34,15 @@ import net.minecraft.server.network.ServerConfigurationPacketListenerImpl;
  * configures a connection made here, a client without NeoForge. The two tasks the event's listener adds run one after the
  * other, each once the one before it is complete, before the game's configuration starts and {@code CONFIGURE} fires.
  * Another mod may refuse such a client in either event, as Tech Reborn does (CI-18): the connection stays open here, and
- * CI fails on the line logged for it where no such mod is installed ({@code early-configuration-refused}).
+ * CI fails on the line logged for it where no such mod is installed ({@code early-configuration-refused}). Where another
+ * mod's early task runs first, as Fabric API's mod protocol sync does with a mod declaring a protocol the client must
+ * have, this client can't answer it, and the check is skipped, naming that task (CI-18).
  */
 public final class EarlyConfigurationTest implements ModInitializer {
 	private static final String MODULE = "fabric-networking-api-v1";
+	private static final String SKIPPED = "skipped: ";
+	/** How the game names the task in progress when another is reported complete (ServerConfigurationPacketListenerImpl). */
+	private static final String CURRENT_TASK = "current task: ";
 
 	/** A task sending a ping of its number, which the test finds among what the server sent. */
 	private record Ping(int id) implements ConfigurationTask {
@@ -61,7 +66,12 @@ public final class EarlyConfigurationTest implements ModInitializer {
 				TestMod.LOGGER.info("FABRICATED-TEST early configuration tasks SKIPPED: {} is another mod's, which configures connections its own way", MODULE);
 				return;
 			}
-			TestMod.report("early configuration tasks", check(server), MODULE, Map.of());
+			List<String> failed = check(server);
+			if (failed.size() == 1 && failed.getFirst().startsWith(SKIPPED)) {
+				TestMod.LOGGER.info("FABRICATED-TEST early configuration tasks SKIPPED: {}", failed.getFirst().substring(SKIPPED.length()));
+				return;
+			}
+			TestMod.report("early configuration tasks", failed, MODULE, Map.of());
 		});
 	}
 
@@ -97,7 +107,13 @@ public final class EarlyConfigurationTest implements ModInitializer {
 		try {
 			// NeoForge's negotiation ends with the client's answer to its ping.
 			probe.handlePong(new ServerboundPongPacket(0));
-			expect(failed, "as it starts", events, "[before]", sent(channel), "[1]");
+			List<String> started = sent(channel);
+			if (started.isEmpty() && refusals.isEmpty() && events.equals(List.of("before"))) {
+				String other = otherTask(probe);
+				if (other != null) return List.of(SKIPPED + "another mod's early configuration task, " + other
+						+ ", runs before the check's, and this client without mods can't answer it");
+			}
+			expect(failed, "as it starts", events, "[before]", started, "[1]");
 			ConfigurationTest.completeTask(probe, new Ping(1).type());
 			expect(failed, "once the first task is complete", events, "[before]", sent(channel), "[2]");
 			ConfigurationTest.completeTask(probe, new Ping(2).type());
@@ -111,6 +127,23 @@ public final class EarlyConfigurationTest implements ModInitializer {
 		}
 		if (!failed.isEmpty() && !refusals.isEmpty()) failed.add("the server refused the client: " + refusals);
 		return failed;
+	}
+
+	/**
+	 * The task of another mod in progress where the check's first task should be, or null: the game names the task in
+	 * progress when another is reported complete.
+	 */
+	private static String otherTask(ServerConfigurationPacketListenerImpl probe) {
+		try {
+			ConfigurationTest.completeTask(probe, new Ping(1).type());
+			return null;
+		} catch (IllegalStateException e) {
+			String message = String.valueOf(e.getMessage());
+			int at = message.indexOf(CURRENT_TASK);
+			if (at < 0) return null;
+			String task = message.substring(at + CURRENT_TASK.length()).split(",", 2)[0].trim();
+			return task.equals("null") || task.startsWith("fabricated_testmod:") ? null : task;
+		}
 	}
 
 	private static void expect(List<String> failed, String when, List<String> events, String expectedEvents, List<String> sent, String expectedSent) {

@@ -776,7 +776,6 @@ public final class Pipeline {
 		String loader = in.descriptor().loaderName();
 		Map<String, String> builtinNames = new HashMap<>();
 		for (Builtin b : builtins) builtinNames.put(b.id(), b.name());
-		Map<String, String> replaced = in.descriptor().replacedMods(in.minecraftVersion());
 		List<Candidate> eligible = new ArrayList<>();
 		// NeoForge refuses two mods with one id, and distinct Fabric ids can share one ("a-b", "a_b").
 		Map<String, Candidate> byNeoId = new HashMap<>();
@@ -788,7 +787,7 @@ public final class Pipeline {
 				continue;
 			}
 			// A mod whose API the platform's in-game mod provides: the mods requiring it resolve as they would on Fabric.
-			String replacement = replaced.get(c.id());
+			String replacement = in.descriptor().replacedMods().get(c.id());
 			if (replacement != null) {
 				builtins.add(new Builtin(c.id(), c.version(), replacement, List.of()));
 				report.mod(new ModRow(c.id(), c.version(), c.origin(), Status.SKIPPED, replacement, ""));

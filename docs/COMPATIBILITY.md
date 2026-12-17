@@ -105,7 +105,7 @@ Notes:
 15. CI runs two corpora of popular Fabric mods, the main one and an advanced one of mods with deep hooks, on a server
     and a client of every version, as informational runs (`ci/runs.tsv`). On NeoForge every corpus server starts, and
     every client reaches its world but where a mod's own behaviour holds it (CORPUS-66). On 26.4 the main corpus's
-    stopped on Traveler's Backpack in CI's last run (2026-12-17); it is fixed, UNVERIFIED in game (CFG-5). On Forge the stops the
+    stopped on Traveler's Backpack in CI's runs of 2026-12-17; it is fixed (CFG-5). On Forge the stops the
     advanced corpus found are fixed, some checked on local runs only (`roadmap.md`, *Unverified*), and one mod, Wover
     Story, fails on Forge 66 (REG-13, a known limit); what the runs still show is in `roadmap.md`'s *Compatibility
     baseline*. Per-mod results are in *Fabric mods tested*.
@@ -1471,9 +1471,11 @@ MixinExtras has NeoForge's jar, and a NeoForge mod nested in another jar has tha
 - Mods detect Fabricated with `FabricLoader.getInstance().isModLoaded("fabricated")`; see [API.md](API.md).
 - `mixinextras` is provided at the version NeoForge runs, as Fabric Loader provides its own, so mods requiring it
   load (copies nested in mod jars are dropped for NeoForge's).
-- Forge Config API Port (a copy of NeoForge's config system for Fabric, which many mods use) loads from 26.4 on, where
-  its copy has packages of its own (CFG-5): configs load, save and sync as on Fabric, and its screens open from
-  NeoForge's mod list (`UNVERIFIED in game`). Up to 26.3 it is replaced by its Fabric API on NeoForge's own config system: `ConfigRegistry` registers with the mod's NeoForge container under the
+- Forge Config API Port (a copy of NeoForge's config system for Fabric, which many mods use) is replaced by its Fabric
+  API on NeoForge's own config system, version 5, and version 6 on 26.4 (CFG-5), where the port's copies of FML's
+  `ModConfig` and `ModConfigs` and of NeoForge's `ConfigurationScreen` have packages of their own: a mod's references
+  to them are NeoForge's classes. The port's own jar can't load on 26.4, whose FML seals the loaded config type its
+  copies implement. `ConfigRegistry` registers with the mod's NeoForge container under the
   port's file names, `ModConfigEvents` fire from NeoForge's config events, and `ConfigScreenFactoryRegistry` screens
   open from NeoForge's config button. As on Fabric, a config other than the per-world one can be read as soon as it is
   registered (from its file, before NeoForge loads it). The port's jar is skipped (and provided at its version); its

@@ -5,18 +5,22 @@ What changed, and how it was verified, newest first. What is open and what comes
 
 ## 2026-12-17: Fabric mods using Forge Config API Port work on NeoForge 26.4 (CFG-5, CI-18)
 
-- **CFG-5** (P0 with Traveler's Backpack), fixed on NeoForge 26.4: Forge Config API Port's Fabric build for 26.4 loads
-  (`UNVERIFIED in game`). Fabricated left it out and provided its API in its place, as up to 26.3, but that API has a
-  new version on 26.4, so a mod using it failed to start (`ClassNotFoundException: fuzs.forgeconfigapiport.fabric.api.v6.ConfigRegistry`), and
-  Traveler's Backpack's data, naming items it never registered, then stopped the game.
+- **CFG-5** (P0 with Traveler's Backpack), fixed on NeoForge 26.4: Fabricated provides Forge Config API Port's Fabric
+  API version 6, the port's for 26.4, on NeoForge's config system, as it does version 5, and a mod's references to the
+  port's copies of FML's config classes, which version 6 moved to packages of its own, are NeoForge's. Before, a mod
+  using it failed to start (`ClassNotFoundException: fuzs.forgeconfigapiport.fabric.api.v6.ConfigRegistry`), and
+  Traveler's Backpack's data, naming items it never registered, then stopped the game. The port's own jar can't load
+  there: FML 13 seals the loaded config type that its config classes implement.
 - **CI-18** (CI only), fixed: the check of early configuration tasks (NET-15) failed beside a mod that refuses clients
-  without it, as Tech Reborn does. The test's connection now stays open when it is refused, and a check of its own fails
-  on a refusal where no such mod is installed.
-- **Verified:** the build of every NeoForge version, core's tests (`theConfigPortLoadsWhereItsConfigSystemIsItsOwn`),
-  CI's script tests and the mixin inventory; every server scenario on NeoForge 26.4, 26.3 and 1.21.1 (local runs,
-  2026-12-17); NeoForge 26.4's jar has none of the port's stand-ins. A 26.3 server whose mods refuse the test's client in
-  both events passes `early-configuration-tasks`, and `early-configuration-refused` fails there. The port's own jar on
-  26.4, with the mods using it, has not run (`roadmap.md`, *Unverified*).
+  without it, as Tech Reborn does, and beside Fabric API's mod protocol sync, an early task of its own that the check's
+  client can't answer. The test's connection now stays open when it is refused, and a check of its own fails on a
+  refusal where no such mod is installed; where another mod's early task runs first, the check is skipped, naming it.
+- **Verified:** the build of every NeoForge version, core's tests (the renames and the screen constructors in
+  `PlatformRenamesTest`, `theConfigPortOfMinecraft264IsReplacedToo`), CI's script tests and the mixin inventory; every
+  server scenario on NeoForge 26.4, 26.3 and 1.21.1 (local runs, 2026-12-17), with the test mod's new check of version
+  6 (`neoforge-config-port`). A 26.3 server whose mods refuse the test's client in both events passes
+  `early-configuration-tasks`, and `early-configuration-refused` fails there. Version 6's screens are read in the code
+  and unit-tested alone (`roadmap.md`, *Unverified*).
 
 ## 2026-12-17: CI's dropped item check no longer depends on the world's spawn being dry (CI-17)
 
