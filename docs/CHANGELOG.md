@@ -3,6 +3,15 @@
 What changed, and how it was verified, newest first. What is open and what comes next is in
 [`roadmap.md`](roadmap.md); this file is the history.
 
+## 2026-12-17: CI's dropped item check no longer depends on the world's spawn being dry (CI-17)
+
+- **CI-17** (P3, CI only), fixed: where the world's spawn was under water, the item the renderer API's test mod leaves
+  beside the player floated up, out of view, and `frapi-item-dropped` failed (NeoForge 1.21.11's client in the extended
+  run 50157775439). Its cell is a structure void now, which water can't flow into.
+- **Verified:** on a 1.21.11 server, under water, an item in a cell of air rose 1.8 blocks in about six seconds, and one
+  in a structure void stayed where it was; the test mods build for every NeoForge version. No client has joined a world
+  under water since.
+
 ## 2026-12-17: mixins that use an optional mod's classes no longer stop the game without that mod (CORPUS-132)
 
 - **CORPUS-132** (P0 on Forge 26.2 and 26.3 clients with the advanced corpus's mods), fixed on every version: a Fabric

@@ -152,7 +152,9 @@ public final class FrapiTestMod implements ModInitializer {
 		BlockPos framePos = front.relative(facing.getOpposite());
 		BlockPos dropPos = framePos.relative(facing.getCounterClockWise());
 		world.setBlockAndUpdate(framePos, Blocks.AIR.defaultBlockState());
-		world.setBlockAndUpdate(dropPos, Blocks.AIR.defaultBlockState());
+		// Water flows into air, and an item in water floats up, out of view; it can't flow into a structure void, which
+		// nothing is drawn for and an item can be in.
+		world.setBlockAndUpdate(dropPos, Blocks.STRUCTURE_VOID.defaultBlockState());
 		ItemFrame frame = new ItemFrame(world, framePos, facing.getOpposite());
 		frame.setItem(new ItemStack(fabricItem));
 		world.addFreshEntity(frame);
