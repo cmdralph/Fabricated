@@ -83,7 +83,7 @@ public final class MixinCompat {
 			"0.8.6", new Upstream(21, true, ConstructorInjects.UNSAFE_POINTS, false, false, true, false, true, true, true, true, true),
 			"0.8.7", new Upstream(21, true, ConstructorInjects.UNSAFE_POINTS, false, false, true, false, true, true, true, true, true));
 	private static final Pattern LEVEL = Pattern.compile("JAVA_(\\d{1,3})");
-	private static final Pattern MINECRAFT = Pattern.compile("(\\d+)\\.(\\d+)(?:\\.(\\d+))?");
+	static final Pattern MINECRAFT = Pattern.compile("(\\d+)\\.(\\d+)(?:\\.(\\d+))?");
 
 	private MixinCompat() {
 	}

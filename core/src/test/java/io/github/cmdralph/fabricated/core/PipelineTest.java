@@ -410,6 +410,32 @@ class PipelineTest {
 	}
 
 	/**
+	 * CFG-5: from Minecraft 26.4 on Forge Config API Port's config system is in packages of its own, under which mods use
+	 * it: its jar loads on NeoForge too, with NeoForge's classes for the specs it still copies.
+	 */
+	@Test
+	void theConfigPortLoadsWhereItsConfigSystemIsItsOwn(@TempDir Path game) throws Exception {
+		Path mods = Files.createDirectories(game.resolve("mods"));
+		String config = "fuzs/forgeconfigapiport/fabric/fml/config/ModConfig", spec = "net/neoforged/neoforge/common/ModConfigSpec";
+		Path port = TestJars.create().fabricModJson(TestJars.modJson("forgeconfigapiport", "26.4.2", "\"name\":\"Forge Config API Port\""))
+				.bytes(config + ".class", TestJars.emptyClass(config, "java/lang/Object"))
+				.bytes(spec + ".class", TestJars.emptyClass(spec, "java/lang/Object"))
+				.write(mods.resolve("port.jar"));
+		Pipeline.Input in = input(game, List.of(port), Namespace.OFFICIAL, Map.of(), null, List.of());
+
+		for (String minecraft : List.of("26.4", "26.4.1", "26.10", "27.1")) {
+			Pipeline.Result result = Pipeline.run(with(in, "minecraftVersion", minecraft));
+			String report = result.report().render();
+			assertTrue(result.mods().stream().anyMatch(m -> m.translated().candidate().id().equals("forgeconfigapiport")), minecraft + report);
+			assertTrue(report.contains("bundles package net.neoforged.neoforge.common, which the platform already provides"), minecraft + report);
+		}
+		for (String minecraft : List.of("1.21.1", "1.21.11", "26.1.2", "26.3")) {
+			Pipeline.Result result = Pipeline.run(with(in, "minecraftVersion", minecraft));
+			assertTrue(result.mods().isEmpty(), minecraft + result.report().render());
+		}
+	}
+
+	/**
 	 * PLAT-5: NeoForge's namespace is NeoForge's, whose copies a Fabric mod brings are left out for its classes; Forge has
 	 * none of it, so there Forge Config API Port's copies of NeoForge's config classes stay the mod's.
 	 */
@@ -573,12 +599,16 @@ class PipelineTest {
 
 	/** {@code in} with another platform's descriptor. */
 	private static Pipeline.Input withDescriptor(Pipeline.Input in, PlatformDescriptor descriptor) throws Exception {
+		return with(in, "descriptor", descriptor);
+	}
+
+	private static Pipeline.Input with(Pipeline.Input in, String component, Object value) throws Exception {
 		java.lang.reflect.RecordComponent[] parts = Pipeline.Input.class.getRecordComponents();
 		Class<?>[] types = new Class<?>[parts.length];
 		Object[] values = new Object[parts.length];
 		for (int i = 0; i < parts.length; i++) {
 			types[i] = parts[i].getType();
-			values[i] = types[i] == PlatformDescriptor.class ? descriptor : parts[i].getAccessor().invoke(in);
+			values[i] = parts[i].getName().equals(component) ? value : parts[i].getAccessor().invoke(in);
 		}
 		return Pipeline.Input.class.getDeclaredConstructor(types).newInstance(values);
 	}

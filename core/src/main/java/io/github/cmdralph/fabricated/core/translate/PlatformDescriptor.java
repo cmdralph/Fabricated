@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
 import java.util.stream.Collectors;
 
 import io.github.cmdralph.fabricated.core.accesswidener.AccessTransformerConverter;
@@ -133,7 +134,7 @@ public interface PlatformDescriptor {
 		 * them, and Mod Menu's hooks into the title screen, which Forge patches, stopped the Forge 66 client once it loaded.
 		 */
 		@Override
-		public Map<String, String> replacedMods() {
+		public Map<String, String> replacedMods(String minecraftVersion) {
 			return Map.of("modmenu", "Fabricated shows the config screens Fabric mods offer through Mod Menu's API in Forge's mod list;"
 					+ " Mod Menu's own screens, which hook the title screen Forge patches, aren't loaded");
 		}
@@ -166,12 +167,24 @@ public interface PlatformDescriptor {
 	 * Fabric mods Fabricated leaves out on this platform, by id, each with the report's line: their jar isn't loaded, and
 	 * mods requiring them resolve at its version. NeoForge's by default, whose in-game mod provides their API (Forge
 	 * Config API Port's Fabric API on NeoForge's config system, which the port copies; Mod Menu's API in NeoForge's mod
-	 * list).
+	 * list). From Minecraft 26.4 on the port loads: its copy is in packages of its own, and of NeoForge's it uses only the
+	 * specs (CFG-5).
 	 */
-	default Map<String, String> replacedMods() {
-		return Map.of(
-				"forgeconfigapiport", "Fabricated provides Forge Config API Port's Fabric API on NeoForge's own config system, which the port copies",
-				"modmenu", "Fabricated shows the config screens Fabric mods offer through Mod Menu's API in NeoForge's mod list");
+	default Map<String, String> replacedMods(String minecraftVersion) {
+		Map<String, String> replaced = new LinkedHashMap<>();
+		replaced.put("modmenu", "Fabricated shows the config screens Fabric mods offer through Mod Menu's API in NeoForge's mod list");
+		if (!configPortHasItsOwnPackages(minecraftVersion)) {
+			replaced.put("forgeconfigapiport", "Fabricated provides Forge Config API Port's Fabric API on NeoForge's own config system, which the port copies");
+		}
+		return replaced;
+	}
+
+	/** Whether Forge Config API Port for this Minecraft version has version 6 of its API, 26.4's. */
+	private static boolean configPortHasItsOwnPackages(String minecraftVersion) {
+		Matcher m = MixinCompat.MINECRAFT.matcher(minecraftVersion);
+		if (!m.matches()) return false;
+		int major = Integer.parseInt(m.group(1));
+		return major > 26 || major == 26 && Integer.parseInt(m.group(2)) >= 4;
 	}
 
 	/**

@@ -3,6 +3,21 @@
 What changed, and how it was verified, newest first. What is open and what comes next is in
 [`roadmap.md`](roadmap.md); this file is the history.
 
+## 2026-12-17: Fabric mods using Forge Config API Port work on NeoForge 26.4 (CFG-5, CI-18)
+
+- **CFG-5** (P0 with Traveler's Backpack), fixed on NeoForge 26.4: Forge Config API Port's Fabric build for 26.4 loads
+  (`UNVERIFIED in game`). Fabricated left it out and provided its API in its place, as up to 26.3, but that API has a
+  new version on 26.4, so a mod using it failed to start (`ClassNotFoundException: fuzs.forgeconfigapiport.fabric.api.v6.ConfigRegistry`), and
+  Traveler's Backpack's data, naming items it never registered, then stopped the game.
+- **CI-18** (CI only), fixed: the check of early configuration tasks (NET-15) failed beside a mod that refuses clients
+  without it, as Tech Reborn does. The test's connection now stays open when it is refused, and a check of its own fails
+  on a refusal where no such mod is installed.
+- **Verified:** the build of every NeoForge version, core's tests (`theConfigPortLoadsWhereItsConfigSystemIsItsOwn`),
+  CI's script tests and the mixin inventory; every server scenario on NeoForge 26.4, 26.3 and 1.21.1 (local runs,
+  2026-12-17); NeoForge 26.4's jar has none of the port's stand-ins. A 26.3 server whose mods refuse the test's client in
+  both events passes `early-configuration-tasks`, and `early-configuration-refused` fails there. The port's own jar on
+  26.4, with the mods using it, has not run (`roadmap.md`, *Unverified*).
+
 ## 2026-12-17: CI's dropped item check no longer depends on the world's spawn being dry (CI-17)
 
 - **CI-17** (P3, CI only), fixed: where the world's spawn was under water, the item the renderer API's test mod leaves
@@ -103,8 +118,7 @@ What changed, and how it was verified, newest first. What is open and what comes
   path type lookups, key mapping contexts, payload types with a decode predicate and info bar HUD element work there as
   on 26.4.
 - **Commands on NeoForge 26.4:** Fabric API's `ClientCommands.refreshCommandCompletions()` finds the commands packet:
-  NeoForge makes the client's suggestions without the vanilla method upstream's mixin remembers it in (`UNVERIFIED in
-  game`).
+  NeoForge makes the client's suggestions without the vanilla method upstream's mixin remembers it in.
 - **EVENT-1**, fixed: the event invokers Fabric API generates from its release 0.168 (`EventFactory.create`) work on
   NeoForge, where each mod is a Java module of its own, and on Forge 26.3 and 26.4, which carry the same fix. Without it
   the first such event stopped NeoForge's server's start. A listener type in a Forge mod whose `module-info` doesn't open
@@ -147,7 +161,7 @@ What changed, and how it was verified, newest first. What is open and what comes
   checks of mod protocols, decode predicates and generated events too: their tests moved to `mc/shared/26.3+`, which Forge
   compiles, and run with Fabric API's jar; `forge-key-mapping` covers 26.4. mc-runtime-test, which starts and stops the
   clients, has no build for 26.4 (2026-12-17): the build makes a stand-in from its source there (MIT, `NOTICE`), which is
-  only in CI's artifacts. No client has run with it yet.
+  only in CI's artifacts.
 - **Build:** ModDevGradle 2.0.150, which 26.4 needs. NeoForge's versions compile against the game as NeoForge's
   installer patches it, locally as in CI, so 26.2 and later build locally too.
 - **Verified:** the build of every NeoForge and Forge version, core's, the loader API's and the API's tests, CI's script
@@ -160,8 +174,10 @@ What changed, and how it was verified, newest first. What is open and what comes
   the game: Fabricated's mixins against each NeoForge version's patched classes, client and server; Fabric API's jar
   through the whole translation on NeoForge 26.1.2 to 26.4 and on Forge 26.3 and 26.4, which disables no module; and
   Forge's HUD bridge over Forge's own HUD layers on 26.3 and 26.4, where the elements 26.4's new methods and 26.3's new
-  element lost are drawn again. SCREEN-5 and the breaking overlay are read in the code alone. No client has run in a
-  game with these changes, on NeoForge or Forge, and CI hasn't run them yet.
+  element lost are drawn again. SCREEN-5 is read in the code alone. CI's extended run 50157775439 on
+  NeoForge passed every gating check on 26.4, server and client, with Sodium, Iris's Fabric build, the plugin hosts,
+  Essential, the Polyfrost stack, malilib's mods and Flashback too. On Forge no client has run in a game with these changes, and CI
+  hasn't run them.
 
 ## 2026-12-07: ImmediatelyFast's access widener on Forge 43, members Minecraft ships under their official names, members the platforms name apart (CORPUS-130, REMAP-7)
 

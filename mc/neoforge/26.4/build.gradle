@@ -5,6 +5,9 @@ plugins {
 
 apply from: rootProject.file('mc/mc.gradle')
 
+// Forge Config API Port's jar loads on 26.4 (CFG-5), so the in-game mod doesn't stand in for its API.
+sourceSets.main.java.exclude 'fuzs/forgeconfigapiport/**', 'io/github/cmdralph/fabricated/neoforge/config/ForgeConfigApiPort*'
+
 // The test mod's checks of what only Fabric API 0.169 and later for 26.3 and 26.4 has: mod protocols, one of which its
 // descriptor declares, and payload types with a decode predicate.
 testmodDescriptor.testmod << [

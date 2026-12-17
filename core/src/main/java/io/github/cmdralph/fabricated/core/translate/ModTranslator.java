@@ -175,7 +175,7 @@ public final class ModTranslator {
 		this.env = env;
 		this.cache = cache;
 		this.limits = limits;
-		this.renames = PlatformRenames.of(env.untransformable(), env.game(), env.descriptor().replacedMods().containsKey("forgeconfigapiport"));
+		this.renames = PlatformRenames.of(env.untransformable(), env.game(), env.descriptor().replacedMods(env.minecraftVersion()).containsKey("forgeconfigapiport"));
 		this.statics = new PlatformStatics(env.untransformable());
 		this.shaded = new ShadedLibraries(env.untransformable());
 		this.retyped = RetypedFields.of(env.game());

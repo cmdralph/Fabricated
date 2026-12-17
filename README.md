@@ -67,7 +67,7 @@ wideners, mixins, and the isolation of broken mods (for example a missing depend
 | 26.1.2 | 26.1.2.116 | 25 | Mojang names (no remapping) | ✅ test mods pass |
 | 26.2 | 26.2.0.90 | 25 | Mojang names (no remapping) | ✅ test mods pass |
 | 26.3 | 26.3.0.95 | 25 | Mojang names (no remapping) | ✅ test mods pass |
-| 26.4 | 26.4.0.34-beta | 25 | Mojang names (no remapping) | 🧪 beta, as NeoForge 26.4 is: test mods pass on a server, not yet checked in a client |
+| 26.4 | 26.4.0.34-beta | 25 | Mojang names (no remapping) | 🧪 beta, as NeoForge 26.4 is; test mods pass |
 
 **Fabric API** is the big caveat. Most Fabric mods need it, and many of its modules patch Minecraft code
 that NeoForge has already changed. Fabricated handles this per module:

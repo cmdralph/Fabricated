@@ -25,7 +25,6 @@ import io.github.cmdralph.fabricated.core.translate.PlatformDescriptor;
  * ({@code ForgeHooks.readTypedPackFormats}).
  */
 final class ForgeDescriptor extends PlatformDescriptor.Forge {
-	private static final Map<String, String> REPLACED_MODS = withConfigPort(FORGE.replacedMods());
 	private static final Map<String, String> PRIVATE_FIELDS = Map.of(
 			"net/minecraft/world/level/biome/Biome f_47437_", "getModifiedClimateSettings",
 			"net/minecraft/world/level/biome/Biome f_47443_", "getModifiedSpecialEffects",
@@ -130,14 +129,10 @@ final class ForgeDescriptor extends PlatformDescriptor.Forge {
 	 * Forge 61 to 67's Minecraft copy NeoForge's config system, which Forge lacks, and load there: PLAT-6.)
 	 */
 	@Override
-	public Map<String, String> replacedMods() {
-		return REPLACED_MODS;
-	}
-
-	private static Map<String, String> withConfigPort(Map<String, String> forge) {
-		Map<String, String> replaced = new LinkedHashMap<>(forge);
+	public Map<String, String> replacedMods(String minecraftVersion) {
+		Map<String, String> replaced = new LinkedHashMap<>(FORGE.replacedMods(minecraftVersion));
 		replaced.put("forgeconfigapiport", "Fabricated provides Forge Config API Port's Fabric API on Forge's own config system, which the port copies");
-		return Map.copyOf(replaced);
+		return replaced;
 	}
 
 	/** The version's ({@link #coremods(boolean)}); none for a version this descriptor isn't for. */

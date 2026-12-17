@@ -33,6 +33,8 @@ import net.minecraft.server.network.ServerConfigurationPacketListenerImpl;
  * CI test mod part for {@code ServerConfigurationConnectionEvents.BEFORE_CONFIGURE} (NET-15): the dedicated server
  * configures a connection made here, a client without NeoForge. The two tasks the event's listener adds run one after the
  * other, each once the one before it is complete, before the game's configuration starts and {@code CONFIGURE} fires.
+ * Another mod may refuse such a client in either event, as Tech Reborn does (CI-18): the connection stays open here, and
+ * CI fails on the line logged for it where no such mod is installed ({@code early-configuration-refused}).
  */
 public final class EarlyConfigurationTest implements ModInitializer {
 	private static final String MODULE = "fabric-networking-api-v1";
@@ -73,8 +75,15 @@ public final class EarlyConfigurationTest implements ModInitializer {
 			}
 		});
 		// Not a valid player name, so it can't be taken for a player of this server.
+		List<String> refusals = new ArrayList<>();
 		ServerConfigurationPacketListenerImpl probe = new ServerConfigurationPacketListenerImpl(server, connection,
-				CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), "[Fabricated probe]"), false));
+				CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), "[Fabricated probe]"), false)) {
+			@Override
+			public void disconnect(DisconnectionDetails details) {
+				refusals.add(details.reason().getString());
+				TestMod.LOGGER.info("FABRICATED-TEST early configuration client refused: {}", details.reason().getString());
+			}
+		};
 		List<String> events = new ArrayList<>();
 		ServerConfigurationConnectionEvents.BEFORE_CONFIGURE.register((listener, s) -> {
 			if (listener != probe) return;
@@ -100,6 +109,7 @@ public final class EarlyConfigurationTest implements ModInitializer {
 			probe.onDisconnect(new DisconnectionDetails(Component.literal("Fabricated test")));
 			channel.close();
 		}
+		if (!failed.isEmpty() && !refusals.isEmpty()) failed.add("the server refused the client: " + refusals);
 		return failed;
 	}
 
