@@ -44,6 +44,8 @@ public final class FabricatedState {
 	private final Pipeline.Result result;
 	private final Path logsDir;
 	private final Map<String, String> fabricIdByNeoForgeId;
+	/** The packages whose classes here are a loaded Fabric mod's own (slashes). */
+	private final Set<String> fabricPackages;
 	private final Map<String, List<Interop.Annotation>> pluginAnnotations;
 	private final FabricatedApiImpl api;
 	/**
@@ -78,6 +80,9 @@ public final class FabricatedState {
 			ids.put(mod.translated().neoForgeId(), mod.translated().candidate().id());
 			if (!mod.pluginAnnotations().isEmpty()) plugins.put(mod.translated().neoForgeId(), mod.pluginAnnotations());
 		}
+		Set<String> packages = new HashSet<>();
+		for (Pipeline.LoadedMod mod : result.mods()) packages.addAll(ownPackages(mod));
+		this.fabricPackages = Set.copyOf(packages);
 		this.fabricIdByNeoForgeId = Collections.unmodifiableMap(ids);
 		this.pluginAnnotations = Map.copyOf(plugins);
 	}
@@ -115,6 +120,12 @@ public final class FabricatedState {
 
 	public boolean isFabricMod(String neoForgeId) {
 		return fabricIdByNeoForgeId.containsKey(neoForgeId);
+	}
+
+	/** Whether the class (internal name) is a loaded Fabric mod's, by its package: one whose classes here are the mod's own. */
+	public boolean isFabricModClass(String internalName) {
+		int slash = internalName.lastIndexOf('/');
+		return slash > 0 && fabricPackages.contains(internalName.substring(0, slash));
 	}
 
 	/** What to add to a Fabric mod's scan data for other mods' platform builds to find its plugins ({@link PluginAnnotations}). */
@@ -310,6 +321,13 @@ public final class FabricatedState {
 		return null;
 	}
 
+	/** The mod's packages whose classes here are its own: a package left out for the platform's copy has the platform's. */
+	private static Set<String> ownPackages(Pipeline.LoadedMod mod) {
+		Set<String> packages = new HashSet<>(mod.translated().candidate().packages());
+		packages.removeAll(mod.packages().excludedPackages());
+		return packages;
+	}
+
 	/** The loaded Fabric mods as the diagnostics block tells them apart: their own packages and their mixin configs. */
 	private DiagnosticsBlock block() {
 		DiagnosticsBlock b = block;
@@ -317,13 +335,10 @@ public final class FabricatedState {
 		List<DiagnosticsBlock.Owner> owners = new ArrayList<>();
 		for (Pipeline.LoadedMod mod : result.mods()) {
 			Candidate c = mod.translated().candidate();
-			Set<String> packages = new HashSet<>(c.packages());
-			// A package left out for the platform's copy: its classes are the platform's.
-			packages.removeAll(mod.packages().excludedPackages());
 			Set<String> configs = new HashSet<>();
 			c.metadata().mixins().forEach(m -> configs.add(m.config()));
 			if (c.metadata().compatHints() != null) c.metadata().compatHints().mixinsOr(List.of()).forEach(m -> configs.add(m.config()));
-			owners.add(new DiagnosticsBlock.Owner(Pipeline.diagnosed(c), mod.translated().neoForgeId(), packages, configs));
+			owners.add(new DiagnosticsBlock.Owner(Pipeline.diagnosed(c), mod.translated().neoForgeId(), ownPackages(mod), configs));
 		}
 		b = new DiagnosticsBlock(owners, diagnostics.mixinNamesMods(), FabricatedState::mergedFrom);
 		block = b;
