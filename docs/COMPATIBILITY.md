@@ -438,8 +438,9 @@ mapping contexts, the decode predicates, generated events and mod protocols):
   and the one its main entrypoint registers are in the registry and in the server's status (LOADER-7, check
   `mod-protocols`, local run, 2026-12-13).
 - **Commands**: `fabric-command-api-v2` loads without upstream's early checks of a command's requirement and suggestions,
-  which hook Brigadier's builders, a library NeoForge loads without mixin support (LIB-4): a command whose requirement or
-  suggestions the game can't use fails as the game builds its commands. Registering commands and entity selector
+  which hook Brigadier's builders, a library NeoForge loads without mixin support, and without its check of an argument's
+  type, which NeoForge's own client command and NeoForge mods' don't pass (LIB-4): a server command whose requirement,
+  suggestions or argument type the game can't use fails as the game builds its commands. Registering commands and entity selector
   options works. NeoForge makes the client's suggestions without the vanilla method upstream's mixin tags them in:
   Fabricated's `ClientCommandsPacketMixin` tags them, so `ClientCommands.refreshCommandCompletions()` finds the packet
   they came from (`UNVERIFIED in game`).
@@ -2748,7 +2749,8 @@ from Forge 66 (26.3); [MIXINS.md](MIXINS.md) lists the configs and their mixins:
   `HolderGetter.Provider` (`ResourceManagerRegistryLoadTaskMixin`, `LootTableHolderProvider`, `LootTableLookup`,
   `AdvancementCompat`, 26.4's own copies).
 - **Commands**: `fabric-command-api-v2` loads without upstream's early checks, which hook Brigadier's builders, a
-  library Forge loads without mixin support (LIB-4, as on NeoForge 26.4; *Known limits*).
+  library Forge loads without mixin support, and without its check of an argument's type (LIB-4, as on NeoForge 26.4;
+  *Known limits*).
 - **Events**: Fabric API's generated event invokers work for the events of a mod in a module of its own (EVENT-1, check
   `generated-event-invokers`, local run, 2026-12-13, on 26.3 and 26.4; *Known limits* for the one case that can't).
 - **Mod protocols and decode predicates**: `fabric-mod-protocol-api-v1` and the decode predicates of
@@ -2894,7 +2896,8 @@ instead.
   known limit (HOOK-5), but for those another names (SEAM-4, SEAM-6).
 - **Brigadier's early checks** (Forge 67). As on NeoForge 26.4, Forge loads Brigadier without mixin support, so
   `fabric-command-api-v2` loads without upstream's checks of a command's requirement and suggestions as the command is
-  built, and a command whose requirement or suggestions the game can't use fails as the game builds its commands instead
+  built, and without its check of an argument's type, which a Forge mod's client command needn't pass. A server command
+  whose requirement, suggestions or argument type the game can't use fails as the game builds its commands instead
   (LIB-4). Registering commands works (check `fabric-command-registered`).
 - **Generated event invokers of a Forge mod's listener type** (Forge 26.3 and 26.4). Fabric API's events define their
   invokers as hidden classes in the listener interface's package, with a lookup into it; for an interface in another

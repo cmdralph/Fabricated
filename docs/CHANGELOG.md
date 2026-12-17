@@ -101,8 +101,10 @@ What changed, and how it was verified, newest first. What is open and what comes
   the first such event stopped NeoForge's server's start. A listener type in a Forge mod whose `module-info` doesn't open
   its package can't be served, a known limit.
 - **LIB-4**, fixed on 26.4: Fabric API's command module loads, without its checks inside Brigadier, which NeoForge and
-  Forge load without mixin support. A command whose requirement or suggestions the game can't use fails as the game
-  builds its commands, not as the mod builds the command.
+  Forge load without mixin support, and without its check of an argument's type: the platforms' client commands take
+  Brigadier's own types, NeoForge's own among them, and a NeoForge client with Fabric API crashed as it joined a world.
+  A server command whose requirement, suggestions or argument type the game can't use fails as the game builds its
+  commands, not as the mod builds the command.
 - **LOADER-7**, fixed: `fabric-mod-protocol-api-v1` (26.3 and 26.4) loads: Fabricated has the version predicate parser
   it takes from Fabric Loader's internals, and keeps the client's brand. Forge 26.3 and 26.4 share the parser.
 - **NET-15**, fixed on every NeoForge version: the configuration tasks a Fabric mod adds in
