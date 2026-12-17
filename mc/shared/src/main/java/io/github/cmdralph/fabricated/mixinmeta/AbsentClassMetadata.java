@@ -24,6 +24,7 @@ import org.spongepowered.asm.mixin.transformer.ClassInfo;
 import org.spongepowered.asm.mixin.transformer.ext.IExtension;
 import org.spongepowered.asm.mixin.transformer.ext.ITargetClassContext;
 
+import io.github.cmdralph.fabricated.core.bytecode.LinkageChecker;
 import io.github.cmdralph.fabricated.core.mixin.AbsentClasses;
 
 /**
@@ -171,10 +172,14 @@ public final class AbsentClassMetadata implements IExtension {
 		}
 	}
 
-	/** Whether the game has the class: by its file first, so that Mixin reads no class here it wouldn't have read. */
-	private static boolean there(String name) {
-		return ClassInfo.fromCache(name) != null || AbsentClassMetadata.class.getClassLoader().getResource(name + ".class") != null
-				|| ClassInfo.forName(name) != null;
+	/**
+	 * Whether the game has the class: by its file first, so that Mixin reads no class here it wouldn't have read. A client's
+	 * class may have its file on a dedicated server, where the platform refuses to load it: Mixin is asked for that one.
+	 */
+	private boolean there(String name) {
+		if (ClassInfo.fromCache(name) != null) return true;
+		boolean mayBeRefused = !clientSide && LinkageChecker.isClientName(name);
+		return !mayBeRefused && AbsentClassMetadata.class.getClassLoader().getResource(name + ".class") != null || ClassInfo.forName(name) != null;
 	}
 
 	/** The class as its mod's jar has it, or null where that can't be read. */
