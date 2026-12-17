@@ -19,21 +19,27 @@ import org.objectweb.asm.tree.MultiANewArrayInsnNode;
 import org.objectweb.asm.tree.TryCatchBlockNode;
 import org.objectweb.asm.tree.TypeInsnNode;
 
+import io.github.cmdralph.fabricated.core.bytecode.LinkageChecker;
+
 /**
- * The classes a mixin's members name, and what stands in for one that isn't there (CORPUS-132). A Fabric mod's mixin may
- * use a class of an optional mod behind a check that the mod is installed, as code using Iris' API does. SpongePowered's
- * Mixin, which Forge runs, and Fabric's before 0.17.0, which NeoForge 21.1 and 21.11 run, look up the owner of every field
- * and method the mixin's code names as they merge it into its target ({@code MixinPreProcessorStandard.transformField}
- * and {@code transformMethod}), and for a mixin that has nested classes, extends a mixin, or goes into a class with a
- * superclass mixins target, the types in its descriptors too ({@code MixinTargetContext.transformDescriptor}), and stop
- * the game on a class they can't find; from 0.17.0 Fabric's looks up mixins alone. Fabricated's Mixin extension ({@code AbsentClassMetadata}, in the in-game mod) gives Mixin a
- * {@link #placeholder} of each such class before it merges the mixin. Only Mixin's own metadata has it: no class loader
- * finds the class, so a mod looking for it still finds none, and code naming it fails as on Fabric if it runs.
+ * The classes a mixin's members name, and what stands in for one that isn't there (CORPUS-132). A Fabric mod's mixin
+ * may use a class of an optional mod behind a check that the mod is installed, as code using Iris' API does.
+ * SpongePowered's Mixin, which Forge runs, and Fabric's before 0.17.0, which NeoForge 21.1 and 21.11 run, look up
+ * the owner of every field and method the mixin's code names as they merge it into its target ({@code
+ * MixinPreProcessorStandard.transformField} and {@code transformMethod}), and for a mixin that has nested classes,
+ * extends a mixin, or goes into a class with a superclass mixins target, the types in its descriptors too ({@code
+ * MixinTargetContext.transformDescriptor}), and stop the game on a class they can't find; from 0.17.0 Fabric's looks
+ * up mixins alone. Fabricated's Mixin extension ({@code AbsentClassMetadata}, in the in-game mod) gives Mixin a
+ * {@link #placeholder} of each such class before it merges the mixin. Only Mixin's own metadata has it: no class
+ * loader finds the class, so a mod looking for it still finds none, and code naming it fails as on Fabric if it
+ * runs.
  *
- * <p>The platforms' class writers (ModLauncher's and FML's {@code TransformerClassWriter}) look the class up once more,
- * where a local or a stack entry holds a value of it, or of a class extending or implementing it, on one path and
- * something else on another, and stop the game where Fabric's Mixin, finding none, calls what the two have in common an
- * {@code Object}. The extension has the writer know the class as one extending {@code Object}, which gives the same.
+ * <p>The platforms' class writers (ModLauncher's and FML's {@code TransformerClassWriter}) look the class up once
+ * more, where a local or a stack entry holds a value of it, or of a class extending or implementing it, on one path
+ * and something else on another, and stop the game where Fabric's Mixin, finding none, calls what the two have in
+ * common an {@code Object}. The extension has the writer know the class as one extending {@code Object}, which gives
+ * the same. One case is left: where an absent interface's value meets that of a class implementing it, the writer
+ * names the interface, and the JVM looks it up as it loads the class.
  */
 public final class AbsentClasses {
 	private AbsentClasses() {
@@ -42,8 +48,9 @@ public final class AbsentClasses {
 	/**
 	 * The classes (internal names, sorted) the running Mixin may look up as it merges the mixin, and the class writer as it
 	 * writes it: the owners of the fields and methods its code and its lambdas name, and the types of its fields', methods'
-	 * and code's descriptors, casts, checks, allocations, class constants and caught exceptions; an array's element class. Its debug tables aren't read (LVT-1 is theirs), nor
-	 * its annotations and generic signatures, which Mixin looks up no class of.
+	 * and code's descriptors, casts, checks, allocations, class constants and caught exceptions; an array's element
+	 * class. Its debug tables aren't read (LVT-1 is theirs), nor its annotations and generic signatures, which Mixin looks up
+	 * no class of.
 	 */
 	public static Set<String> namedBy(ClassNode mixin) {
 		Set<String> names = new TreeSet<>();
@@ -82,13 +89,14 @@ public final class AbsentClasses {
 	}
 
 	/**
-	 * Whether Fabric has the class where the running platform may not: one of the game, its libraries from Mojang, Fabric
-	 * Loader or Fabric API. A mixin naming one that isn't there needs what the platform lacks, so Mixin stops on it as
-	 * before, and Fabricated leaves that mixin out from the next launch on (APPLY-1). Were it applied, its code would fail
-	 * each time it runs.
+	 * Whether Fabric has the class where the running platform may not: one of the game (but for its client's on a
+	 * dedicated server, which lacks them on Fabric too), its libraries from Mojang, Fabric Loader or Fabric API. A mixin
+	 * naming one that isn't there needs what the platform lacks, so Mixin stops on it as before, and Fabricated leaves
+	 * that mixin out from the next launch on (APPLY-1). Were it applied, its code would fail each time it runs.
 	 */
-	public static boolean onFabric(String internalName) {
-		return internalName.startsWith("net/minecraft/") || internalName.startsWith("com/mojang/") || internalName.startsWith("net/fabricmc/");
+	public static boolean onFabric(String internalName, boolean clientSide) {
+		return internalName.startsWith("net/fabricmc/") || (internalName.startsWith("net/minecraft/") || internalName.startsWith("com/mojang/"))
+				&& (clientSide || !LinkageChecker.isClientName(internalName));
 	}
 
 	private static void member(String owner, String desc, Set<String> names) {

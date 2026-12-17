@@ -3,6 +3,18 @@
 What changed, and how it was verified, newest first. What is open and what comes next is in
 [`roadmap.md`](roadmap.md); this file is the history.
 
+## 2026-12-17: mixins that use an optional mod's classes no longer stop the game without that mod (CORPUS-132)
+
+- **CORPUS-132** (P0 on Forge 26.2 and 26.3 clients with the advanced corpus's mods), fixed on every version: a Fabric
+  mod's mixin may name a class of an optional mod that isn't installed, in code that only runs with that mod, as on
+  Fabric. Forge's Mixin, and NeoForge 1.21.1's and 1.21.11's, looked the class up and stopped the game
+  (`ClassMetadataNotFoundException: net.irisshaders.iris.api.v0.IrisProgram`, without Iris), and every version's class
+  writer did where such a mixin keeps an object of the class where another path keeps something else. The class stays
+  absent, so a mod looking for it still finds none. The same holds for a client's class a mixin names on a dedicated
+  server. Where any other class of the game, Fabric Loader or Fabric API is missing, which Fabric has, the mixin fails as
+  before and the next launch leaves it out (APPLY-1).
+- **Verified:** @@V@@
+
 ## 2026-12-17: the 1.19.2 batch's review: hostile mods checked in bounded time, shadows another class of the mod may use (CORPUS-123, CORPUS-125, SEC-12)
 
 - **CORPUS-123**, more: a mixin's shadow of a field the platform retyped is not pointed at Fabricated's bridge where

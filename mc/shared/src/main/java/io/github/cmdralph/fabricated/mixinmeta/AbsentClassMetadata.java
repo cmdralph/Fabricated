@@ -47,6 +47,7 @@ public final class AbsentClassMetadata implements IExtension {
 	private static final String OBJECT = "java/lang/Object";
 
 	private final Predicate<String> fabricMods;
+	private final boolean clientSide;
 	private final String classWriter;
 	/** The classes looked for already; Mixin calls the extension in its transformer's lock. */
 	private final Set<String> known = new HashSet<>();
@@ -55,17 +56,19 @@ public final class AbsentClassMetadata implements IExtension {
 	private Field applying;
 	/** {@code ClassInfo.fromClassNode}, which puts the metadata in Mixin's cache. */
 	private Method fromClassNode;
-	/** The class writer's caches, by class: its superclass, all it extends and implements and itself, and whether it is an interface; or null. */
+	/** The class writer's caches, by class: its superclass, all it extends and implements, and whether it is an interface; or null. */
 	private Map<String, String> parents;
 	private Map<String, Set<String>> hierarchies;
 	private Map<String, Boolean> interfaces;
 
 	/**
 	 * @param fabricMods  whether a class (internal name) is a loaded Fabric mod's
+	 * @param clientSide  whether the game is a client, not a dedicated server
 	 * @param classWriter the class of the platform's class writer, ModLauncher's or FML's {@code TransformerClassWriter}
 	 */
-	public AbsentClassMetadata(Predicate<String> fabricMods, String classWriter) {
+	public AbsentClassMetadata(Predicate<String> fabricMods, boolean clientSide, String classWriter) {
 		this.fabricMods = fabricMods;
+		this.clientSide = clientSide;
 		this.classWriter = classWriter;
 	}
 
@@ -145,7 +148,7 @@ public final class AbsentClassMetadata implements IExtension {
 		Deque<String> left = new ArrayDeque<>(named);
 		while (!left.isEmpty()) {
 			String name = left.remove();
-			if (!known.add(name) || AbsentClasses.onFabric(name)) continue;
+			if (!known.add(name) || AbsentClasses.onFabric(name, clientSide)) continue;
 			if (there(name)) {
 				ClassReader file = fabricMods.test(name) ? file(name) : null;
 				if (file == null) continue;
@@ -157,7 +160,8 @@ public final class AbsentClassMetadata implements IExtension {
 			if (hierarchies != null) {
 				parents.put(name, OBJECT);
 				interfaces.put(name, false);
-				hierarchies.put(name, Set.of(name, OBJECT));
+				// Without the class itself: it must be no class's common superclass, or the JVM would look it up to verify the frame.
+				hierarchies.put(name, Set.of(OBJECT));
 			}
 			found.add(name.replace('/', '.'));
 		}

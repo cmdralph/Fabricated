@@ -2,7 +2,7 @@ package io.github.cmdralph.fabricated.testmod.mixinsemantics;
 
 import java.util.function.Supplier;
 
-import absentmod.api.AbsentProgram;
+import absentmod.api.AbsentPipeline;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -18,23 +18,23 @@ import io.github.cmdralph.fabricated.testmod.AbsentClassTest;
 @Mixin(AbsentClassTest.Descriptors.class)
 public abstract class AbsentDescriptorsMixin {
 	@Unique
-	private static AbsentProgram fabricatedTest$program;
+	private static AbsentPipeline fabricatedTest$program;
 
 	@Inject(method = "hooked", at = @At("RETURN"), cancellable = true, remap = false)
 	private static void fabricatedTest$hook(CallbackInfoReturnable<String> cir) {
 		Supplier<String> hooked = new Supplier<>() {
 			@Override
 			public String get() {
-				return AbsentClassTest.installed() ? AbsentProgram.basic.describe() : "+hook";
+				return AbsentClassTest.installed() ? AbsentPipeline.basic.describe() : "+hook";
 			}
 		};
-		if (AbsentClassTest.installed()) fabricatedTest$keep(new AbsentProgram[1], "test");
+		if (AbsentClassTest.installed()) fabricatedTest$keep(new AbsentPipeline[1], "test");
 		cir.setReturnValue(cir.getReturnValue() + hooked.get());
 	}
 
 	@Unique
-	private static void fabricatedTest$keep(AbsentProgram[] programs, Object program) {
-		programs[0] = (AbsentProgram) program;
+	private static void fabricatedTest$keep(AbsentPipeline[] programs, Object program) {
+		programs[0] = (AbsentPipeline) program;
 		fabricatedTest$program = programs[0];
 	}
 }

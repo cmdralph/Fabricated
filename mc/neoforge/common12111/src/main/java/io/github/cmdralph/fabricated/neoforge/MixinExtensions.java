@@ -8,6 +8,7 @@ import org.spongepowered.asm.mixin.transformer.ext.Extensions;
 
 import io.github.cmdralph.fabricated.loader.FabricatedState;
 import io.github.cmdralph.fabricated.mixinmeta.AbsentClassMetadata;
+import net.fabricmc.api.EnvType;
 
 /**
  * Fabricated's Mixin extension from NeoForge 21.11 on, for the classes a Fabric mod's mixin names that aren't installed
@@ -31,7 +32,7 @@ final class MixinExtensions {
 		if (state == null || state.mods().isEmpty()) return;
 		Object transformer = MixinEnvironment.getCurrentEnvironment().getActiveTransformer();
 		if (transformer instanceof IMixinTransformer mixin && mixin.getExtensions() instanceof Extensions extensions) {
-			extensions.add(new AbsentClassMetadata(state::isFabricModClass,
+			extensions.add(new AbsentClassMetadata(state::isFabricModClass, state.runtime().getEnvironmentType() == EnvType.CLIENT,
 					"net.neoforged.fml.classloading.transformation.TransformerClassWriter"));
 		} else {
 			LOGGER.error("Fabricated could not register its Mixin extension with Mixin's transformer ({}): the game stops where a Fabric mod's mixin"

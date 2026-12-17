@@ -50,7 +50,7 @@ class AbsentClassesTest {
 
 	@Test
 	void theOwnersOfTheFieldsAndMethodsItsCodeNames() {
-		// As the Forge 66 corpus client's: a field of Iris' API, read behind a check that Iris is installed.
+		// As in the advanced corpus clients on Forge 65 and 66: a field of Iris' API, read behind a check that Iris is installed.
 		assertEquals(Set.of("net/irisshaders/iris/api/v0/IrisProgram"), named(new FieldInsnNode(Opcodes.GETSTATIC,
 				"net/irisshaders/iris/api/v0/IrisProgram", "BASIC", "Lnet/irisshaders/iris/api/v0/IrisProgram;")));
 		assertEquals(Set.of("opt/Api"), named(new FieldInsnNode(Opcodes.PUTFIELD, "opt/Api", "uses", "I")));
@@ -95,11 +95,18 @@ class AbsentClassesTest {
 	void whatFabricHasIsNoOptionalMods() {
 		for (String lacking : List.of("net/minecraft/class_1", "net/minecraft/client/Gone", "com/mojang/blaze3d/Gone",
 				"net/fabricmc/loader/impl/Gone", "net/fabricmc/fabric/api/Gone")) {
-			assertTrue(AbsentClasses.onFabric(lacking), lacking);
+			assertTrue(AbsentClasses.onFabric(lacking, true), lacking);
 		}
 		for (String optional : List.of("net/irisshaders/iris/api/v0/IrisProgram", "net/minecraftforge/Gone", "com/mojangles/Api")) {
-			assertFalse(AbsentClasses.onFabric(optional), optional);
+			assertFalse(AbsentClasses.onFabric(optional, true), optional);
 		}
+		// Fabric's dedicated server has no client classes either; those Intermediary's names are left of are the client's (LINK-1).
+		for (String clients : List.of("net/minecraft/client/Minecraft", "com/mojang/blaze3d/vertex/PoseStack", "net/minecraft/class_310")) {
+			assertFalse(AbsentClasses.onFabric(clients, false), clients);
+		}
+		assertTrue(AbsentClasses.onFabric("net/minecraft/world/Gone", false));
+		assertTrue(AbsentClasses.onFabric("com/mojang/brigadier/Gone", false));
+		assertTrue(AbsentClasses.onFabric("net/fabricmc/loader/impl/Gone", false));
 	}
 
 	@Test

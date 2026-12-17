@@ -14,6 +14,7 @@ import org.spongepowered.asm.mixin.transformer.ext.ITargetClassContext;
 import io.github.cmdralph.fabricated.loader.FabricClassTransforms;
 import io.github.cmdralph.fabricated.loader.FabricatedState;
 import io.github.cmdralph.fabricated.mixinmeta.AbsentClassMetadata;
+import net.fabricmc.api.EnvType;
 
 /**
  * Fabricated's Mixin extensions on NeoForge 21.1: one declares default bridges after a class's mixins apply
@@ -44,7 +45,8 @@ final class MixinExtensions {
 		Object transformer = MixinEnvironment.getCurrentEnvironment().getActiveTransformer();
 		if (transformer instanceof IMixinTransformer mixin && mixin.getExtensions() instanceof Extensions extensions) {
 			if (bridges) extensions.add(new DefaultBridges(state));
-			extensions.add(new AbsentClassMetadata(state::isFabricModClass, "cpw.mods.modlauncher.TransformerClassWriter"));
+			extensions.add(new AbsentClassMetadata(state::isFabricModClass, state.runtime().getEnvironmentType() == EnvType.CLIENT,
+					"cpw.mods.modlauncher.TransformerClassWriter"));
 			return;
 		}
 		LOGGER.error("Fabricated could not register its Mixin extension with Mixin's transformer ({}): the game stops where a Fabric mod's mixin uses a"

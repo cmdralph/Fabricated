@@ -2,7 +2,8 @@ package io.github.cmdralph.fabricated.testmod;
 
 import java.util.function.Supplier;
 
-import absentmod.api.AbsentProgram;
+import absentmod.api.AbsentEffect;
+import absentmod.api.AbsentTexture;
 import net.fabricmc.loader.api.FabricLoader;
 
 /**
@@ -12,8 +13,10 @@ import net.fabricmc.loader.api.FabricLoader;
  * 1.21.11 run, look up the class of every field and method the code names and stop the game on one they can't find.
  * {@code AbsentMembersMixin} names the class's fields and methods, in its handler, a lambda and a method of its own;
  * {@code AbsentDescriptorsMixin} has a nested class, for which Mixin looks up the types of descriptors too.
- * {@code AbsentFramesMixin} keeps an object of it, or of a class extending it, where another path keeps something else:
+ * {@code AbsentFramesMixin} keeps an object of one, or of a class extending one, where another path keeps something else:
  * every platform's class writer looks the class up as it works out the frames of the classes Mixin makes.
+ * {@code AbsentClientMixin} names a class of the client's, which a dedicated server lacks, on Fabric too. Each names
+ * classes of its own, as one Fabricated has told Mixin of is known from then on.
  */
 public final class AbsentClassTest {
 	private AbsentClassTest() {
@@ -39,29 +42,40 @@ public final class AbsentClassTest {
 		}
 	}
 
-	/** {@code AbsentFramesMixin}'s target. */
+	/** {@code AbsentFramesMixin}'s target, whose own code keeps an object of such a class where another path keeps a string. */
 	public static final class Frames {
 		private Frames() {
 		}
 
 		static String hooked() {
-			return "frames";
+			Object own = installed() ? AbsentTexture.basic : "frames";
+			return own.toString();
 		}
 	}
 
-	/** What {@code AbsentFramesMixin} uses with the other mod installed: a class of this mod that extends one of its. */
-	public static final class Extending extends AbsentProgram implements Supplier<String> {
+	/** {@code AbsentClientMixin}'s target. */
+	public static final class Client {
+		private Client() {
+		}
+
+		static String hooked() {
+			return "client";
+		}
+	}
+
+	/** Used by {@code AbsentFramesMixin} where the other mod is installed: a class of this mod that extends one of its. */
+	public static final class Extending extends AbsentEffect implements Supplier<String> {
 		@Override
 		public String get() {
 			return describe();
 		}
 	}
 
-	/** What it uses without. */
-	public static final class Plain implements Supplier<String> {
+	/** Another. */
+	public static final class ExtendingToo extends AbsentEffect implements Supplier<String> {
 		@Override
 		public String get() {
-			return "+plain";
+			return describe();
 		}
 	}
 
@@ -83,7 +97,8 @@ public final class AbsentClassTest {
 	/** At the main entrypoint. */
 	public static void check() {
 		// Not method references, which would load the class here, outside the catch.
-		String result = hooked(() -> Members.hooked()) + " " + hooked(() -> Descriptors.hooked()) + " " + hooked(() -> Frames.hooked());
+		String result = hooked(() -> Members.hooked()) + " " + hooked(() -> Descriptors.hooked()) + " " + hooked(() -> Frames.hooked())
+				+ " " + hooked(() -> Client.hooked());
 		boolean absent;
 		try {
 			Class.forName("absentmod.api.AbsentProgram", false, AbsentClassTest.class.getClassLoader());
@@ -92,7 +107,7 @@ public final class AbsentClassTest {
 			absent = true;
 		}
 		// A mod telling by the class whether the other is installed must still find none.
-		if (absent && "members+hook descriptors+hook frames+local+nested+plain".equals(result)) {
+		if (absent && "members+hook descriptors+hook frames+hook+nested client+hook".equals(result)) {
 			TestMod.LOGGER.info("FABRICATED-TEST absent class OK");
 		} else {
 			TestMod.LOGGER.error("FABRICATED-TEST absent class FAILED: the hooks gave \"{}\", and the class is {}", result, absent ? "absent" : "there");

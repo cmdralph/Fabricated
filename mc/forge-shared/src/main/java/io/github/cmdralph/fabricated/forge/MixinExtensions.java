@@ -25,6 +25,7 @@ import io.github.cmdralph.fabricated.core.mixin.RestoredMethods;
 import io.github.cmdralph.fabricated.loader.FabricClassTransforms;
 import io.github.cmdralph.fabricated.loader.FabricatedState;
 import io.github.cmdralph.fabricated.mixinmeta.AbsentClassMetadata;
+import net.fabricmc.api.EnvType;
 
 /**
  * Fabricated's Mixin extensions on Forge 43, 47, 52 and 61 to 66: one declares default bridges after a class's mixins
@@ -72,7 +73,8 @@ final class MixinExtensions {
 			if (bridges) added.add(new DefaultBridges(state));
 			if (frames) added.add(new RecordedFrameRepair(state));
 			if (handlers) {
-				added.add(new AbsentClassMetadata(state::isFabricModClass, "cpw.mods.modlauncher.TransformerClassWriter"));
+				added.add(new AbsentClassMetadata(state::isFabricModClass, state.runtime().getEnvironmentType() == EnvType.CLIENT,
+						"cpw.mods.modlauncher.TransformerClassWriter"));
 				added.add(new HandlerCalls());
 				added.add(new RestoredMethodAccess());
 				added.add(new DataPackRegistriesKept());
