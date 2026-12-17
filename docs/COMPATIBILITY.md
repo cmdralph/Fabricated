@@ -14,9 +14,9 @@ needs a client, which no one has run.
 
 | | NeoForge 1.21.1 | NeoForge 1.21.11 | NeoForge 26.1.2 | NeoForge 26.2 | NeoForge 26.3 | NeoForge 26.4 (beta) | Forge 1.19.2 (beta) | Forge 1.20.1 | Forge 1.21.1 | Forge 1.21.11 | Forge 26.1.2 | Forge 26.2 | Forge 26.3 | Forge 26.4 (beta) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Loader build CI pins | 21.1.265 | 21.11.45 | 26.1.2.116 | 26.2.0.90 | 26.3.0.95 | 26.4.0.34-beta 25 | 43.5.2 | 47.4.28 | 52.1.21 | 61.2.4 | 64.1.5 | 65.1.5 | 66.1.0 | 67.0.4 28 |
+| Loader build CI pins | 21.1.265 | 21.11.45 | 26.1.2.116 | 26.2.0.90 | 26.3.0.95 | 26.4.0.34-beta 25 | 43.5.2 | 47.4.28 | 52.1.21 | 61.2.4 | 64.1.5 | 65.1.5 | 66.1.0 | 67.0.6 28 |
 | Fabric API CI pins | 0.116.17 | 0.141.6 | 0.155.3 | 0.161.0 | 0.169.4 | 0.169.4 | 0.77.0 | 0.92.12 | 0.116.17 | 0.141.6 | 0.155.3 | 0.161.0 | 0.169.4 28 | 0.169.4 |
-| Loader versions the jar requires (its `mods.toml`) | `[21.1,21.2)` | `[21.11,21.12)` | `[26.1.2,26.1.3)` | `[26.2,26.3)` | `[26.3,26.4)` | `[26.4,26.5)` | `[43,)` | `[47,)` | `[52,)` | `[61,)` | `[64,)` | `[65,)` | `[66,)` | `[67,)` |
+| Loader versions the jar requires (its `mods.toml`) | `[21.1,21.2)` | `[21.11,21.12)` | `[26.1.2,26.1.3)` | `[26.2,26.3)` | `[26.3,26.4)` | `[26.4.0.32-beta,26.5)` | `[43,)` | `[47,)` | `[52,)` | `[61,)` | `[64,)` | `[65,)` | `[66,)` | `[67.0.3,)` |
 | Minecraft versions the jar requires | `[1.21.1,1.21.2)` | `[1.21.11,1.21.12)` | `[26.1,26.2)` | `[26.2,26.3)` | `[26.3,26.4)` | `[26.4,26.5)` | `[1.19.2,1.19.3)` | `[1.20.1,1.20.2)` | `[1.21.1,1.21.2)` | `[1.21.11,1.21.12)` | `[26.1,26.2)` | `[26.2,26.3)` | `[26.3,26.4)` | `[26.4,26.5)` |
 | Fabric mods' names | Intermediary, remapped | Intermediary, remapped | Mojang | Mojang | Mojang | Mojang | Intermediary, remapped to SRG | Intermediary, remapped to SRG | Intermediary, remapped | Intermediary, remapped | Mojang | Mojang | Mojang | Mojang |
 | **Loading** | | | | | | | | | | | | | | |
@@ -109,7 +109,7 @@ Notes:
     baseline*. Per-mod results are in *Fabric mods tested*.
 16. The shared suite runs, with Forge's half of it; each shared check Forge doesn't pass yet is listed in `ci/checks.tsv`
     with its reason, and is a cell of this matrix.
-17. Modrinth has Forge builds of WTHIT and Simple Voice Chat for 1.21.11 and 26.x, and of JEI, WTHIT and Simple Voice
+17. Modrinth has Forge builds of WTHIT and Simple Voice Chat for 1.21.11 and 26.1.2 to 26.3, and of JEI, WTHIT and Simple Voice
     Chat for 1.21.1, which CI checks; the other hosts have none there, so their plugins are converted the same way but
     unchecked (on Forge 43 and 47 CI checks all five).
 18. CI doesn't run OneConfig and PolyPlus, or Continuity, on Forge (`ci/runs.tsv`), so whether they work there is
@@ -160,9 +160,9 @@ Notes:
 27. For 26.4 CI is set up to run JEI, Jade and Simple Voice Chat as plugin hosts (Modrinth has no REI or WTHIT build for
     it), Sodium for NeoForge (there is no Iris build for NeoForge 26.4) and the Fabric builds of Sodium and Iris; none
     of these runs has been made.
-28. Fabricated's 26.4 on Forge is a beta, as on NeoForge: it builds against Forge 67.0.4 (Java 25), the pin, with Fabric
+28. Fabricated's 26.4 on Forge is a beta, as on NeoForge: it builds against Forge 67.0.6 (Java 25), the pin, with Fabric
     API 0.169.4+26.4, and CI has not run on it yet, so every cell of this column is ⚪ or worse, the server cells
-    included (`local run, 2026-12-13`: made locally with the test mods alone and with Fabric API's jar, each to be
+    included (`local run, 2026-12-13`: made locally on 67.0.4 with the test mods alone and with Fabric API's jar, each to be
     replaced by CI's result). No client has run in a game, and every client cell says `UNVERIFIED in game`. Forge
     26.3's pin moved to Fabric API 0.169.4+26.3 as well: CI's last runs there used 0.164.0, and the new pin has had
     local server runs only, so its cells are CI's of 0.164.0 until CI runs again.
@@ -2678,8 +2678,8 @@ What else differs on Forge, for Fabric mods in general:
 
 ### Minecraft 26.4 on Forge
 
-26.4 runs Fabric API 0.169.4 on Forge 67.0.4 (Java 25), a version Fabricated builds in beta with no CI run (note 28 of
-the matrix): its server checks were run locally (2026-12-13), with the test mods alone and with Fabric API's jar, and no
+26.4 runs Fabric API 0.169.4 on Forge 67.0.6 (Java 25), a version Fabricated builds in beta with no CI run (note 28 of
+the matrix): its server checks were run locally on 67.0.4 (2026-12-13), with the test mods alone and with Fabric API's jar, and no
 client has run in a game, so what is said of the client here is read in the code, `UNVERIFIED in game`. The native
 modules are the three of 26.3 (`fabric-api-base`, `fabric-loot-api-v3`, `fabric-key-mapping-api-v1`), and the rest load
 from the official jar; no module is disabled on the server or by the plan. These are the differences for a Fabric mod
@@ -2707,8 +2707,8 @@ from Forge 66 (26.3); [MIXINS.md](MIXINS.md) lists the configs and their mixins:
   finds them frozen; the hook would leave Fabric API's out if Forge's came first, where it would throw (read in the
   sources, `UNVERIFIED in game`).
 - **Renderer** (`fabric-renderer-api-v1`, with `fabric-model-loading-api-v1` and `fabric-renderer-indigo`, client,
-  `UNVERIFIED in game`): Forge 67 declares the level-aware `particleMaterial(BlockAndTintGetter, BlockPos, BlockState)`
-  itself, so the hooks that asked it on 26.1.2 to 26.3 (`BlockMarkerParticleMixin`, `TerrainParticleSpriteMixin`) are
+  `UNVERIFIED in game`): from 67.0.3, the first build the jar takes, Forge declares the level-aware
+  `particleMaterial(BlockAndTintGetter, BlockPos, BlockState)` itself, so the hooks that asked it on 26.1.2 to 26.3 (`BlockMarkerParticleMixin`, `TerrainParticleSpriteMixin`) are
   only on those versions, and upstream's `particleMaterial` of `MultiPartModel` and `WeightedVariants`,
   `BlockMarkerMixin` and `LevelExtractorMixin` are left out. Three mixins are Fabricated's own: `MultiPartParticleMixin`
   and `MultiPartFirstModelMixin` (the first selector's model answers, as on Fabric: Forge asks the first one selected

@@ -6,7 +6,7 @@ follows, and step-by-step instructions for adding a new Minecraft version.
 ## Project layout
 
 Each platform is on its own branch, with the same folder structure: `main` holds the shared engine and NeoForge,
-`forge` the shared engine and Minecraft Forge 52 and 61 to 66, `forge-legacy` the shared engine and Forge 43 and 47. A
+`forge` the shared engine and Minecraft Forge 52 and 61 to 67, `forge-legacy` the shared engine and Forge 43 and 47. A
 pull request goes to the branch that holds what it changes: a Forge platform's own files (`mc/<platform>`,
 `ci/<platform>`, `mc/platform-<platform>.gradle` and the branch's `README.md`) to its branch, from a working branch made
 from it; everything else, NeoForge, the code both Forge platforms share and the documents included, to `main`. Shared
@@ -23,7 +23,7 @@ This is `main`'s tree:
 | `core/` | Everything that can be tested without a game: archive safety, `fabric.mod.json`, dependency resolution, remapping, access widener → access transformer, mixin pre-flight, linkage checks, package guard, cache, config, report, Fabric Loader runtime, and the discovery `Pipeline` | No |
 | `loader/common/` | Loader code every platform shares: Fabric's class transforms, the vanilla game jar, proposed jars, resource bundles, the mods a platform mod's mods.toml declares | No |
 | `loader/neoforge/` | NeoForge's discovery services, compiled into each of its versions' jars: candidate and dependency locators, the mod file reader for Fabric Loader's API, language loader, mod container; in `src/main`, with what FML 10 and later do otherwise than NeoForge 21.1's FML 4 in `src/fml` and `src/modlauncher` (the version's `loader_variant`) | The platform's loader only |
-| `loader/forge-shared/` | Both Forge platforms' discovery services, compiled into each Forge version's jar on the Forge branches: mod and dependency locators, transformation service, language provider; in `src/main`, with what Forge 52 and 61 to 66 do otherwise than Forge 43 and 47 below the game in `src/modern` and `src/fml47` (the version's `loader_variant`) | The platform's loader only |
+| `loader/forge-shared/` | Both Forge platforms' discovery services, compiled into each Forge version's jar on the Forge branches: mod and dependency locators, transformation service, language provider; in `src/main`, with what Forge 52 and 61 to 67 do otherwise than Forge 43 and 47 below the game in `src/modern` and `src/fml47` (the version's `loader_variant`) | The platform's loader only |
 | `mc/<platform>/<version>/` | One Gradle project per platform and Minecraft version, `:mc:<platform>-<version>`: properties, vendored native Fabric API modules (`src/fabricapi`), the Fabric API plan (`src/fabricated/resources/META-INF/fabricated/fabric-api-plan.json`), version-specific code (`src/main/java`) and the platform's half of the version's test mods | Yes |
 | `mc/<platform>/common*/` | Code a platform's versions share, as each version's `shared_sources` lists it: NeoForge's `common` (the in-game mod, the platform's half of the test mods) for every version, `common121` for 1.21.1 and 1.21.11, `common12111` for 1.21.11 and all 26.x versions, `common26` for all 26.x versions, `common26early` for 26.1.2 and 26.2, `common26late` for 26.2 and later, `common263` for 26.3 and later, and `commonto263`, `common12111to263` and `common26to263` for what 26.4 doesn't compile | Yes |
 | `mc/shared/` | Sources every platform uses: in `src`, the in-game mod's shared code (`/fabricated`, Mod Menu's API), the broken test mods, stand-ins for other mods' APIs and the build's Fabric API remapper; in `<group>/src`, the Fabric test mods, by the Minecraft versions each group serves (`1.19.2+`, `1.19.2-1.20.1`, `1.19.2-1.21.1`, `1.19.2-1.21.11`, `1.20.1+`, `1.20.1-1.21.1`, `1.21.1+`, `1.21.1-26.2`, `1.21.x`, `1.21.11+`, `26.x`, `26.1-26.2`, `26.2+`, one version's own), which its name says: every version builds the groups that serve it | Yes |
@@ -153,7 +153,7 @@ A release is cut by hand with the Release workflow (`.github/workflows/release.y
 commit of each branch when it starts (their heads by default) and runs that commit's full matrix, extended, each
 branch's to the end even when another's fails. The jars those runs build, from an empty Gradle cache, are the release:
 one per platform and Minecraft version each branch holds, named `fabricated-<neoforge|forge>-<version>+mc<minecraft>.jar`.
-NeoForge's five come from `main`, Forge 52's and Forge 61 to 66's five from `forge`, and Forge 43's and 47's from
+NeoForge's six come from `main`, Forge 52's and Forge 61 to 67's six from `forge`, and Forge 43's and 47's from
 `forge-legacy`.
 
 A beta release holds this bar, on every branch:

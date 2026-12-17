@@ -58,7 +58,7 @@ What changed, and how it was verified, newest first. What is open and what comes
   NeoForge's 26.4 builds are: the same native Fabric API modules as on 26.3. Fabric's fluid API is `fabric-block-api-v1`'s there, and NeoForge,
   which has no fluid types any more, asks a Fabric fluid itself; `fabric-mod-protocol-api-v1` loads from Fabric API's
   jar. What differs from 26.3 is in the [support matrix](COMPATIBILITY.md#support-matrix).
-- **Minecraft 26.4 on Forge** 67.0.4 (Java 25, Fabric API 0.169.4), in beta as Fabricated's 26.4 builds are: the same
+- **Minecraft 26.4 on Forge** 67.0.6, and from 67.0.3 on (Java 25, Fabric API 0.169.4), in beta as Fabricated's 26.4 builds are: the same
   three native Fabric API modules as on Forge 26.3 (`fabric-api-base`, `fabric-loot-api-v3`,
   `fabric-key-mapping-api-v1`), and every other module of the jar loads. Forge 67 keeps its fluid types, but a fluid is
   one class there: Fabricated's fluid type for a Fabric fluid is 26.4's own, the hooks for a bucket made before its fluid

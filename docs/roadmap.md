@@ -7,7 +7,7 @@ same change as the work, and stays forward-looking.
 
 ## Goals
 
-Fabricated runs Fabric mods on NeoForge and Forge, for Minecraft 1.19.2 to 26.4 (26.4 on NeoForge so far). Every change serves four goals:
+Fabricated runs Fabric mods on NeoForge and Forge, for Minecraft 1.19.2 to 26.4 (26.4 in beta). Every change serves four goals:
 
 - **Lightweight:** no dependency beyond what the platform ships, translation cached between launches, a small jar and
   little RAM and CPU.
