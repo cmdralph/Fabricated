@@ -25,9 +25,12 @@ final class FrapiPlatform {
 	private FrapiPlatform() {
 	}
 
-	/** Whether the platform loaded a mod of its own with this id (Forgified Fabric API's modules). */
+	/**
+	 * Whether the platform loaded a mod of its own with this id (Forgified Fabric API's modules): NeoForge's mod list has the
+	 * Fabric mods Fabricated's language loader loads too, Fabric API's modules among them, which aren't.
+	 */
 	static boolean isModLoaded(String modId) {
-		return ModList.get().isLoaded(modId);
+		return ModList.get().getModContainerById(modId).filter(c -> !c.getModInfo().getLoader().name().equals("fabricated")).isPresent();
 	}
 
 	/** Whether the model is the one the platform's composite blockstate model type bakes ({@code neoforge:composite}). */
