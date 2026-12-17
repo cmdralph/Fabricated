@@ -108,10 +108,12 @@ public final class EarlyConfigurationTest implements ModInitializer {
 			// NeoForge's negotiation ends with the client's answer to its ping.
 			probe.handlePong(new ServerboundPongPacket(0));
 			List<String> started = sent(channel);
-			if (started.isEmpty() && refusals.isEmpty() && events.equals(List.of("before"))) {
+			if (started.isEmpty() && events.equals(List.of("before"))) {
+				// Such a task may refuse this client too, as Fabric API's mod protocol sync does a client without Fabric API.
 				String other = otherTask(probe);
 				if (other != null) return List.of(SKIPPED + "another mod's early configuration task, " + other
-						+ ", runs before the check's, and this client without mods can't answer it");
+						+ ", runs before the check's, and this client without mods can't answer it"
+						+ (refusals.isEmpty() ? "" : " (it refused the client: " + refusals + ")"));
 			}
 			expect(failed, "as it starts", events, "[before]", started, "[1]");
 			ConfigurationTest.completeTask(probe, new Ping(1).type());
