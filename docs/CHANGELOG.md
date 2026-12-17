@@ -11,8 +11,8 @@ What changed, and how it was verified, newest first. What is open and what comes
   (`ClassMetadataNotFoundException: net.irisshaders.iris.api.v0.IrisProgram`, without Iris), and every version's class
   writer did where such a mixin keeps an object of the class where another path keeps something else. The class stays
   absent, so a mod looking for it still finds none. The same holds for a client's class a mixin names on a dedicated
-  server. Where any other class of the game, Fabric Loader or Fabric API is missing, which Fabric has, the mixin fails as
-  before and the next launch leaves it out (APPLY-1).
+  server. Where any other class of the game, Fabric Loader or Fabric API is missing, which Fabric has, nothing changes:
+  Forge's Mixin, and NeoForge 1.21.1's and 1.21.11's, stops on it and the next launch leaves the mixin out (APPLY-1).
 - **Verified:** the build of every NeoForge and Forge version, core's, the loader API's and the API's tests, CI's script
   tests and the mixin inventory, on every platform branch; a local run of every server scenario on every NeoForge and
   Forge version (2026-12-17). The new check `absent-class` failed without the fix on NeoForge 1.21.1, 1.21.11 and 26.2

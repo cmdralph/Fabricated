@@ -16,6 +16,6 @@ public abstract class AbsentClientMixin {
 	@Inject(method = "hooked", at = @At("RETURN"), cancellable = true, remap = false)
 	private static void fabricatedTest$hook(CallbackInfoReturnable<String> cir) {
 		Object hooked = FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT ? Minecraft.getInstance() : "+hook";
-		cir.setReturnValue(cir.getReturnValue() + hooked);
+		cir.setReturnValue(cir.getReturnValue() + (hooked instanceof String ? hooked : "+hook"));
 	}
 }

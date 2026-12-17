@@ -1418,14 +1418,15 @@ MixinExtras has NeoForge's jar, and a NeoForge mod nested in another jar has tha
   a local of a class this side doesn't have leaves the table: owo's slot mixin keeps a client-only rectangle, which
   stopped the Forge 26.2 dedicated server. The table is debug information only (LVT-1).
 - A mixin may name a class of an optional mod that isn't installed, in code that only runs with that mod, as code using
-  Iris' API does. Fabric applies it; SpongePowered's Mixin and Fabric's before 0.17.0 look the class up and stop the game,
-  and so does every platform's class writer where an object of it, or of a class extending it, meets something else in a
-  local or on the stack. Fabricated tells both of the class, which stays absent for every mod looking for it, and so of a
-  client's class a dedicated server lacks (CORPUS-132). Any other missing class of the game, Fabric Loader or Fabric API
-  is one Fabric has: Mixin stops on it, and the next launch leaves the mixin out. Two limits: a class whose code has a
-  value of such an interface where another path has one of a class implementing it doesn't load, as the JVM looks the
-  interface up; and where no mixin goes into a mod's own class, but Fabricated or another mod changes it as it loads,
-  the class writer still stops on such a class in its code.
+  Iris' API does. Fabric applies it; SpongePowered's Mixin and Fabric's before 0.17.0 look the class up and stop the
+  game, and so does every platform's class writer where an object of it, or of a class extending it, meets something
+  else in a local or on the stack. Fabricated tells both of the class, which stays absent for every mod looking for it,
+  and so of a client's class a dedicated server lacks (CORPUS-132). Any other missing class of the game, Fabric Loader
+  or Fabric API is one Fabric has: on Forge and on NeoForge 21.1 and 21.11 Mixin stops on it, and the next launch leaves
+  the mixin out; on NeoForge 26.x, whose Mixin doesn't look it up, the mixin applies and its code fails where it uses
+  the class. Two limits: a class whose code has a value of such an interface where another path has one of a class
+  implementing it doesn't load, as the JVM looks the interface up; and where no mixin goes into a mod's own class, but
+  Fabricated or another mod changes it as it loads, the class writer still stops on such a class in its code.
 - A mixin's `@Shadow` of a field another mod's mixin adds to the same class binds to that field on Fabric, whose Mixin
   finds the fields of the mixins it prepared before; SpongePowered's, which Forge runs, looks in the class's own fields
   only and stopped the game (MoreCulling's shadow of the mesh Fabric API's renderer mixin adds to
