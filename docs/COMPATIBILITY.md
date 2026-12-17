@@ -150,11 +150,11 @@ Notes:
     under *Unsupported on Forge*.
 25. NeoForge's 26.4 line is a beta (it has no stable tag): Fabricated builds against 26.4.0.34-beta, which is the pin, with
     Fabric API 0.169.4+26.4. CI has not run on it yet, so every cell of this column is ⚪,
-    including the server cells (`local run, 2026-12-13`: made locally on 26.4.0.31-beta, and again on the pin on 2026-12-17; each to be replaced
-    by CI's result). No client
-    has run in a game: every mixin of both sides, client and server, was checked statically against the patched 26.4 game
-    by Mixin's own transformer on 26.4.0.31-beta, and by pre-flight on the pin, whose own changes since are the registries'
-    and the configuration tasks'. Every client cell says `UNVERIFIED in game`.
+    including the server cells (`local run, 2026-12-13`: made locally on 26.4.0.31-beta, and again on the pin on
+    2026-12-17; each to be replaced by CI's result). No client has run in a game: every mixin of both sides, client and
+    server, was checked statically against the patched 26.4 game by Mixin's own transformer on 26.4.0.31-beta, and by
+    pre-flight on the pin, whose changes since are to registries and configuration tasks. Every client cell says
+    `UNVERIFIED in game`.
 26. NeoForge 26.4 has no fluid types: it keeps a fluid's behaviour on the fluid itself. Fabricated answers Fabric API's
     fluid extension (`FabricFluid`) and NeoForge's hooks on `Fluid` for the fluids of Fabric mods (*Minecraft 26.4*).
 27. For 26.4 CI is set up to run JEI, Jade and Simple Voice Chat as plugin hosts (Modrinth has no REI or WTHIT build for
