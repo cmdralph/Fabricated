@@ -1,19 +1,24 @@
 package io.github.cmdralph.fabricated.core.translate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.function.Consumer;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
@@ -223,6 +228,85 @@ class PrivateFieldReadsTest {
 		Object written = loader.loadClass("m.Writer").getMethod("replace", loader.loadClass("m.MySource")).invoke(null, source);
 		assertEquals(java.util.Set.of("forest"), written, "read back through the getter");
 		assertEquals(java.util.Set.of("forest"), source.getClass().getMethod("possible").invoke(source), "the platform's own value");
+	}
+
+	/** SEC-12: a class with many fields, using its own many times, is gone through once, where each use listed the fields again. */
+	@Test
+	void aClassOfManyFieldsUsingItsOwnIsGoneThroughQuickly() {
+		byte[] game = classWith(cw -> {
+			cw.visitField(Opcodes.ACC_PRIVATE, "secret", "I", null, null).visitEnd();
+			MethodVisitor getter = cw.visitMethod(Opcodes.ACC_PUBLIC, "getSecret", "()I", null, null);
+			getter.visitInsn(Opcodes.ICONST_0);
+			getter.visitInsn(Opcodes.IRETURN);
+			getter.visitMaxs(1, 1);
+		}, "g/Thing");
+		byte[] own = classWith(cw -> {
+			cw.visitField(Opcodes.ACC_PRIVATE, "secret", "I", null, null).visitEnd();
+			for (int i = 0; i < 10_000; i++) cw.visitField(Opcodes.ACC_PRIVATE, "x" + i, "I", null, null).visitEnd();
+			for (int m = 0; m < 10; m++) {
+				MethodVisitor method = cw.visitMethod(Opcodes.ACC_PUBLIC, "m" + m, "()V", null, null);
+				for (int i = 0; i < 10_000; i++) {
+					method.visitVarInsn(Opcodes.ALOAD, 0);
+					method.visitInsn(Opcodes.ICONST_0);
+					method.visitFieldInsn(Opcodes.PUTFIELD, "m/Many", "x9999", "I");
+				}
+				method.visitInsn(Opcodes.RETURN);
+				method.visitMaxs(2, 1);
+			}
+		}, "m/Many");
+		PrivateFieldReads reads = PrivateFieldReads.of(new ClassIndex(Map.of("g/Thing", game)::get), Map.of("g/Thing secret", "getSecret"), Map.of());
+		Map<String, byte[]> mod = new HashMap<>(Map.of("m/Many.class", own));
+
+		List<String> notes = assertTimeoutPreemptively(Duration.ofSeconds(10), () -> reads.apply(mod, List.of("m/Many.class"), name -> null));
+
+		assertEquals(List.of(), notes);
+		assertSame(own, mod.get("m/Many.class"), "its own fields are left as they are");
+	}
+
+	/** SEC-12: a long name used many times, through many superclasses, was joined and hashed again at each step of each use (18 s). */
+	@Test
+	void aLongFieldNameUsedManyTimesThroughManySuperclassesIsGoneThroughQuickly() {
+		byte[] game = classWith(cw -> {
+			cw.visitField(Opcodes.ACC_PRIVATE, "secret", "I", null, null).visitEnd();
+			MethodVisitor getter = cw.visitMethod(Opcodes.ACC_PUBLIC, "getSecret", "()I", null, null);
+			getter.visitInsn(Opcodes.ICONST_0);
+			getter.visitInsn(Opcodes.IRETURN);
+			getter.visitMaxs(1, 1);
+		}, "g/Thing");
+		String longName = "a".repeat(60_000);
+		Map<String, byte[]> mod = new TreeMap<>();
+		for (int c = 0; c < 64; c++) {
+			boolean first = c == 0;
+			mod.put("m/C" + c + ".class", classWith(cw -> {
+				if (!first) return;
+				cw.visitField(Opcodes.ACC_PRIVATE, "secret", "I", null, null).visitEnd();
+				for (int m = 0; m < 10; m++) {
+					MethodVisitor method = cw.visitMethod(Opcodes.ACC_PUBLIC, "m" + m, "()V", null, null);
+					for (int i = 0; i < 13_000; i++) {
+						method.visitVarInsn(Opcodes.ALOAD, 0);
+						method.visitFieldInsn(Opcodes.GETFIELD, "m/C0", longName, "I");
+						method.visitInsn(Opcodes.POP);
+					}
+					method.visitInsn(Opcodes.RETURN);
+					method.visitMaxs(1, 1);
+				}
+			}, "m/C" + c, c == 63 ? "java/lang/Object" : "m/C" + (c + 1)));
+		}
+		PrivateFieldReads reads = PrivateFieldReads.of(new ClassIndex(Map.of("g/Thing", game)::get), Map.of("g/Thing secret", "getSecret"), Map.of());
+
+		assertEquals(List.of(), assertTimeoutPreemptively(Duration.ofSeconds(10), () -> reads.apply(mod, List.copyOf(mod.keySet()), name -> null)));
+	}
+
+	private static byte[] classWith(Consumer<ClassWriter> members, String name) {
+		return classWith(members, name, "java/lang/Object");
+	}
+
+	private static byte[] classWith(Consumer<ClassWriter> members, String name, String superName) {
+		ClassWriter cw = new ClassWriter(0);
+		cw.visit(Opcodes.V17, Opcodes.ACC_PUBLIC, name, null, superName, null);
+		members.accept(cw);
+		cw.visitEnd();
+		return cw.toByteArray();
 	}
 
 	/** A setter the mod's class couldn't call as its write calls it, private or static, is no bridge setter: the write stays the field's. */

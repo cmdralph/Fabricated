@@ -716,7 +716,7 @@ class RemapTest {
 		List<String> hostile = List.of("L".repeat(1_000_000) + ";(:", "La/b;".repeat(200_000) + "x(", "a/".repeat(500_000) + " x$class_1",
 				"a".repeat(1_000_000) + " b/c$class_1", "a.".repeat(500_000) + "b$class_1", "field_1:L" + "a".repeat(1_000_000),
 				"La/b;c(" + "L".repeat(1_000_000), "./".repeat(400_000) + "a/b$class_1", "/.".repeat(400_000) + "a.b$class_1 x",
-				"/a".repeat(400_000) + " $class_1");
+				"/a".repeat(400_000) + " $class_1", "field_1:L ".repeat(100_000), "field_1{,1}:L ".repeat(100_000));
 		assertTimeoutPreemptively(Duration.ofSeconds(10), () -> {
 			for (MappingTable table : List.of(forge43, table())) {
 				TokenRemapper tokens = new TokenRemapper(table);
@@ -726,6 +726,10 @@ class RemapTest {
 		TokenRemapper tokens = new TokenRemapper(forge43);
 		assertEquals("Lcom/mojang/blaze3d/platform/GlStateManager;f_84066_:I", tokens.remap("Lcom/mojang/blaze3d/platform/GlStateManager;BLEND:I"),
 				"a reference still matches");
+		for (String limit : List.of("{,1}", "*", "+")) {
+			assertEquals("Lcom/mojang/blaze3d/platform/GlStateManager;f_84066_" + limit + ":I",
+					tokens.remap("Lcom/mojang/blaze3d/platform/GlStateManager;BLEND" + limit + ":I"), "with a limit on its matches (PRE-38)");
+		}
 		assertEquals("(Lcom/mojang/blaze3d/platform/GlStateManager;f_84066_:I)", tokens.remap("(Lcom/mojang/blaze3d/platform/GlStateManager;BLEND:I)"));
 		assertEquals("Lcom/mojang/blaze3d/platform/GlStateManager$class_1017;", tokens.remap("Lcom/mojang/blaze3d/platform/GlStateManager$class_1017;"),
 				"a nested class token is still read (unknown here, so kept)");
@@ -835,6 +839,10 @@ class RemapTest {
 		assertEquals("f_231640_:I", r.remap("comp_594:I"));
 		assertEquals("Lnet/minecraft/client/IntRange;f_231640_:I", r.remap("Lnet/minecraft/class_1;comp_594:I"));
 		assertEquals("m_214118_()I", r.remap("comp_594()I"));
+		// PRE-38: a limit on the matches may come between the two, as Essential 1.5.3's refmap has it.
+		assertEquals("f_231640_{,1}:I", r.remap("comp_594{,1}:I"));
+		assertEquals("m_214118_*()I", r.remap("comp_594*()I"));
+		assertEquals("m_214118_+()I", r.remap("comp_594+()I"));
 		assertEquals("comp_594", r.remap("comp_594"), "without a descriptor nothing tells them apart");
 	}
 

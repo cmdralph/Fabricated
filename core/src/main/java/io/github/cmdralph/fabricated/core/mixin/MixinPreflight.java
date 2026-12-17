@@ -98,6 +98,8 @@ public final class MixinPreflight extends PreflightPart {
 	 * ({@link #leftOutAfterCheck}).
 	 */
 	private final Set<String> leftOutHandlers = new HashSet<>();
+	/** {@link #shadowRefusal} of each field a mixin of the config checked shadows in a target with a bridge of it, worked out once (SEC-12). */
+	private final Map<String, Optional<String>> shadowRefusals = new HashMap<>();
 	/** The mixins (dotted) Mixin rejects whole as it applies them, their configs not required ({@link Context#classLevel}). */
 	private final Set<String> rejected = new HashSet<>();
 
@@ -293,6 +295,7 @@ public final class MixinPreflight extends PreflightPart {
 	 * @param skip       mixin names (relative to the package) the user disabled
 	 */
 	public List<PreflightFinding> check(String configName, MixinConfigFile config, Refmap refmap, Set<String> skip) {
+		shadowRefusals.clear();
 		List<PreflightFinding> out = new ArrayList<>();
 		boolean hasPlugin = config.plugin() != null && !config.plugin().isBlank();
 		Map<String, Optional<ClassNode>> modClassCache = new HashMap<>();
@@ -410,6 +413,15 @@ public final class MixinPreflight extends PreflightPart {
 	 */
 	public MixinPreflight keptSeams(Map<String, SeamConflicts.Conflict> kept) {
 		classes.decidedSeams = Map.copyOf(kept);
+		return this;
+	}
+
+	/**
+	 * The mod's own classes, by internal name, which {@link #repairs} and {@link #check} look through for one that uses a
+	 * mixin's members beside the mixin itself ({@link RetypedShadows}).
+	 */
+	public MixinPreflight ownClasses(Collection<String> names) {
+		classes.ownClasses = Set.copyOf(names);
 		return this;
 	}
 
@@ -1776,6 +1788,15 @@ public final class MixinPreflight extends PreflightPart {
 		});
 	}
 
+	/** Why the mixin's shadow isn't pointed at the target's bridge of the field ({@link RetypedShadows#refusal}), from the mixin's code. */
+	private String shadowRefusal(ClassNode mixin, FieldNode shadow, String name, String desc, ClassNode target) {
+		ClassNode code = modClasses.readNode(mixin.name, ClassReader.SKIP_FRAMES);
+		if (code == null) return null;
+		return code.fields.stream().filter(f -> f.name.equals(shadow.name) && f.desc.equals(shadow.desc)).findFirst()
+				.map(f -> RetypedShadows.refusal(code, f, name, desc, List.of(target), classes::info, () -> classes.classNaming(mixin.name)))
+				.orElse(null);
+	}
+
 	private void checkMembersOf(ClassNode mixin, ClassNode target, Context ctx) {
 		String targetDotted = target.name.replace('/', '.');
 		for (FieldNode field : mixin.fields) {
@@ -1799,9 +1820,9 @@ public final class MixinPreflight extends PreflightPart {
 					ctx.info("@Shadow field " + fieldName + " is not in " + targetDotted + "; another mod's mixin may add it, so it was not verified");
 				} else {
 					// A shadow its bridge would serve is repaired already (RetypedShadows); this one is refused, and the report says why.
-					ClassNode code = modClasses.readNode(mixin.name, ClassReader.SKIP_FRAMES);
-					FieldNode same = code == null ? null : code.fields.stream().filter(f -> f.name.equals(field.name) && f.desc.equals(field.desc)).findFirst().orElse(null);
-					String refused = same == null ? null : RetypedShadows.refusal(code, same, fieldName, desc, List.of(target), classes::info);
+					String refused = !RetypedShadows.bridges(target, fieldName, desc) ? null
+							: shadowRefusals.computeIfAbsent(mixin.name + " " + target.name + "." + fieldName + ":" + desc,
+									k -> Optional.ofNullable(shadowRefusal(mixin, field, fieldName, desc, target))).orElse(null);
 					String hint = retypedFieldHint(target, fieldName, desc, ctx);
 					if (refused != null) hint = hint.replace("; the mod needs an update.", "; " + refused + " (CORPUS-123).");
 					ctx.classLevel("@Shadow field " + fieldName + " (" + desc + ") does not exist in " + targetDotted, hint);

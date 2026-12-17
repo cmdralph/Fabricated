@@ -21,6 +21,7 @@ import io.github.cmdralph.fabricated.core.bytecode.SeamConflicts;
 import io.github.cmdralph.fabricated.core.bytecode.VanillaSeams;
 import io.github.cmdralph.fabricated.core.mixin.MixinPreflight.ConstructorInjects;
 
+import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
@@ -138,6 +139,15 @@ final class PreflightClasses {
 	/** The libraries' classes (the JDK, DataFixerUpper, ...), for the supertypes of the classes a game method calls. */
 	ClassIndex libraries;
 
+	/** The mod's own classes, by internal name ({@link MixinPreflight#ownClasses}). */
+	Set<String> ownClasses = Set.of();
+
+	/** The tag of a class in a class file's constant pool. */
+	private static final int CONSTANT_CLASS = 7;
+
+	/** {@link #classNaming} of each class of the mod another names, once asked for one. */
+	private Map<String, String> namedBy;
+
 	PreflightClasses(ClassIndex game, InstalledClasses installed, ClassBytesSource modClasses, ClassBytesSource untransformable,
 			boolean clientSide, boolean missingTargetsFatal, ClassBytesSource vanilla, String loader, boolean interfaceInjectors,
 			ConstructorInjects constructorInjects, boolean argumentNames, boolean exactStaticInjects, boolean enumMixins, boolean readsLocalTypes,
@@ -162,6 +172,42 @@ final class PreflightClasses {
 		this.missingTargetsFatal = missingTargetsFatal;
 		this.vanilla = vanilla;
 		this.loader = loader;
+	}
+
+	/**
+	 * Another class of the mod whose constant pool names the class, by internal name, or null where none does: one nested
+	 * in it or extending it does, whichever config lists it or plugin adds it; the class it is nested in isn't told. The mod's classes are gone through once.
+	 */
+	String classNaming(String internalName) {
+		if (namedBy == null) {
+			namedBy = new HashMap<>();
+			for (String name : new TreeSet<>(ownClasses)) {
+				for (String named : namedClasses(name)) {
+					// A class names every class nested in it, whether it uses one or not.
+					if (!named.equals(name) && !named.startsWith(name + "$") && ownClasses.contains(named)) namedBy.putIfAbsent(named, name);
+				}
+			}
+		}
+		return namedBy.get(internalName);
+	}
+
+	/** The classes the constant pool of a class of the mod names, or none for one that can't be read. */
+	private Set<String> namedClasses(String internalName) {
+		Set<String> named = new HashSet<>();
+		try {
+			byte[] data = modClasses.read(internalName);
+			if (data == null) return named;
+			ClassReader reader = new ClassReader(data);
+			char[] buffer = new char[reader.getMaxStringLength()];
+			for (int i = 1; i < reader.getItemCount(); i++) {
+				// The entry's offset, past its tag; 0 for the slot after a long or a double.
+				int offset = reader.getItem(i);
+				if (offset > 0 && reader.readByte(offset - 1) == CONSTANT_CLASS) named.add(reader.readUTF8(offset, buffer));
+			}
+		} catch (IOException | RuntimeException e) {
+			return named;
+		}
+		return named;
 	}
 
 	/** Whether {@code type} is, extends or implements {@code supertype}, as far as the game's and the libraries' classes tell. */
