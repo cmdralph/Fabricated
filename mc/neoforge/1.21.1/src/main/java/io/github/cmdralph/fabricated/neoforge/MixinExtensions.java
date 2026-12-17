@@ -13,10 +13,13 @@ import org.spongepowered.asm.mixin.transformer.ext.ITargetClassContext;
 
 import io.github.cmdralph.fabricated.loader.FabricClassTransforms;
 import io.github.cmdralph.fabricated.loader.FabricatedState;
+import io.github.cmdralph.fabricated.mixinmeta.AbsentClassMetadata;
 
 /**
- * Fabricated's Mixin extension on NeoForge 21.1, which declares default bridges after a class's mixins apply
- * ({@link DefaultBridges}, CORPUS-63). From NeoForge 21.11 on, a class processor of Fabricated's runs after Mixin on
+ * Fabricated's Mixin extensions on NeoForge 21.1: one declares default bridges after a class's mixins apply
+ * ({@link DefaultBridges}, CORPUS-63), and one, before they apply, tells Mixin and ModLauncher's class writer of the
+ * classes a Fabric mod's mixin names that aren't installed, on which both stop the game ({@link AbsentClassMetadata},
+ * CORPUS-132). From NeoForge 21.11 on, a class processor of Fabricated's runs after Mixin on
  * every class (the loader's {@code DefaultBridgeProcessor}); NeoForge 21.1's FML 4 runs on ModLauncher, where Mixin is a
  * launch plugin and no transformer from the mods folder runs after it. A Mixin extension runs as Mixin applies mixins to
  * a class, before and after they apply, and nowhere else: the loader's transformer declares the bridges before Mixin for
@@ -29,17 +32,24 @@ final class MixinExtensions {
 	}
 
 	/**
-	 * Registers the extension with Mixin's transformer. Called from Fabricated's mixin plugin as Mixin selects the configs
+	 * Registers the extensions with Mixin's transformer, those with work to do: the bridges where a Fabric mod brings any,
+	 * the absent classes' metadata where any Fabric mod loads. Called from Fabricated's mixin plugin as Mixin selects the configs
 	 * (the plugin's {@code onLoad}), before Mixin activates its extensions for the configs it selected, and so before it
 	 * applies a mixin of theirs.
 	 */
 	static void install() {
 		FabricatedState state = FabricatedState.get();
-		if (state == null || state.defaultBridges().isEmpty()) return;
+		if (state == null || state.mods().isEmpty()) return;
+		boolean bridges = !state.defaultBridges().isEmpty();
 		Object transformer = MixinEnvironment.getCurrentEnvironment().getActiveTransformer();
 		if (transformer instanceof IMixinTransformer mixin && mixin.getExtensions() instanceof Extensions extensions) {
-			extensions.add(new DefaultBridges(state));
-		} else {
+			if (bridges) extensions.add(new DefaultBridges(state));
+			extensions.add(new AbsentClassMetadata(state::isFabricModClass, "cpw.mods.modlauncher.TransformerClassWriter"));
+			return;
+		}
+		LOGGER.error("Fabricated could not register its Mixin extension with Mixin's transformer ({}): the game stops where a Fabric mod's mixin uses a"
+				+ " class of an optional mod that isn't installed (CORPUS-132)", transformer);
+		if (bridges) {
 			// The bridges declared before Mixin stay as Mixin applies mixins: only a mixin declaring one of those methods
 			// itself, in a config requiring @Overwrite to replace a method, then fails.
 			LOGGER.error("Fabricated could not register its Mixin extension with Mixin's transformer ({}): the default method bridges it declares"
