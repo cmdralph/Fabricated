@@ -54,12 +54,22 @@ final class FluidTypeChecks {
 	static void check(FluidTest.Family dry, FluidTest.Family wet, ServerLevel level, List<String> failed) {
 		BlockPos base = base(level);
 		group("travel", failures -> travel(level, base, dry, failures));
-		group("item movement", failures -> itemMovement(level, base, dry, failures));
+		group("item movement", failures -> itemMovement(level, base, dry, wet, failures));
 		group("drowning", failures -> drowning(level, base, dry, wet, failures));
 		group("boats", failures -> boats(level, dry, wet, failures));
 		group("entity state", failures -> entityState(level, base, dry, wet, failures));
 		group("enter exit", failures -> enterExit(level, base, failures));
 		group("vanilla unchanged", failures -> vanillaUnchanged(level, base, failures));
+	}
+
+	/**
+	 * Entities swim in none of the test fluids: Forge asks {@code minecraft:swimmable} itself, as Fabric does, and the
+	 * fluid tagged {@code minecraft:water} is not in it ({@link #fallAndSwim} asks Forge's own check).
+	 */
+	static void checkSwimming(FluidType dry, FluidType wet, List<String> failed) {
+		boolean dryWater = dry.canSwim(null);
+		boolean wetWater = wet.canSwim(null);
+		if (dryWater || wetWater) failed.add("swimming in a fluid outside minecraft:swimmable: untagged " + dryWater + ", tagged " + wetWater);
 	}
 
 	/** A pig falling through a column of the untagged fluid is held back as in lava, where Fabric's default movement puts it. */
@@ -93,16 +103,19 @@ final class FluidTypeChecks {
 		fill(level, base, Blocks.AIR);
 	}
 
-	private static void itemMovement(ServerLevel level, BlockPos base, FluidTest.Family dry, List<String> failures) {
-		// The hook itself: the multiplier the fluid sets scales the item's sideways movement, none leaves it falling.
+	private static void itemMovement(ServerLevel level, BlockPos base, FluidTest.Family dry, FluidTest.Family wet, List<String> failures) {
+		// The hook itself: the multiplier the fluid sets scales the item's sideways movement, none leaves it falling, whether
+		// or not the fluid is tagged minecraft:water (only vanilla's own water is water to an item, as Fabric has it).
 		double flaggedSideways = sideways(level, base, flagged.source.getFluidType());
 		if (Math.abs(flaggedSideways - TestFluid.FLAGGED_ITEM_MOVEMENT) > 1.0E-6) failures.add("flagged fluid: sideways movement " + flaggedSideways);
-		double drySideways = sideways(level, base, dry.source.getFluidType());
-		if (drySideways != 1.0) failures.add("fluid without multiplier: sideways movement " + drySideways);
-		ItemEntity falling = item(level, base);
-		dry.source.getFluidType().setItemMovement(falling);
-		if (falling.getDeltaMovement().y >= 0.0) failures.add("fluid without multiplier: item does not fall");
-		falling.discard();
+		for (FluidTest.Family family : List.of(dry, wet)) {
+			double sideways = sideways(level, base, family.source.getFluidType());
+			if (sideways != 1.0) failures.add(family.id.getPath() + ": fluid without multiplier: sideways movement " + sideways);
+			ItemEntity falling = item(level, base);
+			family.source.getFluidType().setItemMovement(falling);
+			if (falling.getDeltaMovement().y >= 0.0) failures.add(family.id.getPath() + ": fluid without multiplier: item does not fall");
+			falling.discard();
+		}
 
 		// Forge's own call: an item floating in the fluid is asked of its type on each tick.
 		fill(level, base, flagged.block);
@@ -110,6 +123,11 @@ final class FluidTypeChecks {
 		item.tick();
 		if (item.getDeltaMovement().x > 0.6) failures.add("an item in the flagged fluid kept its speed: " + item.getDeltaMovement().x);
 		item.discard();
+		fill(level, base, wet.block);
+		ItemEntity sinking = item(level, base.above(COLUMN / 2));
+		sinking.tick();
+		if (sinking.getDeltaMovement().y >= 0.0) failures.add("an item in the fluid tagged minecraft:water, without multiplier, did not fall: " + sinking.getDeltaMovement().y);
+		sinking.discard();
 		fill(level, base, Blocks.AIR);
 	}
 
@@ -204,6 +222,8 @@ final class FluidTypeChecks {
 		}
 		pig.discard();
 
+		fallAndSwim(level, base, dry, wet, failures);
+
 		for (FluidTest.Family family : List.of(flagged, dry)) {
 			fill(level, base, family.block);
 			LivingEntity swimmer = pig(level, base.above(COLUMN - 2));
@@ -213,6 +233,28 @@ final class FluidTypeChecks {
 			if (!eyesInside) failures.add(family.id.getPath() + ": the pig's eyes are not in the fluid");
 			if (sprints != (family == flagged)) failures.add(family.id.getPath() + ": sprinting " + sprints);
 			swimmer.discard();
+			fill(level, base, Blocks.AIR);
+		}
+	}
+
+	/**
+	 * What Forge's own code asks of a fluid's type for an entity in the column: the fluid's multiplier (vanilla's property,
+	 * 0 where none is set, whatever its tags) breaks the fall, and the entity swims by {@code minecraft:swimmable} alone,
+	 * as on Fabric: the tagged-water fluid is not in it.
+	 */
+	private static void fallAndSwim(ServerLevel level, BlockPos base, FluidTest.Family dry, FluidTest.Family wet, List<String> failures) {
+		for (FluidTest.Family family : List.of(flagged, dry, wet)) {
+			float multiplier = family == flagged ? TestFluid.FLAGGED_FALL_DISTANCE : 0.0F;
+			fill(level, base, family.block);
+			LivingEntity pig = pig(level, base.above(COLUMN - 2));
+			float asked = family.source.getFluidType().getFallDistanceModifier(pig);
+			if (asked != multiplier) failures.add(family.id.getPath() + ": fall distance multiplier " + asked + ", not " + multiplier);
+			pig.fallDistance = 10.0;
+			tick(pig, 3);
+			// Each tick scales the distance by the multiplier: all but gone for 0, an eighth for 0.5, none lost for 1.
+			if (pig.fallDistance > (multiplier == 0.0F ? 0.5 : 5.0)) failures.add(family.id.getPath() + ": a pig kept " + pig.fallDistance + " of 10 blocks of fall in the fluid");
+			if (pig.isInSwimmableLiquid()) failures.add(family.id.getPath() + ": a pig swims in a fluid outside minecraft:swimmable");
+			pig.discard();
 			fill(level, base, Blocks.AIR);
 		}
 	}

@@ -25,8 +25,8 @@ import net.fabricmc.fabric.api.networking.v1.context.PacketContext;
  * Fabricated implementation of Fabric's payload type registry. Fabric mods register their payload types here,
  * mostly during initialisation; Fabricated hands every type registered by then to NeoForge's payload registrar
  * ({@code RegisterPayloadHandlersEvent}), and each one registered later, which upstream accepts too, to whoever
- * {@link #lock} names (NET-3). NeoForge splits large payloads itself, so the {@code registerLarge} size limits need no
- * extra handling. A type registered with a decode predicate is handed over with a codec that skips a packet decoded
+ * {@link #lock} names (NET-3). NeoForge splits large payloads itself, up to its own limit: the size given to
+ * {@code registerLarge} isn't enforced (NET-17). A type registered with a decode predicate is handed over with a codec that skips a packet decoded
  * where the predicate fails, as upstream's registry does (it throws {@code SkipPacketDecoderException}, which the packet
  * decoder takes as "ignore this packet").
  *

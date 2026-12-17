@@ -93,6 +93,9 @@ What changed, and how it was verified, newest first. What is open and what comes
   mappings, recipes among them), and every mod requiring them (EVENT-1). Fabric API's data-driven biome modifiers, land
   path type lookups, key mapping contexts, payload types with a decode predicate and info bar HUD element work there as
   on 26.4.
+- **Commands on NeoForge 26.4:** Fabric API's `ClientCommands.refreshCommandCompletions()` finds the commands packet:
+  NeoForge makes the client's suggestions without the vanilla method upstream's mixin remembers it in (`UNVERIFIED in
+  game`).
 - **EVENT-1**, fixed: the event invokers Fabric API generates from its release 0.168 (`EventFactory.create`) work on
   NeoForge, where each mod is a Java module of its own, and on Forge 26.3 and 26.4, which carry the same fix. Without it
   the first such event stopped NeoForge's server's start. A listener type in a Forge mod whose `module-info` doesn't open
@@ -105,6 +108,9 @@ What changed, and how it was verified, newest first. What is open and what comes
 - **NET-15**, fixed on every NeoForge version: the configuration tasks a Fabric mod adds in
   `ServerConfigurationConnectionEvents.BEFORE_CONFIGURE` finish before the game's own configuration starts, as on
   Fabric; they ran after its registry sync. `addTask` can be called at any time.
+- **LOOT-4**, fixed on NeoForge and Forge 26.3 and 26.4: the two methods of `ContextIntProviders` (`compostable`,
+  `cooking`) that Fabric API's loot module opens to every mod are open; a Fabric mod calling one got an
+  `IllegalAccessError`.
 - **NET-16**, fixed on NeoForge 1.21.11 to 26.4: a payload whose codec skips the packet (`SkipPacketDecoderException`),
   as one Fabric API's decode predicate refuses does on 26.3 and 26.4, is ignored, as on Fabric. NeoForge disconnected
   the player.
@@ -128,7 +134,9 @@ What changed, and how it was verified, newest first. What is open and what comes
   that declared mod protocols load, that generated events call their listeners, that the early configuration tasks
   run first, and that a payload a decode predicate refuses leaves the connection open. Forge 26.3 and 26.4 run the
   checks of mod protocols, decode predicates and generated events too: their tests moved to `mc/shared/26.3+`, which Forge
-  compiles, and run with Fabric API's jar; `forge-key-mapping` covers 26.4.
+  compiles, and run with Fabric API's jar; `forge-key-mapping` covers 26.4. mc-runtime-test, which starts and stops the
+  clients, has no build for 26.4 (2026-12-17): the build makes a stand-in from its source there (MIT, `NOTICE`), which is
+  only in CI's artifacts. No client has run with it yet.
 - **Build:** ModDevGradle 2.0.150, which 26.4 needs. NeoForge's versions compile against the game as NeoForge's
   installer patches it, locally as in CI, so 26.2 and later build locally too.
 - **Verified:** the build of every NeoForge and Forge version, core's, the loader API's and the API's tests, CI's script

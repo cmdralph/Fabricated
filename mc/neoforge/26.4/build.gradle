@@ -11,3 +11,9 @@ testmodDescriptor.testmod << [
         entrypoints: [main: ['io.github.cmdralph.fabricated.testmod.ModProtocolTest', 'io.github.cmdralph.fabricated.testmod.DecodePredicateTest']],
         custom: ['fabric:mod_protocol_v1': [id: 'fabricated_testmod:declared', name: 'Fabricated Test Mod', version: '1.2.3']],
 ]
+
+// The renderer API test mod's check of Fabric API's client command API on 26.4, where NeoForge makes the client's suggestions
+// without the vanilla method upstream's mixin tags them in (ClientCommandsPacketMixin).
+testmodDescriptor.testmodfrapi << [
+        entrypoints: [client: ['io.github.cmdralph.fabricated.testmod.frapi.ClientCommandsRefreshTestMod']],
+]

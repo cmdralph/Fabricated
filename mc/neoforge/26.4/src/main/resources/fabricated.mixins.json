@@ -120,6 +120,8 @@
     "client.UnbakedModelParserMixin",
     "client.BlockStateModelUnbakedMixin",
     "client.ClientChunkCacheMixin",
-    "client.OptionsDefaultPacksMixin"
+    "client.OptionsDefaultPacksMixin",
+    "client.ClientCommandsPacketMixin",
+    "client.CommandBoxAccessor"
   ]
 }

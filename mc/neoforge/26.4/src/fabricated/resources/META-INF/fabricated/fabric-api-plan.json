@@ -26,7 +26,7 @@
     "fabric-block-api-v1": {
       "plan": "native",
       "version": "3.2.0",
-      "reason": "Shipped by Fabricated on NeoForge's block hooks (upstream's mixins conflict with NeoForge's patches); NeoForge's own chunk-section air check is kept; fluid flow events fire where NeoForge lets fluids interact, not when a fluid flows into a new position."
+      "reason": "Shipped by Fabricated on NeoForge's block hooks (upstream's mixins conflict with NeoForge's patches); NeoForge's own chunk-section air check is kept; fluid flow events fire where NeoForge lets fluids interact, not before a fluid flows into a new position."
     },
     "fabric-block-getter-api-v2": {
       "plan": "passthrough"
@@ -48,7 +48,7 @@
     "fabric-content-registries-v0": {
       "plan": "native",
       "version": "16.0.2",
-      "reason": "Shipped by Fabricated: upstream's registries and mixins, with NeoForge's data maps backed by them where an entry is missing; entity swimming, jumping, drowning and boat floating in Fabric-registered fluids are not applied (NeoForge rewrote that code)."
+      "reason": "Shipped by Fabricated: upstream's registries and mixins, with NeoForge's data maps backed by them where an entry is missing."
     },
     "fabric-convention-tags-v2": {
       "plan": "passthrough"
@@ -113,7 +113,7 @@
     "fabric-item-api-v1": {
       "plan": "native",
       "version": "15.0.6",
-      "reason": "Shipped by Fabricated on NeoForge's item hooks and events (upstream's mixins conflict with NeoForge's patches); equipment slot providers get no entity."
+      "reason": "Shipped by Fabricated on NeoForge's item hooks and events (upstream's mixins conflict with NeoForge's patches)."
     },
     "fabric-key-mapping-api-v1": {
       "plan": "passthrough",
@@ -277,7 +277,7 @@
     "fabric-transfer-api-v1": {
       "plan": "native",
       "version": "8.0.40",
-      "reason": "Shipped by Fabricated: upstream's API and mixins, with the container mixins reworked onto NeoForge's transaction-aware setItem; NeoForge hoppers don't see Fabric-only storages yet."
+      "reason": "Shipped by Fabricated: upstream's API and mixins, with the container mixins reworked onto NeoForge's transaction-aware setItem; NeoForge code, hoppers included, sees the storages of Fabric mods' own blocks, not ones added to vanilla or NeoForge mods' blocks."
     },
     "fabric-transitive-access-wideners-v1": {
       "plan": "passthrough"

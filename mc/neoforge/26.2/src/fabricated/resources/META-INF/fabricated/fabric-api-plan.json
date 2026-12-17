@@ -245,7 +245,7 @@
     "fabric-transfer-api-v1": {
       "plan": "native",
       "version": "8.0.13",
-      "reason": "Shipped by Fabricated: upstream's API and mixins, with the container mixins reworked onto NeoForge's transaction-aware setItem; NeoForge hoppers don't see Fabric-only storages yet."
+      "reason": "Shipped by Fabricated: upstream's API and mixins, with the container mixins reworked onto NeoForge's transaction-aware setItem; NeoForge code, hoppers included, sees the storages of Fabric mods' own blocks, not ones added to vanilla or NeoForge mods' blocks."
     },
     "fabric-transitive-access-wideners-v1": {
       "plan": "passthrough"

@@ -31,7 +31,7 @@ import net.minecraftforge.registries.RegistryManager;
  * CI test for Fabric mods' fluids on Forge, which asks every fluid for a fluid type and throws for a mod's fluid without
  * one ("Mod fluids must override getFluidType"). Two fluids, one of them tagged {@code minecraft:water} by the test
  * mod's data: each family has one registered type, the in-game mod's, read from the fluid's block (lava's light, its
- * name), water to entities only for the tagged one. Placing the other in the world asks Forge about it as its
+ * name), water to entities only for the tagged one (whether they swim in it is {@link FluidTypeChecks#checkSwimming}'s). Placing the other in the world asks Forge about it as its
  * neighbours update, and a pig falls through a column of it ({@link FluidTypeChecks#checkFall}). What the version's own
  * fluids add is in {@link FluidTypeChecks}.
  */
@@ -72,9 +72,7 @@ public final class FluidTest implements ModInitializer {
 		if (!type.getDescription().getString().equals(dry.block.getName().getString())) failed.add("name " + type.getDescription().getString());
 		// Made before the fluid was registered: the fluid itself.
 		if (dry.bucket.getFluid() != dry.source) failed.add("the bucket holds " + dry.bucket.getFluid());
-		boolean dryWater = type.canSwim(null);
-		boolean wetWater = wet.source.getFluidType().canSwim(null);
-		if (dryWater || !wetWater) failed.add("water to entities: untagged " + dryWater + ", tagged " + wetWater);
+		FluidTypeChecks.checkSwimming(type, wet.source.getFluidType(), failed);
 		FluidTypeChecks.check(dry, wet, level, failed);
 
 		// Placing liquid blocks updates their neighbours, which asks Forge's fluid interactions about them (their type).

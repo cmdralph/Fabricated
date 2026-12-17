@@ -22,8 +22,8 @@ import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
  * Fabricated implementation of Fabric's payload type registry. Fabric mods register their payload types here,
  * mostly during initialisation; Fabricated hands every type registered by then to NeoForge's payload registrar
  * ({@code RegisterPayloadHandlersEvent}), and each one registered later, which upstream accepts too, to whoever
- * {@link #lock} names (NET-3). NeoForge splits large payloads itself, so the {@code registerLarge} size limits need no
- * extra handling.
+ * {@link #lock} names (NET-3). NeoForge splits large payloads itself, up to its own limit: the size given to
+ * {@code registerLarge} isn't enforced (NET-17).
  *
  * @param <B> buffer type of the phase
  */

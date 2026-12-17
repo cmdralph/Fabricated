@@ -24,7 +24,7 @@ import net.fabricmc.fabric.api.block.v1.fluid.FabricFluid;
 
 /**
  * A Fabric mod's fluid, written the way Fabric API's own test fluids are, for {@link FluidTest}: it sets Fabric's
- * properties and overrides Fabric's methods, and names nothing of Forge's. One fluid is a family's source and its
+ * properties (and vanilla's fall distance multiplier) and overrides Fabric's methods, and names nothing of Forge's. One fluid is a family's source and its
  * flowing fluid from 26.4 on, so a family has the one. It counts what Fabric's methods are asked, which the checks of
  * {@link FluidTypeChecks} compare with what Forge's own code asked it to do. It implements Fabric's interface, which at
  * run time Fabric API's mixin puts on every fluid anyway: compiled against the game alone, the test mod's overrides
@@ -35,6 +35,8 @@ final class TestFluid extends FlowingFluid implements FabricFluid {
 	static final String FLAGGED = "flagged_fluid";
 	/** The item movement multiplier of the flagged family. */
 	static final double FLAGGED_ITEM_MOVEMENT = 0.5;
+	/** The fall distance multiplier of the flagged family: the others keep the default, 0. */
+	static final float FLAGGED_FALL_DISTANCE = 0.5F;
 	static final AtomicInteger TRAVELS = new AtomicInteger();
 	static final AtomicInteger ENTERS = new AtomicInteger();
 	static final AtomicInteger EXITS = new AtomicInteger();
@@ -55,6 +57,7 @@ final class TestFluid extends FlowingFluid implements FabricFluid {
 			properties = ((FabricFluid.FabricProperties) properties).allowMovingDown();
 			properties = ((FabricFluid.FabricProperties) properties).allowSprintingIn();
 			properties = ((FabricFluid.FabricProperties) properties).itemEntityMovementMultiplier(FLAGGED_ITEM_MOVEMENT);
+			properties = properties.fallDistanceMultiplier(FLAGGED_FALL_DISTANCE);
 		}
 
 		return new TestFluid(family, properties);

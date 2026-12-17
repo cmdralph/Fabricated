@@ -14,6 +14,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraftforge.fluids.FluidType;
 
 /**
  * What {@link FluidTest} checks of a Fabric fluid beyond the fluid type's name and light, up to 26.3: how entities fare in
@@ -84,6 +85,13 @@ final class FluidTypeChecks {
 			vehicle.discard();
 			fill(level, base, Blocks.AIR);
 		}
+	}
+
+	/** Entities swim in the fluid tagged {@code minecraft:water}, as in water, and not in the untagged one. */
+	static void checkSwimming(FluidType dry, FluidType wet, List<String> failed) {
+		boolean dryWater = dry.canSwim(null);
+		boolean wetWater = wet.canSwim(null);
+		if (dryWater || !wetWater) failed.add("water to entities: untagged " + dryWater + ", tagged " + wetWater);
 	}
 
 	/** A pig falls through a column of the untagged fluid as through air. */

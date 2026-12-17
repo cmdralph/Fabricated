@@ -15,7 +15,7 @@ needs a client, which no one has run.
 | | NeoForge 1.21.1 | NeoForge 1.21.11 | NeoForge 26.1.2 | NeoForge 26.2 | NeoForge 26.3 | NeoForge 26.4 (beta) | Forge 1.19.2 (beta) | Forge 1.20.1 | Forge 1.21.1 | Forge 1.21.11 | Forge 26.1.2 | Forge 26.2 | Forge 26.3 | Forge 26.4 (beta) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Loader build CI pins | 21.1.265 | 21.11.45 | 26.1.2.116 | 26.2.0.90 | 26.3.0.95 | 26.4.0.34-beta 25 | 43.5.2 | 47.4.28 | 52.1.21 | 61.2.4 | 64.1.5 | 65.1.5 | 66.1.0 | 67.0.6 28 |
-| Fabric API CI pins | 0.116.17 | 0.141.6 | 0.155.3 | 0.161.0 | 0.169.4 | 0.169.4 | 0.77.0 | 0.92.12 | 0.116.17 | 0.141.6 | 0.155.3 | 0.161.0 | 0.169.4 28 | 0.169.4 |
+| Fabric API CI pins | 0.116.17 | 0.141.6 | 0.155.3 | 0.161.0 | 0.169.4 28 | 0.169.4 | 0.77.0 | 0.92.12 | 0.116.17 | 0.141.6 | 0.155.3 | 0.161.0 | 0.169.4 28 | 0.169.4 |
 | Loader versions the jar requires (its `mods.toml`) | `[21.1,21.2)` | `[21.11,21.12)` | `[26.1.2,26.1.3)` | `[26.2,26.3)` | `[26.3,26.4)` | `[26.4.0.32-beta,26.5)` | `[43,)` | `[47,)` | `[52,)` | `[61,)` | `[64,)` | `[65,)` | `[66,)` | `[67.0.3,)` |
 | Minecraft versions the jar requires | `[1.21.1,1.21.2)` | `[1.21.11,1.21.12)` | `[26.1,26.2)` | `[26.2,26.3)` | `[26.3,26.4)` | `[26.4,26.5)` | `[1.19.2,1.19.3)` | `[1.20.1,1.20.2)` | `[1.21.1,1.21.2)` | `[1.21.11,1.21.12)` | `[26.1,26.2)` | `[26.2,26.3)` | `[26.3,26.4)` | `[26.4,26.5)` |
 | Fabric mods' names | Intermediary, remapped | Intermediary, remapped | Mojang | Mojang | Mojang | Mojang | Intermediary, remapped to SRG | Intermediary, remapped to SRG | Intermediary, remapped | Intermediary, remapped | Mojang | Mojang | Mojang | Mojang |
@@ -149,8 +149,8 @@ Notes:
     is fixed (CORPUS-117 to CORPUS-119, CORPUS-123, CORPUS-125 to CORPUS-128). The known limits and the open ones are
     under *Unsupported on Forge*.
 25. NeoForge's 26.4 line is a beta (it has no stable tag): Fabricated builds against 26.4.0.34-beta, which is the pin, with
-    Fabric API 0.169.4+26.4. CI has not run on it yet, so every cell of this column is ⚪,
-    including the server cells (`local run, 2026-12-13`: made locally on 26.4.0.31-beta, and again on the pin on
+    Fabric API 0.169.4+26.4. CI has not run on it yet, so no cell of this column is ✅,
+    the server cells included (`local run, 2026-12-13`: made locally on 26.4.0.31-beta, and again on the pin on
     2026-12-17; each to be replaced by CI's result). No client has run in a game: every mixin of both sides, client and
     server, was checked statically against the patched 26.4 game by Mixin's own transformer on 26.4.0.31-beta, and by
     pre-flight on the pin, whose changes since are to registries and configuration tasks. Every client cell says
@@ -163,15 +163,15 @@ Notes:
 28. Fabricated's 26.4 on Forge is a beta, as on NeoForge: it builds against Forge 67.0.6 (Java 25), the pin, with Fabric
     API 0.169.4+26.4, and CI has not run on it yet, so every cell of this column is ⚪ or worse, the server cells
     included (`local run, 2026-12-17`: made locally on the pin with the test mods alone and with Fabric API's jar, each to be
-    replaced by CI's result). No client has run in a game, and every client cell says `UNVERIFIED in game`. Forge
-    26.3's pin moved to Fabric API 0.169.4+26.3 as well: CI's last runs there used 0.164.0, and the new pin has had
-    local server runs only, so its cells are CI's of 0.164.0 until CI runs again.
+    replaced by CI's result). No client has run in a game, and every client cell says `UNVERIFIED in game`.
+    NeoForge 26.3's and Forge 26.3's pins moved to Fabric API 0.169.4+26.3 as well: CI's last runs there used 0.164.0,
+    and the new pin has had local server runs only, so those two columns' cells are CI's of 0.164.0 until CI runs again.
 29. Forge 67 keeps Forge's fluid types, but a fluid is one class on it, with no flowing half. Fabric's fluids are
     Forge's fluid types as before, from a fluid type of Fabricated's own (`FabricFluidType`), and the hooks upstream
     makes for a Fabric fluid's drowning and a boat's floating are left out, as Forge asks its fluid type for those
     (*Minecraft 26.4 on Forge*).
 30. For 26.4 CI is set up to run Simple Voice Chat's Forge build as the plugin host (Modrinth has no Forge build of
-    REI, Jade, EMI or WTHIT for it, and none of JEI's is pinned) and the Fabric builds of Sodium and Iris, the pair
+    JEI, REI, Jade, EMI or WTHIT for it) and the Fabric builds of Sodium and Iris, the pair
     NeoForge 26.4 pins; none of these runs has been made. Sodium and Iris have no Forge builds.
 
 ## How CI tests it
@@ -440,7 +440,9 @@ mapping contexts, the decode predicates, generated events and mod protocols):
 - **Commands**: `fabric-command-api-v2` loads without upstream's early checks of a command's requirement and suggestions,
   which hook Brigadier's builders, a library NeoForge loads without mixin support (LIB-4): a command whose requirement or
   suggestions the game can't use fails as the game builds its commands. Registering commands and entity selector
-  options works.
+  options works. NeoForge makes the client's suggestions without the vanilla method upstream's mixin tags them in:
+  Fabricated's `ClientCommandsPacketMixin` tags them, so `ClientCommands.refreshCommandCompletions()` finds the packet
+  they came from (`UNVERIFIED in game`).
 - **Data generation**: its two client model provider mixins (`ModelProviderMixin`,
   `ModelProviderItemInfoCollectorMixin`) are left out, with the tag appender and loot sub-provider ones.
 - **Registries**: NeoForge 26.4 has no `GameData`: the bootstrap's freeze of the built-in registries waits for the main
@@ -585,7 +587,9 @@ sync payloads' does, sent no data the second time; vanilla's encoder now writes 
 
 Not supported: **login queries** (`ServerLoginNetworking`, `ClientLoginNetworking`): NeoForge exposes no
 login-phase hooks. The API links, so mods load, but login receivers are never called; mods should use the
-configuration phase instead (Fabric's own recommendation since 1.20.2). Configuration-phase `DISCONNECT` events
+configuration phase instead (Fabric's own recommendation since 1.20.2). **The largest size given to `registerLarge`**
+(1.21.11 and later) isn't enforced: NeoForge splits a large payload and joins it up to its own limit
+(`splitPacketMaxSizeLimitMb`), so a payload over the mod's own arrives, where Fabric refuses it (NET-17). Configuration-phase `DISCONNECT` events
 fire when a connection closes during configuration, from the configuration listener's `onDisconnect` on the server or
 client thread (Fabric API may fire them from the network thread instead, as the channel closes). A payload id can use a different codec in each direction, as on Fabric
 (NeoForge keeps one codec per id, so Fabricated supplies the clientbound one when NeoForge looks it up).
@@ -779,7 +783,7 @@ NeoForge's block hooks.
 | `FabricBlock.getProvidedEnchantmentPower` (26.2+) | `getEnchantPowerBonus` | for blocks in `minecraft:enchantment_power_provider`, as upstream |
 | `BlockFunctionalityTags.CAN_CLIMB_TRAPDOOR_ABOVE` | `makesOpenTrapdoorAboveClimbable` | ladders keep NeoForge's facing rule |
 | `FabricBlock.FabricProperties.blockId` (26.x) | the properties' id | |
-| `FluidFlowEvents.ALLOW` (26.2+) | NeoForge's fluid interaction registry | asked when a neighbour of a liquid block changes, where vanilla makes obsidian or basalt; **not** when a liquid is placed or flows into a new position (NeoForge has no hook there) |
+| `FluidFlowEvents.ALLOW` (26.2+) | NeoForge's fluid interaction registry | asked when a neighbour of a liquid block changes, where vanilla makes obsidian or basalt; on 26.4 also once a liquid block is placed, by a flow too (its `onPlace` asks the registry first; read in the patched game's bytecode, UNVERIFIED in game); **not** before a fluid flows into a position, on any version (NeoForge has no hook there) |
 | **Not provided**: upstream's chunk-section air fix (MC-232360) | none | a modded block that reports itself as air may still be treated as air there, as on NeoForge |
 
 A Fabric block class compiled against Fabricated's development setup (as Fabricated's own test mod is) must override
@@ -798,7 +802,7 @@ overrides of `FabricItem` take effect wherever NeoForge asks.
 |---|---|---|
 | `FabricItem.getCraftingRemainder` (`getRecipeRemainder` on 1.21.11) | `getCraftingRemainder` | furnaces, brewing stands, crafting |
 | `canBeEnchantedWith`, `EnchantmentEvents.ALLOW_ENCHANTING` | `supportsEnchantment` (anvil, command, loot), `isPrimaryItemFor` (enchanting table) | enchanted books and books keep NeoForge's rule |
-| `Properties.equipmentSlot` | `getEquipmentSlot` | NeoForge's hook doesn't say which entity asks, so the provider gets `null` for it |
+| `Properties.equipmentSlot` | up to 26.3: `getEquipmentSlot`; 26.4: Fabricated's hook on `LivingEntity.getEquipmentSlotForItem` | up to 26.3 NeoForge's hook doesn't say which entity asks, so the provider gets `null` for it; on 26.4 Fabricated's hook passes the entity, as upstream |
 | `Properties.customDamage` | `damageItem` | not asked for creative players, as upstream; the slot is the one holding the stack |
 | `allowComponentsUpdateAnimation`, `allowContinuingBlockBreaking` (client) | `shouldCauseReequipAnimation`, `shouldCauseBlockBreakReset` | |
 | `getCreatorNamespace` | `getCreatorModId` | when the item overrides it |
@@ -1932,6 +1936,7 @@ tracked:
 | A mixin adding interfaces to a library class NeoForge loads without mixin support, beyond LIB-1's and LIB-2's | all | Mixin can't reach such a class; one with state of its own, or injectors, disables its mod, or loads without the mixin by `skipMixins`. Where an adapter serves one (LIB-2), only the mod's own casts wrap the object: another mod's check against the interface doesn't see it | LEAVE-1, LIB-2 (above) |
 | A failed mod's other entrypoints, with `"onEntrypointFailure": "disable"` | all | skipped, as the setting says: a server configuration task the failed mod registered can then leave a player waiting to join, its client side never registered | ENTRY-1 (decided) |
 | Login queries (`ServerLoginNetworking`, `ClientLoginNetworking`) | all | NeoForge has no hook in the login phase; their receivers are never called (*Networking*) | decided |
+| `ServerMessageDecoratorEvent` for ordinary chat | all | NeoForge's chat handling asks its own hook in the server's chat decorator's place, where Fabric API's event runs: the event runs for `/say`, `/msg` and the like alone | CHAT-1 |
 | WTHIT's Fabric build, and the mixed renderer pairs | all | as listed in *Fabric builds Fabricated refuses* | — |
 | What Sodium's Fabric build meshes the Fabric way: NeoForge's fluid renderers, section geometry from NeoForge mods, model data, position-aware light and culling | all | *Renderer mods* above; the gaps are listed rather than one mod patched | rendering-pipeline track |
 | Essential's automatic updates (its Fabric build) | all | Essential loads from the launch after its loader's download, as a regular mod | DOWNLOAD-1 |
@@ -1988,8 +1993,8 @@ parity pull requests of 2026-11-02 (runs 41382942938 for Forge 61 to 66 and 4138
 and 47.4.28. Each cell is the more limited of the two: a module with client hooks can load on the server and lose hooks,
 or be turned off, on the client. The 26.3 column is that run's, with Fabric API 0.164.0: since then Forge 66's pin is
 0.169.4+26.3, whose only new module there, `fabric-mod-protocol-api-v1`, the table lists, and whose server report from a
-local run (2026-12-13) changes no other cell. The 26.4 column (Forge 67.0.4, Fabric API 0.169.4+26.4) is the server
-report of such a local run with Fabric API's jar, and for the modules that act on the client alone, each module's plan
+local run (2026-12-13) changes no other cell. The 26.4 column (Forge 67.0.6, Fabric API 0.169.4+26.4) is the server
+report of such a local run (2026-12-17) with Fabric API's jar, and for the modules that act on the client alone, each module's plan
 (`fabric-api-plan.json`), which no client has run: it is `UNVERIFIED in game` there.
 
 **What "Forge 61 to 66" and "all five" mean here.** A statement below that names Forge 61 to 66, or "all five" versions,
@@ -2700,8 +2705,10 @@ from Forge 66 (26.3); [MIXINS.md](MIXINS.md) lists the configs and their mixins:
   (`LivingEntityMixin#customFluidDrowning`, `AbstractBoatMixin`: left out), which answers from the Fabric fluid
   (`canDrownIn`, `supportsBoating`, `setItemMovement`). An entity moves through an untagged Fabric fluid by Fabric's
   own handler, held back as in lava, not as through air as on 26.3 and older. It differs from Fabric where several fluids
-  are present: Forge takes the deepest one's item movement, Fabric the smallest multiplier; swimming, pushing,
-  extinguishing and hydrating follow the water tag. A mob that breathes under water keeps its air in a Fabric fluid that
+  are present: Forge takes the deepest one's item movement, Fabric the smallest multiplier; pushing, extinguishing and
+  hydrating follow the water tag. Swimming follows `minecraft:swimmable`, a fall is broken by the fluid's own fall
+  distance multiplier (wholly by default), and an item moves by the fluid's own multiplier, or falls without one, in a
+  fluid tagged water or lava too, all as on Fabric. A mob that breathes under water keeps its air in a Fabric fluid that
   drowns others, and a vehicle that dismounts under water throws its rider off there (FLUID-6), as upstream.
   `fabric-content-registries-v0` has no skip any more, as its four
   fluid hooks are gone upstream. The hooks for a bucket made before its fluid is registered and for a living entity's
@@ -2761,8 +2768,11 @@ instead.
 
 **Not supported on Forge** (Forge's code differs where upstream hooks in):
 
-- **Item API.** On Forge 61 to 66, `allowContinuingBlockBreaking` as the stack changes while mining (client), where
+- **Item API.** On Forge 61 to 67, `allowContinuingBlockBreaking` as the stack changes while mining (client), where
   Forge asks its own hook.
+- **Message API.** `ServerMessageDecoratorEvent` doesn't run for ordinary chat, only for `/say`, `/msg` and the like
+  (Forge 52 to 67, and the same on Forge 43 and 47): Forge asks its own hook in the server's chat decorator's place
+  (CHAT-1).
 - **Content registries.** On Forge 64 to 66, an `EntityFluidInteractionRegistry` behaviour: entities swim, travel,
   sprint and float a boat in a fluid as its Forge fluid type lets them, which for a Fabric fluid is Fabricated's,
   treating it as water when it is tagged `minecraft:water` and as air otherwise. Forge 67's differ (*Minecraft 26.4 on
