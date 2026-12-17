@@ -42,17 +42,19 @@ import io.github.cmdralph.fabricated.core.json.JsonException;
  * Fabric mods' hooks into that method are pointed at (HUD-4), and the vanilla methods they restore where the platform
  * removed them, under their runtime names in SRG's ({@code m_<n>_}, as no method of Fabricated's own is named), which a
  * Fabric mod's invokers call: Forge 43 removed {@code ItemProperties}' private overloads taking a clamped property
- * function, which Fabric API 0.77's object builder invokes. Pre-flight reads their declarations, not their code. A seam
+ * function, which Fabric API 0.77's object builder invokes (and which {@link RestoredMethods} opens once Mixin has
+ * merged them). Pre-flight reads their declarations, not their code. A seam
  * for a read the platform's constructor never makes ({@link MixinNames#SEAM_READ}, HUD-7) keeps its code, its mixin's
  * name made the game class's, as Mixin merges it: pre-flight finds the read and the locals there that Fabric mods'
- * hooks at it capture. Each carries Mixin's mark of a merged method, with its mixin's priority. Each read of a class
- * makes them anew: mods are translated in parallel.
+ * hooks at it capture. Each carries Mixin's mark of a merged method, with its mixin's priority, and a bridge getter its
+ * mixin marks as giving a stand-in for the platform's value carries that mark too ({@link StandInBridge}). Each read of
+ * a class makes them anew: mods are translated in parallel.
  */
 public final class RestoredFields {
 	private static final String SHADOW = "Lorg/spongepowered/asm/mixin/Shadow;";
 	private static final String UNIQUE = "Lorg/spongepowered/asm/mixin/Unique;";
 	/** A vanilla method's runtime name in SRG's names, under which Fabricated's in-game mod restores a method. */
-	private static final Pattern RESTORED_METHOD = Pattern.compile("m_\\d+_");
+	static final Pattern RESTORED_METHOD = Pattern.compile("m_\\d+_");
 
 	/** By the game class's internal name. */
 	private final Map<String, Added> added;
@@ -93,6 +95,14 @@ public final class RestoredFields {
 		return fields;
 	}
 
+	/**
+	 * The name of the setter a bridge getter's field has where Fabricated's in-game mod adds one beside the getter
+	 * ({@link MixinNames#BRIDGE_SETTER}), which a Fabric mod's own writes of the field call (CORPUS-125).
+	 */
+	public static String bridgeSetter(String bridgeGetter) {
+		return MixinNames.BRIDGE_SETTER + bridgeGetter.substring(MixinNames.BRIDGE_GETTER.length());
+	}
+
 	/** The game's classes with what Fabricated's mixins add to them. */
 	public ClassBytesSource over(ClassBytesSource game) {
 		if (added.isEmpty()) return game;
@@ -122,16 +132,19 @@ public final class RestoredFields {
 
 	/**
 	 * A method a mixin of Fabricated's, of that priority, adds to a game class; {@code mixinClass} is the mixin's class
-	 * file where pre-flight reads the method's code (a read seam), else null.
+	 * file where pre-flight reads the method's code (a read seam), else null; {@code standIn}, whether the mixin marks it
+	 * a bridge giving a stand-in ({@link StandInBridge}).
 	 */
-	private record AddedMethod(int access, String name, String desc, String signature, String mixin, int priority, byte[] mixinClass) {
-		/** The method as Mixin merges it into {@code target}, made anew, with Mixin's mark of a merged method. */
+	private record AddedMethod(int access, String name, String desc, String signature, String mixin, int priority, byte[] mixinClass,
+			boolean standIn) {
+		/** The method as Mixin merges it into {@code target}, made anew, with Mixin's mark of a merged method and the mixin's of a stand-in. */
 		MethodNode merged(String target) {
 			MethodNode merged = mixinClass == null ? declaration(access, name, desc, signature) : withCode(target);
 			AnnotationNode mark = new AnnotationNode(MixinNames.MIXIN_MERGED);
 			mark.values = new ArrayList<>(List.of("mixin", mixin.replace('/', '.'), "priority", priority));
 			if (merged.visibleAnnotations == null) merged.visibleAnnotations = new ArrayList<>();
 			merged.visibleAnnotations.add(mark);
+			if (standIn) merged.invisibleAnnotations = new ArrayList<>(List.of(new AnnotationNode(MixinNames.STAND_IN_BRIDGE)));
 			return merged;
 		}
 
@@ -233,7 +246,7 @@ public final class RestoredFields {
 						&& Annotations.find(method, UNIQUE) == null;
 				if ((bridged || restored) && Annotations.find(method, SHADOW) == null) {
 					methods.add(new AddedMethod(method.access, method.name, method.desc, method.signature, node.name, priority,
-							method.name.startsWith(MixinNames.SEAM_READ) ? data : null));
+							method.name.startsWith(MixinNames.SEAM_READ) ? data : null, Annotations.find(method, MixinNames.STAND_IN_BRIDGE) != null));
 				}
 			}
 			if (fields.isEmpty() && methods.isEmpty()) continue;

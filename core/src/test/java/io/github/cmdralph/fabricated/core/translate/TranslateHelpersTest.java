@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 
@@ -17,6 +18,8 @@ import com.electronwill.nightconfig.core.Config;
 import com.electronwill.nightconfig.core.UnmodifiableConfig;
 import com.electronwill.nightconfig.toml.TomlParser;
 
+import io.github.cmdralph.fabricated.core.accesswidener.AccessWidenerFile;
+import io.github.cmdralph.fabricated.core.accesswidener.AccessWidenerParser;
 import io.github.cmdralph.fabricated.core.metadata.ModIds;
 import io.github.cmdralph.fabricated.core.metadata.ContactInformationImpl.PersonImpl;
 import io.github.cmdralph.fabricated.core.metadata.FabricModJsonParser;
@@ -24,6 +27,8 @@ import io.github.cmdralph.fabricated.core.metadata.FabricModMetadata;
 import io.github.cmdralph.fabricated.core.mixin.MixinConfigFile;
 import io.github.cmdralph.fabricated.core.mixin.MixinPreflight;
 import io.github.cmdralph.fabricated.core.mixin.PreflightFinding;
+import io.github.cmdralph.fabricated.core.remap.MappingTable;
+import io.github.cmdralph.fabricated.core.remap.Supertypes;
 import net.fabricmc.loader.api.metadata.ContactInformation;
 import net.fabricmc.loader.api.metadata.ModEnvironment;
 
@@ -350,6 +355,97 @@ class TranslateHelpersTest {
 		MixinConfigFile reparsed = MixinConfigFile.parse(filtered);
 		assertEquals(List.of("B"), reparsed.mixinsFor(false));
 		assertEquals("com/example/mixin/B", reparsed.internalName("B"));
+	}
+
+	@Test
+	void aClassTweakersMembersRenamedByTheirOwnersKeepItsInjectionsAndEnumExtensions() throws Exception {
+		// REMAP-7: a record component's field and accessor, which SRG names apart, are found by the line's owner and
+		// descriptor; the file's interface injections and enum extensions stay as they are.
+		MappingTable table = MappingTable.fromMembers(Map.of(), Map.of("comp_9",
+				Map.of("net/minecraft/class_5.comp_9Z", "f_9_", "net/minecraft/class_5.comp_9()Z", "m_9_")));
+		AccessWidenerFile file = AccessWidenerParser.parse("classTweaker v2 intermediary\nmutable field net/minecraft/class_5 comp_9 Z\n"
+				+ "accessible method net/minecraft/class_5 comp_9 ()Z\ninject-interface net/minecraft/class_5 com/example/Marker\n"
+				+ "extend-enum net/minecraft/class_6 EXTRA\n");
+		AccessWidenerFile renamed = ModTranslator.withOwnersMembers(file, file, table, Supertypes.NONE);
+		assertEquals(List.of("f_9_", "m_9_"), renamed.entries().stream().map(AccessWidenerFile.Entry::name).toList());
+		assertEquals(1, file.injectedInterfaces().size());
+		assertEquals(file.injectedInterfaces(), renamed.injectedInterfaces());
+		assertEquals(List.of(new AccessWidenerFile.EnumExtension("net/minecraft/class_6", "EXTRA")), renamed.enumExtensions());
+	}
+
+	@Test
+	void anAccessWidenersLineNamingAMemberItsOwnerHasNotKeepsItsName() throws Exception {
+		// REMAP-7: on NeoForge 1.21.1, ServerPlayer's field_28860 is textFilteringEnabled, and ClientInformation has a field of
+		// that name of its own; Fabric's widener changes nothing for a line naming ClientInformation, so the line keeps the
+		// file's name (and is left out), as do a line naming a field its owner's superclass declares and a method its owner
+		// doesn't override.
+		MappingTable table = MappingTable.fromMembers(Map.of(), Map.of(
+				"field_28860", Map.of("net/minecraft/class_3222.field_28860Z", "textFilteringEnabled",
+						"net/minecraft/class_1802.field_28860Lnet/minecraft/class_1792;", "DEEPSLATE_TILES"),
+				"method_6001", Map.of("net/minecraft/class_1642.method_6001()V", "randomizeReinforcementsChance",
+						"net/minecraft/class_1496.method_6001(Lnet/minecraft/class_5819;)V", "randomizeAttributes")));
+		Supertypes game = Map.of("net/minecraft/class_8791", List.of("java/lang/Record"),
+				"net/minecraft/class_3222", List.of("net/minecraft/class_1657"),
+				"net/minecraft/class_9000", List.of("net/minecraft/class_3222"))::get;
+		AccessWidenerFile file = AccessWidenerParser.parse("accessWidener v2 intermediary\n"
+				+ "accessible field net/minecraft/class_8791 field_28860 Z\n"
+				+ "accessible field net/minecraft/class_3222 field_28860 Z\n"
+				+ "accessible field net/minecraft/class_9000 field_28860 Z\n"
+				+ "accessible method net/minecraft/class_8791 method_6001 ()V\n"
+				+ "accessible method net/minecraft/class_3222 method_6001 (Lnet/minecraft/class_5819;)V\n");
+		AccessWidenerFile renamed = ModTranslator.withOwnersMembers(file, file, table, game);
+		assertEquals(List.of("field_28860", "textFilteringEnabled", "field_28860", "method_6001", "method_6001"),
+				renamed.entries().stream().map(AccessWidenerFile.Entry::name).toList());
+	}
+
+	@Test
+	void anAccessWidenersLineNamingAnOverridingMethodTakesTheNameOfTheMethodItOverrides() throws Exception {
+		// Intermediary lists a method where it is first declared, so an override's line (NeoForge 1.21.1's ZombifiedPiglin,
+		// a horse) finds its runtime name on the supertype declaring it, however far up, by the class or by an interface.
+		MappingTable table = MappingTable.fromMembers(Map.of(), Map.of(
+				"method_6001", Map.of("net/minecraft/class_1642.method_6001()V", "randomizeReinforcementsChance",
+						"net/minecraft/class_1496.method_6001(Lnet/minecraft/class_5819;)V", "randomizeAttributes"),
+				"method_14", Map.of("net/minecraft/class_20.method_14()I", "count", "net/minecraft/class_21.method_14()I", "size")));
+		Supertypes game = Map.of("net/minecraft/class_1590", List.of("net/minecraft/class_1642"),
+				"net/minecraft/class_1642", List.of("net/minecraft/class_1588"),
+				"net/minecraft/class_1498", List.of("net/minecraft/class_1492"),
+				"net/minecraft/class_1492", List.of("net/minecraft/class_1496"),
+				"net/minecraft/class_22", List.of("java/lang/Object", "net/minecraft/class_23"),
+				"net/minecraft/class_23", List.of("net/minecraft/class_20"))::get;
+		AccessWidenerFile file = AccessWidenerParser.parse("accessWidener v2 intermediary\n"
+				+ "accessible method net/minecraft/class_1590 method_6001 ()V\n"
+				+ "accessible method net/minecraft/class_1498 method_6001 (Lnet/minecraft/class_5819;)V\n"
+				+ "accessible method net/minecraft/class_1642 method_6001 ()V\n"
+				+ "accessible method net/minecraft/class_22 method_14 ()I\n");
+		AccessWidenerFile renamed = ModTranslator.withOwnersMembers(file, file, table, game);
+		assertEquals(List.of("randomizeReinforcementsChance", "randomizeAttributes", "randomizeReinforcementsChance", "count"),
+				renamed.entries().stream().map(AccessWidenerFile.Entry::name).toList());
+	}
+
+	@Test
+	void anAccessWidenersRepeatedLineWalksItsOwnersSupertypesOnce() throws Exception {
+		// A widener naming the same override, or the same method on a class that doesn't have it, a thousand times walks the
+		// owner's supertypes once for each such line, not once a line.
+		MappingTable table = MappingTable.fromMembers(Map.of(), Map.of(
+				"method_6001", Map.of("net/minecraft/class_1642.method_6001()V", "randomizeReinforcementsChance",
+						"net/minecraft/class_1496.method_6001(Lnet/minecraft/class_5819;)V", "randomizeAttributes")));
+		Map<String, List<String>> supertypes = Map.of("net/minecraft/class_1590", List.of("net/minecraft/class_1642"),
+				"net/minecraft/class_1642", List.of("net/minecraft/class_1588"));
+		AtomicInteger asked = new AtomicInteger();
+		Supertypes game = name -> {
+			asked.incrementAndGet();
+			return supertypes.get(name);
+		};
+		String override = "accessible method net/minecraft/class_1590 method_6001 ()V\n";
+		String missing = "accessible method net/minecraft/class_1590 method_6001 (Lnet/minecraft/class_5819;)V\n";
+		AccessWidenerFile file = AccessWidenerParser.parse("accessWidener v2 intermediary\n" + (override + missing).repeat(1000));
+		AccessWidenerFile renamed = ModTranslator.withOwnersMembers(file, file, table, game);
+		for (int i = 0; i < 2000; i += 2) {
+			assertEquals("randomizeReinforcementsChance", renamed.entries().get(i).name());
+			assertEquals("method_6001", renamed.entries().get(i + 1).name());
+		}
+		// The override's walk asks for ZombifiedPiglin's supertypes; the other's, for theirs too, up to the root.
+		assertEquals(4, asked.get(), "the classes whose supertypes the walks asked for");
 	}
 
 	@Test

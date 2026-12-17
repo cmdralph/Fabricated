@@ -298,10 +298,11 @@ class PipelineTest {
 				.bytes("com/conflict/Provider.class", TestJars.emptyClass("com/conflict/Provider", "java/lang/Object"))
 				.text("META-INF/services/java.lang.Runnable", "# a comment\ncom.conflict.Provider\n")
 				.write(mods.resolve("dup-e.jar"));
-		// The same service with another provider, which that module would also have to declare: refused.
+		// The same service with another provider, in a package of its own: its module declares it, beside dup-a's declaring
+		// dup-e's (PKG-6).
 		TestJars.create().fabricModJson(TestJars.modJson("dup-f", "1.0", ""))
-				.bytes("com/conflict/OtherProvider.class", TestJars.emptyClass("com/conflict/OtherProvider", "java/lang/Object"))
-				.text("META-INF/services/java.lang.Runnable", "com.conflict.OtherProvider\n")
+				.bytes("com/dupf/OtherProvider.class", TestJars.emptyClass("com/dupf/OtherProvider", "java/lang/Object"))
+				.text("META-INF/services/java.lang.Runnable", "com.dupf.OtherProvider\n")
 				.write(mods.resolve("dup-f.jar"));
 		// A copy of dup-e's provider and service (as a library's Fabric jar repeats its common jar's): hidden.
 		TestJars.create().fabricModJson(TestJars.modJson("dup-g", "1.0", ""))
@@ -598,12 +599,12 @@ class PipelineTest {
 		for (Report.ModRow row : result.report().mods()) status.putIfAbsent(row.id(), row.status());
 
 		Set<String> loaded = result.mods().stream().map(m -> m.translated().candidate().id()).collect(Collectors.toSet());
-		assertEquals(Set.of("good-mod", "holder", "inner-lib", "dup-a", "dup-b", "dup-c", "dup-d", "dup-e", "dup-g", "res-a", "res-b", "svc-missing"), loaded,
+		assertEquals(Set.of("good-mod", "holder", "inner-lib", "dup-a", "dup-b", "dup-c", "dup-d", "dup-e", "dup-f", "dup-g", "res-a", "res-b", "svc-missing"), loaded,
 				result.report().render());
 		Pipeline.LoadedMod svc = result.mods().stream().filter(m -> m.translated().candidate().id().equals("svc-missing")).findFirst().orElseThrow();
 		assertTrue(svc.packages().hides("META-INF/services/java.lang.Runnable"), "a provider the module lacks: the service file is left out");
 		assertFalse(svc.packages().hides("META-INF/services/java.lang.AutoCloseable"), "one whose provider it has stays");
-		assertTrue(result.report().render().contains("with com.svc.Dropped, which its module doesn't have"), result.report().render());
+		assertTrue(result.report().render().contains("with com.svc.Dropped, which no Fabric mod's module has"), result.report().render());
 		Pipeline.LoadedMod resB = result.mods().stream().filter(m -> m.translated().candidate().id().equals("res-b")).findFirst().orElseThrow();
 		assertEquals(Set.of("licenses"), resB.packages().excludedPackages(), "clashing resource-only directory is hidden, not fatal");
 		assertEquals(Report.Status.DISABLED, status.get("needs-missing"));
@@ -625,14 +626,13 @@ class PipelineTest {
 		Pipeline.LoadedMod dupD = result.mods().stream().filter(m -> m.translated().candidate().id().equals("dup-d")).findFirst().orElseThrow();
 		assertEquals(Set.of("com/conflict"), dupD.packages().excludedPackages());
 		Pipeline.LoadedMod dupE = result.mods().stream().filter(m -> m.translated().candidate().id().equals("dup-e")).findFirst().orElseThrow();
+		Pipeline.LoadedMod dupF = result.mods().stream().filter(m -> m.translated().candidate().id().equals("dup-f")).findFirst().orElseThrow();
 		Pipeline.LoadedMod dupG = result.mods().stream().filter(m -> m.translated().candidate().id().equals("dup-g")).findFirst().orElseThrow();
 		String service = "META-INF/services/java.lang.Runnable";
 		assertEquals(Map.of(dupD.translated().jar(), Set.of("com/conflict/Other.class"), dupE.translated().jar(), Set.of("com/conflict/Provider.class", service)),
 				dupA.packages().borrowed(), "a split package is served by one module, with the service its provider is for");
 		assertTrue(dupE.packages().hides(service) && dupG.packages().hides(service), "the service is the providing module's");
-		assertEquals(Report.Status.DISABLED, status.get("dup-f"));
-		assertTrue(result.report().mods().stream().anyMatch(r -> r.id().equals("dup-f") && r.detail().contains("with other providers than dup_a")),
-				result.report().render());
+		assertFalse(dupF.packages().hides(service), "dup-f's module declares its own provider");
 
 		try (SafeArchive overlay = SafeArchive.open(good.translated().overlay(), ArchiveLimits.DEFAULTS)) {
 			String toml = overlay.readText("META-INF/neoforge.mods.toml");
@@ -1202,6 +1202,153 @@ class PipelineTest {
 			String refmap = jar.readText("mixins.replay.refmap.json");
 			assertTrue(refmap.contains("Lnet/minecraft/world/Thing;tick()V"), refmap);
 		}
+	}
+
+	/**
+	 * CORPUS-130: Forge 43 names the members of the classes the official jar keeps unobfuscated by SRG's names (PLAIN-2:
+	 * {@code GlStateManager.BLEND} is {@code f_84066_}), which a Fabric mod's access widener names by their official names,
+	 * owner, member and descriptor apart. The lines kept the official names, the converter found no such member and left
+	 * them out, and ImmediatelyFast's read of {@code BLEND} threw IllegalAccessError. Each member form the parser takes, in
+	 * an access widener and a class tweaker, widens the member under the runtime's name; so does a method of a class
+	 * Intermediary names that it leaves under its official name (PLAIN-1, as on Forge 47). A line naming a class that
+	 * inherits the member keeps the file's name and is left out, as Fabric's widener changes only the class's own
+	 * members. With Mojang's names (NeoForge's table, which renames none of them) the lines are as before.
+	 *
+	 * <p>REMAP-7: an intermediary name the runtime gives apart per owner (REMAP-5's record component, whose field and
+	 * accessor SRG names apart; a method whose overrides Mojang names apart) is found by its line's owner and descriptor,
+	 * on either table. A class tweaker's interface injections and enum extensions stay as they are.
+	 */
+	@Test
+	void anAccessWidenersMembersTheRuntimeRenamesFromTheirOfficialNamesAreWidened(@TempDir Path game) throws Exception {
+		String gl = "com/mojang/blaze3d/platform/GlStateManager";
+		String rs = "com/mojang/blaze3d/systems/RenderSystem";
+		String child = gl + "Child";
+		String tiny = "v1\tofficial\tintermediary\nCLASS\ta\tnet/minecraft/class_1\nCLASS\t" + gl + "$a\t" + gl + "$class_1017\n"
+				+ "METHOD\ta\t()V\tb\tmethod_7\nCLASS\tc\tnet/minecraft/class_5\nFIELD\tc\tZ\ta\tcomp_9\nMETHOD\tc\t()Z\ta\tcomp_9\n"
+				+ "METHOD\ta\t()V\td\tmethod_8\nMETHOD\tc\t()V\td\tmethod_8\nCLASS\te\tnet/minecraft/class_6\nCLASS\tg\tnet/minecraft/class_7\n";
+		String srg = "tsrg2 obf srg id\na net/minecraft/src/C_1_ 1\n\tb ()V m_7_ 7\n\topen (Ljava/lang/String;)La; m_247679_ 247679\n\td ()V m_8_ 8\n"
+				+ "c net/minecraft/src/C_5_ 5\n\ta f_9_ 9\n\ta ()Z m_9_ 9\n\td ()V m_8_ 8\ne net/minecraft/src/C_6_ 6\ng net/minecraft/src/C_7_ 7\n"
+				+ gl + " net/minecraft/src/C_3112_ 3112\n\tBLEND f_84066_ 84066\n\tDEPTH f_84067_ 84067\n\t_enableBlend ()V m_84525_ 84525\n"
+				+ "\t_blendFunc (II)V m_84328_ 84328\n" + gl + "$a net/minecraft/src/C_3112_$C_3115_ 3115\n"
+				+ rs + " net/minecraft/src/C_3_ 3\n\tshaderLightDirections f_157150_ 157150\n"
+				+ "\tsetShader (Ljava/util/function/Supplier;)V m_157427_ 157427\n\tinitRenderer (IZ)V m_69580_ 69580\n";
+		String mojang = "net.minecraft.world.Thing -> a:\n    void tick() -> b\n    void alpha() -> d\n"
+				+ gl.replace('/', '.') + "$BlendState -> " + gl.replace('/', '.') + "$a:\n"
+				+ "net.minecraft.world.Flags -> c:\n    boolean flag -> a\n    boolean flag() -> a\n    void beta() -> d\nnet.minecraft.world.Kind -> e:\nnet.minecraft.world.SubThing -> g:\n";
+		MappingTable forge43 = MappingComposer.composeSrg(new StringReader(tiny), new StringReader(srg), new StringReader(mojang));
+		MappingTable neoForge = MappingComposer.compose(new StringReader(tiny), new StringReader(mojang));
+		assertFalse(neoForge.hasPlainMembers(), "Mojang's names keep the official ones");
+
+		String blend = "L" + gl + "$class_1017;";
+		String lines = String.join("\n",
+				"accessible field " + gl + " BLEND " + blend,
+				"transitive-accessible field " + gl + " DEPTH " + blend,
+				"mutable field " + rs + " shaderLightDirections [Lnet/minecraft/class_1;",
+				"transitive-mutable field " + gl + " BLEND " + blend,
+				"accessible method " + gl + " _enableBlend ()V",
+				"transitive-accessible method " + gl + " _blendFunc (II)V",
+				"extendable method " + rs + " setShader (Ljava/util/function/Supplier;)V",
+				"transitive-extendable method " + rs + " initRenderer (IZ)V",
+				"accessible method net/minecraft/class_1 open (Ljava/lang/String;)Lnet/minecraft/class_1;",
+				"accessible method net/minecraft/class_1 method_7 ()V",
+				"accessible field " + child + " BLEND " + blend,
+				"mutable field net/minecraft/class_5 comp_9 Z",
+				"accessible method net/minecraft/class_5 comp_9 ()Z",
+				"accessible method net/minecraft/class_5 method_8 ()V",
+				"accessible method net/minecraft/class_7 open (Ljava/lang/String;)Lnet/minecraft/class_1;", "");
+		// A class tweaker's alone.
+		String tweaks = "inject-interface net/minecraft/class_1 com/tweaker/Marker\nextend-enum net/minecraft/class_6 EXTRA\n";
+
+		for (boolean onForge43 : List.of(true, false)) {
+			Path dir = Files.createDirectories(game.resolve(onForge43 ? "forge43" : "neoforge"));
+			Path mods = Files.createDirectories(dir.resolve("mods"));
+			List<Path> jars = new ArrayList<>();
+			for (String header : List.of("accessWidener v2 intermediary", "classTweaker v2 intermediary")) {
+				boolean tweaker = header.startsWith("class");
+				String id = tweaker ? "tweaker" : "widener";
+				jars.add(TestJars.create().fabricModJson(TestJars.modJson(id, "1.0", "\"accessWidener\":\"" + id + ".accesswidener\""))
+						.text(id + ".accesswidener", header + "\n" + lines + (tweaker ? tweaks : ""))
+						.bytes("com/tweaker/Marker.class", itf("com/tweaker/Marker", List.of(), null, null)).write(mods.resolve(id + ".jar")));
+			}
+			MappingTable table = onForge43 ? forge43 : neoForge;
+			Pipeline.Result result = Pipeline.run(input(dir, jars, Namespace.INTERMEDIARY, blaze3dGame(onForge43),
+					(cache, path) -> new Pipeline.Mappings(() -> table, "test-hash"), List.of()));
+			assertEquals(2, result.mods().size(), result.report().render());
+
+			String field = onForge43 ? "f_84066_" : "BLEND";
+			Set<String> expected = Set.of(
+					"public-f com.mojang.blaze3d.platform.GlStateManager " + field,
+					"public com.mojang.blaze3d.platform.GlStateManager " + (onForge43 ? "f_84067_" : "DEPTH"),
+					"private-f com.mojang.blaze3d.systems.RenderSystem " + (onForge43 ? "f_157150_" : "shaderLightDirections"),
+					"public com.mojang.blaze3d.platform.GlStateManager " + (onForge43 ? "m_84525_" : "_enableBlend") + "()V",
+					"public com.mojang.blaze3d.platform.GlStateManager " + (onForge43 ? "m_84328_" : "_blendFunc") + "(II)V",
+					"protected-f com.mojang.blaze3d.systems.RenderSystem " + (onForge43 ? "m_157427_" : "setShader") + "(Ljava/util/function/Supplier;)V",
+					"protected-f com.mojang.blaze3d.systems.RenderSystem " + (onForge43 ? "m_69580_" : "initRenderer") + "(IZ)V",
+					"public net.minecraft.world.Thing " + (onForge43 ? "m_247679_" : "open") + "(Ljava/lang/String;)Lnet/minecraft/world/Thing;",
+					"public net.minecraft.world.Thing " + (onForge43 ? "m_7_" : "tick") + "()V",
+					"private-f net.minecraft.world.Flags " + (onForge43 ? "f_9_" : "flag"),
+					"public net.minecraft.world.Flags " + (onForge43 ? "m_9_" : "flag") + "()Z",
+					"public net.minecraft.world.Flags " + (onForge43 ? "m_8_" : "beta") + "()V");
+			for (Pipeline.LoadedMod mod : result.mods()) {
+				String at;
+				try (SafeArchive overlay = SafeArchive.open(mod.translated().overlay(), ArchiveLimits.DEFAULTS)) {
+					at = overlay.readText("META-INF/accesstransformer.cfg");
+				}
+				Set<String> members = at.lines().filter(l -> !l.startsWith("#") && l.indexOf(' ') != l.lastIndexOf(' ')).collect(Collectors.toSet());
+				assertEquals(expected, members, mod.translated().candidate().id() + (onForge43 ? " on Forge 43: " : " on NeoForge: ") + at);
+				List<String> leftOut = mod.translated().notes().stream().filter(n -> n.contains("does not exist")).toList();
+				assertEquals(List.of("line 12: field " + child + ".BLEND does not exist; ignored",
+						"line 16: method net/minecraft/world/SubThing.open(Ljava/lang/String;)Lnet/minecraft/world/Thing; does not exist; ignored"), leftOut,
+						"the lines naming a class that inherits the member, under the file's name, and no other");
+				boolean tweaker = mod.translated().candidate().id().equals("tweaker");
+				assertEquals(tweaker ? List.of("net/minecraft/world/Thing com/tweaker/Marker") : List.of(),
+						mod.translated().injectedInterfaces().stream().map(ii -> ii.target() + " " + ii.interfaceName()).toList(), "the tweaker's injection");
+			}
+		}
+	}
+
+	/**
+	 * The game classes of {@link #anAccessWidenersMembersTheRuntimeRenamesFromTheirOfficialNamesAreWidened}, their members
+	 * private and final, named by SRG as on Forge 43 or by their official names as with Mojang's names.
+	 */
+	private static Map<String, byte[]> blaze3dGame(boolean srg) {
+		String gl = "com/mojang/blaze3d/platform/GlStateManager";
+		String rs = "com/mojang/blaze3d/systems/RenderSystem";
+		int hidden = Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC | Opcodes.ACC_FINAL;
+		String blend = "L" + gl + "$BlendState;";
+		return Map.of(
+				gl, gameClass(gl, "java/lang/Object", new Object[][] {{hidden, srg ? "f_84066_" : "BLEND", blend}, {hidden, srg ? "f_84067_" : "DEPTH", blend}},
+						new Object[][] {{hidden, srg ? "m_84525_" : "_enableBlend", "()V"}, {hidden, srg ? "m_84328_" : "_blendFunc", "(II)V"}}),
+				gl + "$BlendState", TestJars.emptyClass(gl + "$BlendState", "java/lang/Object"),
+				gl + "Child", TestJars.emptyClass(gl + "Child", gl),
+				"net/minecraft/world/SubThing", TestJars.emptyClass("net/minecraft/world/SubThing", TARGET),
+				"net/minecraft/world/Flags", gameClass("net/minecraft/world/Flags", "java/lang/Object",
+						new Object[][] {{Opcodes.ACC_PRIVATE | Opcodes.ACC_FINAL, srg ? "f_9_" : "flag", "Z"}},
+						new Object[][] {{Opcodes.ACC_PRIVATE, srg ? "m_9_" : "flag", "()Z"}, {Opcodes.ACC_PRIVATE, srg ? "m_8_" : "beta", "()V"}}),
+				rs, gameClass(rs, "java/lang/Object", new Object[][] {{hidden, srg ? "f_157150_" : "shaderLightDirections", "[L" + TARGET + ";"}},
+						new Object[][] {{Opcodes.ACC_PRIVATE | Opcodes.ACC_FINAL, srg ? "m_157427_" : "setShader", "(Ljava/util/function/Supplier;)V"},
+								{hidden, srg ? "m_69580_" : "initRenderer", "(IZ)V"}}),
+				TARGET, gameClass(TARGET, "java/lang/Object", new Object[0][],
+						new Object[][] {{Opcodes.ACC_PRIVATE, srg ? "m_7_" : "tick", "()V"},
+								{Opcodes.ACC_PRIVATE, srg ? "m_247679_" : "open", "(Ljava/lang/String;)L" + TARGET + ";"},
+								{Opcodes.ACC_PRIVATE, srg ? "m_8_" : "alpha", "()V"}}));
+	}
+
+	/** A class with these fields and methods, each its access, name and descriptor; the methods' bodies throw. */
+	private static byte[] gameClass(String name, String superName, Object[][] fields, Object[][] methods) {
+		ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+		cw.visit(Opcodes.V17, Opcodes.ACC_PUBLIC, name, null, superName, null);
+		for (Object[] f : fields) cw.visitField((Integer) f[0], (String) f[1], (String) f[2], null, null).visitEnd();
+		for (Object[] m : methods) {
+			MethodVisitor mv = cw.visitMethod((Integer) m[0], (String) m[1], (String) m[2], null, null);
+			mv.visitCode();
+			mv.visitInsn(Opcodes.ACONST_NULL);
+			mv.visitInsn(Opcodes.ATHROW);
+			mv.visitMaxs(0, 0);
+			mv.visitEnd();
+		}
+		cw.visitEnd();
+		return cw.toByteArray();
 	}
 
 	/**
@@ -2571,7 +2718,7 @@ class PipelineTest {
 				+ " Forge's Mixin doesn't apply (Mixin does from 0.8.6); Fabricated applies it as the mixin applies, as Mixin would (INTERFACE-1)"), report);
 		assertTrue(report.contains("@Inject handler atCall(Ljava/lang/Object;Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;)V is an"
 				+ " injector in an interface mixin, which Forge's Mixin doesn't apply (Mixin does from 0.8.6); Fabricated applies @Inject, @Redirect,"
-				+ " @ModifyConstant and @WrapOperation injectors itself, but not this one: its @At(INVOKE) names no method plainly (INTERFACE-1)"), report);
+				+ " @ModifyArg, @ModifyConstant and @WrapOperation injectors itself, but not this one: its @At(INVOKE) names no method plainly (INTERFACE-1)"), report);
 		assertTrue(report.contains("With its injectors made handlers Fabricated applies (INTERFACE-1), Mixin takes it for an accessor mixin and makes"
 				+ " net.minecraft.client.Tooltip implement it; it no longer extends net.minecraft.client.Tooltip, which would make that its own supertype"
 				+ " (CORPUS-76, CORPUS-96)"), report);
@@ -3927,6 +4074,89 @@ class PipelineTest {
 			new ClassReader(overlay.read("com/plug/mixin/Listed.class")).accept(kept, 0);
 			assertTrue(kept.methods.stream().anyMatch(m -> m.name.equals("handler") && m.desc.equals("(I)V")), "its namesake helper stays");
 		}
+	}
+
+	/**
+	 * CORPUS-123: another class of the mod may read a mixin's shadow too, naming the mixin or itself as the field's owner,
+	 * and would find no field once the shadow is dropped for Fabricated's bridge. So the mixin is left as it is, and out:
+	 * where a mixin of another config extends it, where one the config's plugin adds does, and where one nested beside it
+	 * in the same class does, whose nest members only the outer class lists. One no other class names is repaired, the
+	 * class it is nested in aside.
+	 */
+	@Test
+	void aShadowAnotherClassOfTheModMayUseIsLeftAsItIs(@TempDir Path game) throws Exception {
+		Map<String, String> minecraft = new HashMap<>();
+		Map<String, String> mod = new HashMap<>();
+		for (String name : List.of("Alone", "Grouped", "Listed", "Plugged", "Nested")) {
+			minecraft.put("net/minecraft/world/" + name + ".java", "package net.minecraft.world; import java.util.Set; public class " + name + " {"
+					+ " public Set<String> fabricated$get$biomes() { return Set.of(); } public void fabricated$set$biomes(Set<String> biomes) { } }");
+			minecraft.put("net/minecraft/world/Sub" + name + ".java", "package net.minecraft.world; public class Sub" + name + " extends " + name + " { }");
+		}
+		String parent = "@org.spongepowered.asm.mixin.Mixin(net.minecraft.world.%1$s.class) %2$s abstract class %1$sMixin {"
+				+ " @org.spongepowered.asm.mixin.Shadow %3$s java.util.Set<String> biomes; public int count() { return biomes.size(); } }";
+		String child = "@org.spongepowered.asm.mixin.Mixin(net.minecraft.world.Sub%1$s.class) %2$s abstract class Sub%1$sMixin extends %1$sMixin {"
+				+ " public int twice() { return 2 * super.biomes.size(); } }";
+		mod.put("com/use/mixin/AloneMixin.java", "package com.use.mixin; " + parent.formatted("Alone", "public", "protected"));
+		for (String name : List.of("Listed", "Plugged")) {
+			mod.put("com/use/mixin/" + name + "Mixin.java", "package com.use.mixin; " + parent.formatted(name, "public", "protected"));
+			mod.put("com/use/mixin/Sub" + name + "Mixin.java", "package com.use.mixin; " + child.formatted(name, "public"));
+		}
+		mod.put("com/use/mixin/Outer.java", "package com.use.mixin; class Outer { " + parent.formatted("Grouped", "static", "private") + " " + parent.formatted("Nested", "static", "private") + " "
+				+ child.formatted("Nested", "static") + " }");
+		Map<String, byte[]> classes = TestSources.compile(game.resolve("src"), TestSources.MIXIN_ANNOTATIONS, minecraft, mod);
+		TestJars jar = TestJars.create().fabricModJson(TestJars.modJson("use-mod", "1.0", "\"mixins\":[\"use.mixins.json\",\"other.mixins.json\"]"))
+				.text("use.mixins.json", "{\"required\":true,\"package\":\"com.use.mixin\",\"plugin\":\"com.use.Plugin\",\"mixins\":[\"AloneMixin\",\"ListedMixin\","
+						+ "\"PluggedMixin\",\"Outer$GroupedMixin\",\"Outer$NestedMixin\",\"Outer$SubNestedMixin\"]}")
+				.text("other.mixins.json", "{\"required\":true,\"package\":\"com.use.mixin\",\"mixins\":[\"SubListedMixin\"]}");
+		Map<String, byte[]> installed = new HashMap<>();
+		classes.forEach((name, data) -> {
+			if (name.startsWith("com/use/")) jar.bytes(name + ".class", data);
+			else if (name.startsWith("net/minecraft/")) installed.put(name, data);
+		});
+
+		Pipeline.Result result = Pipeline.run(input(game, List.of(jar.write(game.resolve("mods/use.jar"))), Namespace.OFFICIAL, installed, null));
+
+		String report = result.report().render();
+		for (String repaired : List.of("AloneMixin", "Outer$GroupedMixin")) {
+			assertTrue(report.contains("com.use.mixin." + repaired + "] @Shadow field biomes is one NeoForge gave another type"), repaired + ": " + report);
+		}
+		for (String[] left : new String[][] {{"ListedMixin", "SubListedMixin"}, {"PluggedMixin", "SubPluggedMixin"}, {"Outer$NestedMixin", "Outer$SubNestedMixin"}}) {
+			assertFalse(report.contains("com.use.mixin." + left[0] + "] @Shadow field biomes is one NeoForge gave another type"), left[0] + ": " + report);
+			assertTrue(report.contains("LEFT_OUT [use.mixins.json com.use.mixin." + left[0] + "] @Shadow field biomes (Ljava/util/Set;) does not exist"),
+					left[0] + ": " + report);
+			assertTrue(report.contains("the mod's class com.use.mixin." + left[1] + ", which names this mixin, may use the field too"), left[0] + ": " + report);
+		}
+	}
+
+	/** CORPUS-123: a multi-release jar's copies of a mixin and of the class it is nested in, for a later Java, are no other classes using its shadow. */
+	@Test
+	void aShadowsMixinIsRepairedInAMultiReleaseJar(@TempDir Path game) throws Exception {
+		MappingTable table = MappingComposer.compose(new StringReader("v1\tofficial\tintermediary\nCLASS\ta\tnet/minecraft/class_1\n"),
+				new StringReader("net.minecraft.world.Other -> a:\n"));
+		String mixin = "@org.spongepowered.asm.mixin.Mixin(net.minecraft.world.Thing.class) public %s abstract class ThingMixin {"
+				+ " @org.spongepowered.asm.mixin.Shadow protected java.util.Set<String> biomes; public int count() { return biomes.size(); } }";
+		Map<String, byte[]> classes = TestSources.compile(game.resolve("src"), TestSources.MIXIN_ANNOTATIONS,
+				Map.of("net/minecraft/world/Thing.java", "package net.minecraft.world; import java.util.Set; public class Thing {"
+						+ " public Set<String> fabricated$get$biomes() { return Set.of(); } public void fabricated$set$biomes(Set<String> biomes) { } }"),
+				Map.of("com/multi/mixin/ThingMixin.java", "package com.multi.mixin; " + mixin.formatted(""),
+						"com/multi/mixin/Outer.java", "package com.multi.mixin; public class Outer { " + mixin.formatted("static") + " }"));
+		TestJars jar = TestJars.create().fabricModJson(TestJars.modJson("multi-mod", "1.0", "\"mixins\":[\"multi.mixins.json\"]"))
+				.text("META-INF/MANIFEST.MF", "Manifest-Version: 1.0\nMulti-Release: true\n\n")
+				.text("multi.mixins.json", "{\"required\":true,\"package\":\"com.multi.mixin\",\"mixins\":[\"ThingMixin\",\"Outer$ThingMixin\"]}");
+		Map<String, byte[]> installed = new HashMap<>();
+		classes.forEach((name, data) -> {
+			if (name.startsWith("com/multi/")) jar.bytes(name + ".class", data).bytes("META-INF/versions/21/" + name + ".class", data);
+			else if (name.startsWith("net/minecraft/")) installed.put(name, data);
+		});
+
+		Pipeline.Result result = Pipeline.run(input(game, List.of(jar.write(game.resolve("mods/multi.jar"))), Namespace.INTERMEDIARY, installed,
+				(cache, path) -> new Pipeline.Mappings(() -> table, "test-hash")));
+
+		String report = result.report().render();
+		for (String repaired : List.of("ThingMixin", "Outer$ThingMixin")) {
+			assertTrue(report.contains("com.multi.mixin." + repaired + "] @Shadow field biomes is one NeoForge gave another type"), repaired + ": " + report);
+		}
+		assertFalse(report.contains("LEFT_OUT"), report);
 	}
 
 	@Test

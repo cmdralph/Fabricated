@@ -4,7 +4,8 @@ mods, or the given projects' builds for the given loader.
 
 Each project's newest build for the version is fetched (passing over a later version's build that lists this one
 too), or the build named as <project>@<version-id>, then its required dependencies, recursively (the version a
-dependency names when it is a build for the version, else the newest). Files come only from Modrinth's CDN and must
+dependency names when it is a build for the version, else the newest; where dependents ask for different builds of
+one project, the one published last). Files come only from Modrinth's CDN and must
 match the SHA-512 Modrinth lists. Fabric API is left out (CI adds the official jar). Prints one line per mod, with
 the version id for pinning; a mod without a build for the version is reported and skipped.
 
@@ -133,6 +134,78 @@ def download(version, out):
     return name
 
 
+def candidate(entry, mc, loader):
+    """The build a queue entry asks for: the pinned build of <project>@<version-id>, the build a dependency names as
+    <project>~<version-id> where it is one for mc and the loader, else the newest."""
+    if "@" in entry:
+        return pinned(entry, mc, loader)
+    if "~" in entry:
+        try:
+            return pinned(entry.replace("~", "@"), mc, loader)
+        except Exception:
+            pass
+    return newest(entry.split("~")[0], mc, loader)
+
+
+def resolve(queue, mc, loader):
+    """The builds to fetch for the queue's projects and their required dependencies, recursively, in the order found:
+    (label, build), the build None where the project has none for mc, or the exception that stopped its lookup. Where
+    dependents ask for different builds of one project (the build each names, or the newest where it names none), the
+    one published last is taken, and the dependencies are worked out again with it, except where the queue pins the
+    project's build (<project>@<version-id>), which stays, noted; a date that isn't a string changes nothing: Better
+    Desert Temples, found first,
+    names YUNG's API 3.8.8 for 1.19.2, where Better Mineshafts, naming none, needs 3.8.10, and Fabric Loader refused it
+    (CORPUS-127)."""
+    taken = {}  # project id: the build a later dependent asks for, in place of the one found first
+    lookups = {}
+    while True:
+        found, asked, seen, pins, pending = [], {}, {FABRIC_API}, set(), [(entry, False) for entry in queue]
+        while pending:
+            entry, by_dependent = pending.pop(0)
+            label = entry.split("@")[0].split("~")[0]
+            try:
+                if entry not in lookups:
+                    lookups[entry] = candidate(entry, mc, loader)
+                version = lookups[entry]
+                if version is None:
+                    if not by_dependent:
+                        found.append((label, None))
+                    continue
+                if by_dependent:
+                    asked.setdefault(version["project_id"], []).append(version)
+                elif "@" in entry:
+                    pins.add(version["project_id"])
+                version = taken.get(version["project_id"], version)
+                if version["project_id"] in seen:
+                    continue
+                seen.add(version["project_id"])
+                found.append((label, version))
+                pending += [(d["project_id"] + (f"~{d['version_id']}" if d.get("version_id") else ""), True) for d in version.get("dependencies", [])
+                            if d.get("dependency_type") == "required" and d.get("project_id") and d["project_id"] != FABRIC_API]
+            except Exception as e:  # one mod's problem doesn't stop the others
+                found.append((label, e))
+        later = {}
+        for _, version in found:
+            if not isinstance(version, dict):
+                continue
+            last = version
+            for other in asked.get(version["project_id"], []):
+                if isinstance(other.get("date_published"), str) and isinstance(last.get("date_published"), str) \
+                        and other["date_published"] > last["date_published"]:
+                    last = other
+            if last is not version and version["project_id"] in pins:
+                print(f"note: {version['project_id']}: keeping the pinned {version.get('version_number')}, where a dependent asks for"
+                      f" {last.get('version_number')}", file=sys.stderr)
+                continue
+            if last is not version:
+                later[version["project_id"]] = last
+                print(f"note: {version['project_id']}: {last.get('version_number')}, which a dependent asks for, in place of"
+                      f" {version.get('version_number')}, the build found first", file=sys.stderr)
+        if not later:
+            return found
+        taken.update(later)
+
+
 def main():
     mc, out = sys.argv[1], sys.argv[2]
     os.makedirs(out, exist_ok=True)
@@ -143,28 +216,17 @@ def main():
         root = os.path.dirname(os.path.abspath(__file__))
         with open(os.path.join(root, "mod-corpus.txt")) as f:
             queue = [line.strip() for line in f if line.strip() and not line.startswith("#")]
-    seen = {FABRIC_API}
-    while queue:
-        project = queue.pop(0)
+    for label, version in resolve(queue, mc, loader):
+        if version is None:
+            print(f"{label}: no {loader} build for {mc}")
+            continue
         try:
-            version = pinned(project, mc, loader) if "@" in project else newest(project.split("~")[0], mc, loader)
-            if "~" in project:  # a dependency's named version, when it is a build for this version and loader
-                try:
-                    version = pinned(project.replace("~", "@"), mc, loader)
-                except Exception:
-                    pass
-            if version is None:
-                print(f"{project.split('@')[0].split('~')[0]}: no {loader} build for {mc}")
-                continue
-            if version["project_id"] in seen:
-                continue
-            seen.add(version["project_id"])
+            if isinstance(version, Exception):
+                raise version
             name = download(version, out)
-            print(f"{project.split('@')[0].split('~')[0]}: {version['version_number']} [{version['id']}] ({name})")
-            queue += [d["project_id"] + (f"~{d['version_id']}" if d.get("version_id") else "") for d in version.get("dependencies", [])
-                      if d.get("dependency_type") == "required" and d.get("project_id") and d["project_id"] not in seen]
+            print(f"{label}: {version['version_number']} [{version['id']}] ({name})")
         except Exception as e:  # one mod's problem doesn't stop the others
-            print(f"{project.split('@')[0].split('~')[0]}: not fetched: {e}")
+            print(f"{label}: not fetched: {e}")
 
 
 if __name__ == "__main__":

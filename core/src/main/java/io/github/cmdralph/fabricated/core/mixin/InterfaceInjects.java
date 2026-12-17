@@ -55,10 +55,14 @@ import io.github.cmdralph.fabricated.core.mixin.InjectionPoints.Range;
  * <li>a {@code @Redirect} of a call (its {@code RedirectInjector});</li>
  * <li>MixinExtras' {@code @WrapOperation} of a call, its {@code Operation} doing the call (its
  * {@code WrapOperationInjector});</li>
+ * <li>a {@code @ModifyArg} of a call's argument, its handler given that argument, or all the call's arguments, and
+ * returning the argument the call takes (its {@code ModifyArgInjector}): BCLib 2.1 adds its registry of surface rules
+ * to 1.19.2's data pack registries so, which a world can't be made without (CORPUS-126);</li>
  * <li>a {@code @ModifyConstant} of a number, string or class constant (its {@code ModifyConstantInjector}).</li>
  * </ul>
- * The last three take a prefix of the target's parameters after their own where the handler declares them, and each
- * MixinExtras' {@code @Local} parameters, found as Mixin's discriminator finds a local. A {@code @WrapOperation} of a
+ * The {@code @Redirect}, {@code @WrapOperation} and {@code @ModifyConstant} take a prefix of the target's parameters
+ * after their own where the handler declares them (Mixin 0.8.5's {@code @ModifyArg} takes none), and each MixinExtras'
+ * {@code @Local} parameters, found as Mixin's discriminator finds a local. A {@code @WrapOperation} of a
  * call another handler replaced wraps that handler's call, as MixinExtras chains them. Any other injector, slice,
  * {@code @Coerce} or sugar is left out, as before.
  */
@@ -76,8 +80,9 @@ public final class InterfaceInjects {
 			MixinNames.INJECT, Set.of("method", "at", "cancellable", "locals", "id", "remap", "require", "expect", "allow"),
 			MixinNames.REDIRECT, Set.of("method", "at", "remap", "require", "expect", "allow"),
 			MixinNames.WRAP_OPERATION, Set.of("method", "at", "remap", "require", "expect", "allow"),
+			MixinNames.MODIFY_ARG, Set.of("method", "at", "index", "remap", "require", "expect", "allow"),
 			MixinNames.MODIFY_CONSTANT, Set.of("method", "constant", "remap", "require", "expect", "allow"));
-	static final String APPLIED = "@Inject, @Redirect, @ModifyConstant and @WrapOperation injectors";
+	static final String APPLIED = "@Inject, @Redirect, @ModifyArg, @ModifyConstant and @WrapOperation injectors";
 	private static final Set<String> AT_KEYS = Set.of("value", "target", "ordinal", "opcode", "shift", "remap");
 	private static final List<String> CONSTANT_VALUES = List.of("intValue", "floatValue", "longValue", "doubleValue", "stringValue", "classValue");
 	private static final Set<String> CONSTANT_KEYS = Set.of("intValue", "floatValue", "longValue", "doubleValue", "stringValue", "classValue", "ordinal");
@@ -306,7 +311,9 @@ public final class InterfaceInjects {
 			Map<AbstractInsnNode, AbstractInsnNode> replaced, LocalsAt locals, Consumer<String> warn) throws Refused {
 		AbstractInsnNode at = replaced.getOrDefault(found, found);
 		String where = where(method, owner);
-		if (injector.desc().equals(MixinNames.REDIRECT) && at != found) throw new LeftOut("another handler already replaces the call there");
+		if ((injector.desc().equals(MixinNames.REDIRECT) || injector.desc().equals(MixinNames.MODIFY_ARG)) && at != found) {
+			throw new LeftOut("another handler already replaces the call there");
+		}
 		Type[] args = Type.getArgumentTypes(handler.desc);
 		List<AnnotationNode> sugar = sugar(handler);
 		int own = args.length - sugar.size();
@@ -326,6 +333,32 @@ public final class InterfaceInjects {
 				code.add(sugarLoads);
 				code.add(invoke(owner, handler));
 				method.instructions.insert(at, code);
+			}
+			case MixinNames.MODIFY_ARG -> {
+				// As Mixin's ModifyArgInjector: the call's arguments stored from the one modified on (all of them, where the
+				// handler takes them all), the handler given that one (or all), its result passed in the argument's place and
+				// the rest after it. The call's receiver and the arguments before stay on the stack.
+				MethodInsnNode call = (MethodInsnNode) at;
+				Type[] callArgs = Type.getArgumentTypes(call.desc);
+				int index = injector.argument(callArgs, Type.getReturnType(handler.desc), call, where);
+				boolean single = own == 1;
+				int from = single ? index : 0;
+				int[] slots = new int[callArgs.length];
+				for (int i = from; i < callArgs.length; i++) {
+					slots[i] = method.maxLocals;
+					method.maxLocals += callArgs[i].getSize();
+				}
+				for (int i = callArgs.length - 1; i >= from; i--) code.add(new VarInsnNode(callArgs[i].getOpcode(Opcodes.ISTORE), slots[i]));
+				for (int i = from; i < index; i++) code.add(new VarInsnNode(callArgs[i].getOpcode(Opcodes.ILOAD), slots[i]));
+				if (!handlerStatic) code.add(new VarInsnNode(Opcodes.ALOAD, 0));
+				for (int i = single ? index : 0; i < (single ? index + 1 : callArgs.length); i++) {
+					code.add(new VarInsnNode(callArgs[i].getOpcode(Opcodes.ILOAD), slots[i]));
+				}
+				code.add(sugarLoads);
+				code.add(invoke(owner, handler));
+				for (int i = index + 1; i < callArgs.length; i++) code.add(new VarInsnNode(callArgs[i].getOpcode(Opcodes.ILOAD), slots[i]));
+				method.instructions.insertBefore(call, code);
+				method.maxStack += Arrays.stream(callArgs).mapToInt(Type::getSize).sum();
 			}
 			default -> {
 				// A @Redirect or @WrapOperation of a call: what the call takes stored, then its receiver and arguments given to the
@@ -574,7 +607,7 @@ public final class InterfaceInjects {
 	}
 
 	/** An injector Fabricated applies, its selectors resolved: the methods it targets, its points and what it does there. */
-	private record Injector(String desc, List<String> methods, List<Point> points, boolean cancellable, String capture, String id) {
+	private record Injector(String desc, List<String> methods, List<Point> points, boolean cancellable, String capture, String id, int index) {
 		static Injector of(AnnotationNode ann) throws Refused {
 			Set<String> keys = INJECTORS.get(ann.desc);
 			if (keys == null) throw new Refused("it is a @" + PreflightAsm.simpleName(ann.desc));
@@ -613,11 +646,33 @@ public final class InterfaceInjects {
 			String capture = Annotations.value(ann, "locals") instanceof String[] e && !e[1].equals("NO_CAPTURE") ? e[1] : null;
 			if (capture != null && !capture.equals("CAPTURE_FAILSOFT") && !capture.equals("CAPTURE_FAILHARD")) throw new Refused("it captures locals " + capture);
 			return new Injector(ann.desc, methods, points, Boolean.TRUE.equals(Annotations.value(ann, "cancellable")), capture,
-					Annotations.value(ann, "id") instanceof String id ? id : "");
+					Annotations.value(ann, "id") instanceof String id ? id : "", Annotations.value(ann, "index") instanceof Integer i ? i : -1);
 		}
 
 		String kind() {
 			return "@" + PreflightAsm.simpleName(desc);
+		}
+
+		/**
+		 * The argument of the call a {@code @ModifyArg} modifies, as Mixin's {@code ModifyArgInjector.findArgIndex} finds
+		 * it: the one its {@code index} names, of the type its handler returns, or else the call's one argument of that type.
+		 */
+		int argument(Type[] callArgs, Type type, MethodInsnNode call, String where) throws Refused {
+			String what = "the call of " + call.owner.replace('/', '.') + "." + call.name + call.desc + " in " + where;
+			if (index >= 0) {
+				if (index >= callArgs.length || !callArgs[index].equals(type)) {
+					throw new Refused("its @ModifyArg's index " + index + " names no " + type.getClassName() + " argument of " + what);
+				}
+				return index;
+			}
+			int found = -1;
+			for (int i = 0; i < callArgs.length; i++) {
+				if (!callArgs[i].equals(type)) continue;
+				if (found >= 0) throw new Refused(what + " takes more than one " + type.getClassName() + " argument, and its @ModifyArg names no index");
+				found = i;
+			}
+			if (found < 0) throw new Refused(what + " takes no " + type.getClassName() + " argument");
+			return found;
 		}
 
 		String describe() {
@@ -698,6 +753,18 @@ public final class InterfaceInjects {
 				if (own.length > index + 1 && capture == null) throw new Refused("its handler takes more than the callback info " + where + " gives");
 				// Capturing, Mixin gives the target's parameters before the callback info.
 				if (capture != null && index == 0 && targetArgs.length > 0) throw new Refused("its handler captures locals without the parameters of " + where);
+				return;
+			}
+			if (desc.equals(MixinNames.MODIFY_ARG)) {
+				// Mixin 0.8.5's ModifyArgInjector: the argument, returned as its type, or all the call's arguments; nothing after.
+				MethodInsnNode call = (MethodInsnNode) at;
+				if (call.getOpcode() == Opcodes.INVOKESPECIAL) throw new Refused("it modifies a constructor's or super call's argument in " + where);
+				Type[] callArgs = Type.getArgumentTypes(call.desc);
+				Type type = callArgs[argument(callArgs, returnType, call, where)];
+				if (own.length == 1 ? !own[0].equals(type) : !Arrays.equals(own, callArgs)) {
+					throw new Refused("its handler doesn't take and return what its @ModifyArg gives it in " + where + ": " + Type.getMethodDescriptor(type, type)
+							+ (callArgs.length > 1 ? " or " + Type.getMethodDescriptor(type, callArgs) : ""));
+				}
 				return;
 			}
 			if (desc.equals(MixinNames.MODIFY_CONSTANT)) {
