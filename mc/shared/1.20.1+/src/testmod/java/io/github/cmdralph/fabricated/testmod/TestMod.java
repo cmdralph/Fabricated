@@ -209,6 +209,7 @@ public final class TestMod implements ModInitializer, DedicatedServerModInitiali
 		classResources();
 		resourceBundle();
 		RecordedFramesTest.check();
+		AbsentClassTest.check();
 
 		List<Runnable> custom = loader.getEntrypoints("fabricated-test", Runnable.class);
 		custom.forEach(Runnable::run);
