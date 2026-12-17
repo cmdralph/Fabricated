@@ -79,6 +79,24 @@ download() {
 	fi
 }
 
+# install_runtime_test <mods dir> <version>: mc-runtime-test, which creates a singleplayer world and quits the game (the
+# client runs' driver): upstream's <version> build for the game, from its release. Upstream has no build for 26.4, so there
+# the build's own stand-in is used, the mc-runtime-test.jar the build left beside the test mods (mc/mc.gradle's
+# testmodRuntimeJar), wherever the build made one. Drop the stand-in and the build of it once upstream has a build for 26.4
+# and later.
+install_runtime_test() {
+	local standin="$testmods_dir/mc-runtime-test.jar" name="mc-runtime-test-$mc-$2-$mcrt_loader-release.jar"
+	if [ -f "$standin" ]; then
+		cp "$standin" "$1/"
+		echo "mc-runtime-test: the build's stand-in, $standin"
+		return
+	fi
+	download "https://github.com/headlesshq/mc-runtime-test/releases/download/$2/$name" "$1/$name" || {
+		echo "::error::$name couldn't be downloaded, and the build made no stand-in for Minecraft $mc ($standin): a version upstream has no build for needs it, which the testmods task builds"
+		return 1
+	}
+}
+
 # The Fabricated jar the build left for this version (the newest, should a local build have left several).
 fabricated_jar() {
 	local name found

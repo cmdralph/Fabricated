@@ -40,8 +40,7 @@ cached_install minecraft install_client minecraft
 echo "::endgroup::"
 echo "::group::Get HeadlessMC and mc-runtime-test"
 download "https://github.com/3arthqu4ke/headlessmc/releases/download/$hmc_version/headlessmc-launcher-$hmc_version.jar" hmc.jar
-mcrt="mc-runtime-test-$mc-$mcrt_version-$mcrt_loader-release.jar"
-download "https://github.com/headlesshq/mc-runtime-test/releases/download/$mcrt_version/$mcrt" "run/mods/$mcrt"
+install_runtime_test run/mods "$mcrt_version"
 echo "::endgroup::"
 [ -n "${SMOKE_INSTALL_ONLY:-}" ] && exit 0
 ls minecraft/versions
