@@ -199,7 +199,8 @@ public final class LinkageChecker {
 		return false;
 	}
 
-	private static boolean isClientName(String name) {
+	/** Whether a class name on a dedicated server is client code's: by its package, or left in Intermediary's names (LINK-1). */
+	public static boolean isClientName(String name) {
 		return GamePackages.isClient(name) || name != null && name.startsWith("net/minecraft/class_");
 	}
 }

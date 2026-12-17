@@ -18,9 +18,8 @@ import io.github.cmdralph.fabricated.loader.FabricatedState;
  * that order. It creates the Fabric mods' language adapters there, as Fabric Loader does before Mixin starts (some mods
  * declare an adapter only to run code that early), and starts seeing the failures the game stops on: the Fabric mods'
  * mixins that fail as Mixin applies them, for the next launch to leave out, and the diagnostics block naming the Fabric
- * mods a failure involves ({@link CrashDiagnostics}). It registers Fabricated's Mixin
- * extensions where the platform needs them ({@link MixinExtensions}: NeoForge 21.1's default bridges). It changes nothing
- * about which mixins apply.
+ * mods a failure involves ({@link CrashDiagnostics}). It registers Fabricated's Mixin extensions, where a Fabric mod needs
+ * them ({@link MixinExtensions}). It changes nothing about which mixins apply.
  */
 public final class FabricatedMixinPlugin implements IMixinConfigPlugin {
 	private static final Logger LOGGER = LoggerFactory.getLogger("Fabricated");

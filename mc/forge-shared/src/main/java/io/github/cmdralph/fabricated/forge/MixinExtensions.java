@@ -24,6 +24,8 @@ import io.github.cmdralph.fabricated.core.mixin.InterfaceInjects;
 import io.github.cmdralph.fabricated.core.mixin.RestoredMethods;
 import io.github.cmdralph.fabricated.loader.FabricClassTransforms;
 import io.github.cmdralph.fabricated.loader.FabricatedState;
+import io.github.cmdralph.fabricated.mixinmeta.AbsentClassMetadata;
+import net.fabricmc.api.EnvType;
 
 /**
  * Fabricated's Mixin extensions on Forge 43, 47, 52 and 61 to 67: one declares default bridges after a class's mixins
@@ -33,7 +35,9 @@ import io.github.cmdralph.fabricated.loader.FabricatedState;
  * handlers Mixin merged as methods ({@link InterfaceInjects}, INTERFACE-1, where translation made them so: Forge 43 and
  * 47) and hands a constructor's arguments to the one it calls, for the handlers pre-flight moved there
  * ({@link ConstructorHandoffs}, IRIS-1), and one opens the vanilla methods Fabricated's own mixins restore, which Fabric
- * mods call where an access widener opens vanilla's ({@link RestoredMethods}, CORPUS-117: Forge 43). Forge runs on
+ * mods call where an access widener opens vanilla's ({@link RestoredMethods}, CORPUS-117: Forge 43). One more, before
+ * they apply, tells Mixin and ModLauncher's class writer of the classes a Fabric mod's mixin names that aren't installed,
+ * on which both would stop the game ({@link AbsentClassMetadata}, CORPUS-132). Forge runs on
  * ModLauncher, where Mixin is a launch plugin and no transformer
  * from the mods folder runs after it; a Mixin extension runs as Mixin applies mixins to a class, before and after they
  * apply, and nowhere else: the loader's transformer declares the bridges before Mixin for the classes no mixin targets.
@@ -50,8 +54,9 @@ final class MixinExtensions {
 	 * any, the frame repair where any Fabric mod loads and Mixin records frames unexpanded
 	 * ({@link RecordedFrameRepair#needed}: Forge 52 and 61 to 67), the handlers' calls where any Fabric mod loads
 	 * (translation makes interface mixins' handlers where Mixin applies no injector in an interface mixin, Forge 43 and
-	 * 47, and pre-flight constructors' hand-offs where Forge moved a constructor's code), and the restored methods'
-	 * access where any Fabric mod loads, the mods that call them. Called from Fabricated's
+	 * 47, and pre-flight constructors' hand-offs where Forge moved a constructor's code), the restored methods'
+	 * access where any Fabric mod loads, the mods that call them, and the absent classes' metadata where any Fabric mod
+	 * loads. Called from Fabricated's
 	 * mixin plugin as Mixin selects the configs (the plugin's {@code onLoad}), before Mixin activates its extensions
 	 * for the configs it selected, and so before it applies a mixin of theirs.
 	 */
@@ -64,10 +69,12 @@ final class MixinExtensions {
 		if (!bridges && !frames && !handlers) return;
 		Object transformer = MixinEnvironment.getCurrentEnvironment().getActiveTransformer();
 		if (transformer instanceof IMixinTransformer mixin && mixin.getExtensions() instanceof Extensions extensions) {
-			List<IExtension> added = new ArrayList<>(4);
+			List<IExtension> added = new ArrayList<>(6);
 			if (bridges) added.add(new DefaultBridges(state));
 			if (frames) added.add(new RecordedFrameRepair(state));
 			if (handlers) {
+				added.add(new AbsentClassMetadata(state::isFabricModClass, state.runtime().getEnvironmentType() == EnvType.CLIENT,
+						"cpw.mods.modlauncher.TransformerClassWriter"));
 				added.add(new HandlerCalls());
 				added.add(new RestoredMethodAccess());
 				added.add(new DataPackRegistriesKept());
@@ -86,7 +93,8 @@ final class MixinExtensions {
 			LOGGER.error("Fabricated could not register its Mixin extension with Mixin's transformer ({}): the injector handlers of Fabric mods'"
 					+ " interface mixins, which Forge 47's Mixin doesn't apply, are never called (INTERFACE-1), nor are those of their hooks into"
 					+ " a constructor that Forge moved into another (IRIS-1), and the vanilla methods Fabricated restores stay private, so a Fabric"
-					+ " mod's own call of one fails (CORPUS-117)", transformer);
+					+ " mod's own call of one fails (CORPUS-117), and the game stops where a mixin of theirs uses a class of an optional mod that"
+					+ " isn't installed (CORPUS-132)", transformer);
 		}
 		if (frames) {
 			LOGGER.error("Fabricated could not register its Mixin extension with Mixin's transformer ({}): the frames Forge's Mixin records stay"
