@@ -3,6 +3,17 @@
 What changed, and how it was verified, newest first. What is open and what comes next is in
 [`roadmap.md`](roadmap.md); this file is the history.
 
+## 2026-12-18: CI's glass wall for Continuity stands in the open (CI-19)
+
+- **CI-19** (P3, CI only): the renderer API's test mod clears the blocks before and behind the glass wall it builds for
+  Continuity's connected textures. It built the wall near the world's spawn without clearing them, so terrain there could
+  hide every face of the glass the check looks at, and the check fails where it sees none. That is the likely cause of
+  one failure on NeoForge 1.21.11, UNVERIFIED: the log doesn't say what stood beside the glass. On 1.21.11 and 26.x the
+  test now logs the blocks beside it where it sees no face.
+- **MIX-4** (P2, intermittent, open) is recorded in `roadmap.md`: Essential's client on Forge 1.21.1 crashed once while
+  it loaded, as Mixin's own record of what it was doing was broken.
+- **Verified:** the test mods of NeoForge 1.21.1, 1.21.11 and 26.4 compile. No client has run with the change.
+
 ## 2026-12-18: the v0.6.0-beta.4 release notes cover what landed since 2026-11-19
 
 - `docs/releases/v0.6.0-beta.4.md` adds NeoForge 26.4 (beta), Fabric API 0.169.4 on NeoForge 26.3, and CORPUS-132,

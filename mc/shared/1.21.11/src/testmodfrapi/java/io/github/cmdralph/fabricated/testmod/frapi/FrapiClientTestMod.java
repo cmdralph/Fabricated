@@ -268,7 +268,7 @@ public final class FrapiClientTestMod implements ClientModInitializer {
 				FrapiTestMod.LOGGER.info("FABRICATED-TEST continuity connected textures {} ({} of {} quads off {} at {}, drawn by {})", quads[1] > 0 ? "OK" : "FAILED",
 						quads[1], quads[0], sprite.contents().name(), pos, wrapped.getClass().getName());
 				if (quads[1] == 0) FrapiTestMod.LOGGER.info("FABRICATED-TEST continuity {}", ContinuityProbe.describe(state, sprite));
-				if (quads[0] == 0) FrapiTestMod.LOGGER.info("FABRICATED-TEST continuity no quad reached the check: {}", innerQuads(wrapped, emitter, level, pos, state, random, cullTest));
+				if (quads[0] == 0) FrapiTestMod.LOGGER.info("FABRICATED-TEST continuity no quad reached the check: {}; beside the block: {}", innerQuads(wrapped, emitter, level, pos, state, random, cullTest), neighbours(level, pos));
 			}
 		}
 
@@ -295,6 +295,16 @@ public final class FrapiClientTestMod implements ClientModInitializer {
 				emitter.popTransform();
 			}
 			return "the model it wraps (" + inner.getClass().getName() + ") emits " + count[0] + " quad(s) here under the same cull test";
+		}
+
+		/** The block on each side: where the check saw no quad, whether they hide every face (CI-19). */
+		private static String neighbours(BlockAndTintGetter level, BlockPos pos) {
+			StringBuilder blocks = new StringBuilder();
+			for (Direction direction : Direction.values()) {
+				if (!blocks.isEmpty()) blocks.append(", ");
+				blocks.append(direction).append(' ').append(level.getBlockState(pos.relative(direction)));
+			}
+			return blocks.toString();
 		}
 
 		private static boolean nextToSame(BlockAndTintGetter level, BlockPos pos, BlockState state) {

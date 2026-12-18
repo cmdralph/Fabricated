@@ -132,11 +132,17 @@ public final class FrapiTestMod implements ModInitializer {
 
 	/**
 	 * With Continuity installed (R6): a wall of glass two blocks wide and two high above the test blocks, which
-	 * Continuity's default resource pack draws with connected textures ({@link FrapiClientTestMod} checks they are).
+	 * Continuity's default resource pack draws with connected textures ({@link FrapiClientTestMod} checks they are). The
+	 * blocks before and behind it are cleared: in a hillside they would hide every face of the glass (CI-19).
 	 */
 	private static void placeGlass(Level world, BlockPos corner, Direction across) {
 		for (int up = 0; up < 2; up++) {
-			for (int side = 0; side < 2; side++) world.setBlockAndUpdate(corner.above(up).relative(across, side), Blocks.GLASS.defaultBlockState());
+			for (int side = 0; side < 2; side++) {
+				BlockPos glass = corner.above(up).relative(across, side);
+				world.setBlockAndUpdate(glass.relative(across.getClockWise()), Blocks.AIR.defaultBlockState());
+				world.setBlockAndUpdate(glass.relative(across.getCounterClockWise()), Blocks.AIR.defaultBlockState());
+				world.setBlockAndUpdate(glass, Blocks.GLASS.defaultBlockState());
+			}
 		}
 		LOGGER.info("FABRICATED-TEST continuity glass placed at {}", corner);
 	}
