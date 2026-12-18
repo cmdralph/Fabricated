@@ -18,7 +18,6 @@
   <a href="https://github.com/cmdralph/Fabricated/tags"><img alt="Latest release" src="https://img.shields.io/github/v/tag/cmdralph/Fabricated?label=release&color=f08a68&style=flat-square&labelColor=1c1f26"></a>
   <a href="https://www.curseforge.com/minecraft/mc-mods/fabricated-neoforge"><img alt="CurseForge downloads" src="https://img.shields.io/curseforge/dt/1775427?label=curseforge&logo=curseforge&logoColor=white&color=f16436&style=flat-square&labelColor=1c1f26"></a>
   <a href="docs/COMPATIBILITY.md#support-matrix"><img alt="Minecraft 1.19.2 to 26.4" src="https://img.shields.io/badge/minecraft-1.19.2_to_26.4-5cb874?style=flat-square&labelColor=1c1f26"></a>
-  <a href="https://github.com/cmdralph/Fabricated/blob/main/LICENSE"><img alt="License" src="https://img.shields.io/github/license/cmdralph/Fabricated?color=9aa2b1&style=flat-square&labelColor=1c1f26"></a>
   <a href="https://nightly.link/cmdralph/Fabricated/workflows/ci/main"><img alt="Nightly builds for NeoForge" src="https://img.shields.io/badge/nightly-NeoForge-6f8fbf?logo=githubactions&logoColor=white&style=flat-square&labelColor=1c1f26"></a>
   <a href="https://nightly.link/cmdralph/Fabricated/workflows/ci/forge"><img alt="Nightly builds for Forge" src="https://img.shields.io/badge/nightly-Forge-6f8fbf?logo=githubactions&logoColor=white&style=flat-square&labelColor=1c1f26"></a>
 </p>
@@ -28,13 +27,20 @@
 > bar in CI, but Fabric mods that patch code NeoForge changed can still lose that hook, or be disabled before they run.
 > Back up your worlds, and read [What works today](#what-works-today) before relying on it.
 
+
+<br>
+
+<img src="https://raw.githubusercontent.com/cmdralph/Fabricated/main/.github/assets/eyebrow-the-idea.png" alt="01 · The idea" height="20">
+
 ## Why Fabricated
 
 <table>
 <tr>
 <td width="33%" valign="top">
 
-<b>Lightweight</b><br>
+<img src="https://raw.githubusercontent.com/cmdralph/Fabricated/main/.github/assets/card-bolt.png" alt="" height="36">
+
+**Lightweight**<br>
 No dependencies beyond what NeoForge already ships. Translation results are cached, so later launches re-check
 memoised file hashes instead of translating again (NeoForge mods' nested jars are still read each launch). Fabricated
 itself adds nothing to the game.
@@ -42,14 +48,18 @@ itself adds nothing to the game.
 </td>
 <td width="33%" valign="top">
 
-<b>Robust</b><br>
+<img src="https://raw.githubusercontent.com/cmdralph/Fabricated/main/.github/assets/card-shield.png" alt="" height="40">
+
+**Robust**<br>
 Broken Fabric mods are disabled and not allowed to crash your game, whenever that can be decided before their code
 runs. Every decision is explained in `logs/fabric-bridge-report.txt`, with a suggested fix.
 
 </td>
 <td width="33%" valign="top">
 
-<b>Safe</b><br>
+<img src="https://raw.githubusercontent.com/cmdralph/Fabricated/main/.github/assets/card-lock.png" alt="" height="40">
+
+**Safe**<br>
 Mod jars are treated as untrusted input. Fabricated never runs mod code while translating, never modifies your mod
 jars, never touches the network, and has no telemetry.
 
@@ -67,27 +77,50 @@ flowchart LR
     D --> E["Loaded by NeoForge<br/>next to your mods"]
     C -. "can't work" .-> R["Disabled, with the reason<br/>in the report"]
     D -. "can't work" .-> R
+    classDef step fill:#1c1f26,stroke:#2c313c,color:#e6e9ef
+    classDef good fill:#f08a68,stroke:#f08a68,color:#16181d
+    classDef stop fill:#1c1f26,stroke:#f08a68,color:#f08a68,stroke-dasharray:4 3
+    class A,B,C,D step
+    class E good
+    class R stop
 ```
 
 Every step before NeoForge takes over reads the jars as bytes: no mod class is loaded or run until NeoForge loads the
 game's mods. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the full pipeline.
 
+<br>
+
+<img src="https://raw.githubusercontent.com/cmdralph/Fabricated/main/.github/assets/eyebrow-compatibility.png" alt="02 · Compatibility" height="20">
+
 ## Platforms
 
 This README is about NeoForge. Builds for Minecraft Forge, for dedicated servers and clients, are on their own
-branches and held to the same bar in CI. The [support matrix](docs/COMPATIBILITY.md#support-matrix) says what works on
-each loader and Minecraft version, and [*Unsupported on Forge*](docs/COMPATIBILITY.md#unsupported-on-forge) what Forge
-doesn't support yet.
+branches and held to the same bar in CI.
 
 | Loader | Minecraft | Branch | Jar |
-|---|---|---|---|
-| **NeoForge** | 1.21.1 · 1.21.11 · 26.1.2 · 26.2 · 26.3 · 26.4 (beta) | [`main`](https://github.com/cmdralph/Fabricated/tree/main) | `fabricated-neoforge-<version>+mc<minecraft>.jar` |
-| **Forge** 52 and 61 to 67 | 1.21.1 · 1.21.11 · 26.1.2 · 26.2 · 26.3 · 26.4 (beta) | [`forge`](https://github.com/cmdralph/Fabricated/tree/forge) | `fabricated-forge-<version>+mc<minecraft>.jar` |
-| **Forge** 43 and 47 | 1.19.2 (beta) · 1.20.1 | [`forge-legacy`](https://github.com/cmdralph/Fabricated/tree/forge-legacy) | `fabricated-forge-<version>+mc<minecraft>.jar` |
+|:--|:--|:--|:--|
+| **NeoForge** | 1.21.1 · 1.21.11 · 26.1.2 · 26.2 · 26.3 · 26.4 <sup>beta</sup> | [`main`](https://github.com/cmdralph/Fabricated/tree/main) | `fabricated-neoforge-<version>+mc<minecraft>.jar` |
+| **Forge** 52 and 61 to 67 | 1.21.1 · 1.21.11 · 26.1.2 · 26.2 · 26.3 · 26.4 <sup>beta</sup> | [`forge`](https://github.com/cmdralph/Fabricated/tree/forge) | `fabricated-forge-<version>+mc<minecraft>.jar` |
+| **Forge** 43 and 47 | 1.19.2 <sup>beta</sup> · 1.20.1 | [`forge-legacy`](https://github.com/cmdralph/Fabricated/tree/forge-legacy) | `fabricated-forge-<version>+mc<minecraft>.jar` |
+
+> [!NOTE]
+> The [support matrix](docs/COMPATIBILITY.md#support-matrix) says what works on each loader and Minecraft version, and
+> [*Unsupported on Forge*](docs/COMPATIBILITY.md#unsupported-on-forge) what Forge doesn't support yet.
+
+<details>
+<summary><b>How the branches fit together</b></summary>
+
+<br>
 
 `main` holds the shared engine and NeoForge; `forge` and `forge-legacy` hold the shared engine and their own platform.
 The engine changes on `main` only, and reaches the other branches through a sync pull request
 (`scripts/sync-platform-branch.sh`). Each branch's README says how to install its jars.
+
+</details>
+
+<br>
+
+<img src="https://raw.githubusercontent.com/cmdralph/Fabricated/main/.github/assets/eyebrow-get-started.png" alt="03 · Get started" height="20">
 
 ## Installing
 
@@ -132,6 +165,10 @@ Get-FileHash .\fabricated-neoforge-*.jar -Algorithm SHA256
 
 </details>
 
+<br>
+
+<img src="https://raw.githubusercontent.com/cmdralph/Fabricated/main/.github/assets/eyebrow-capabilities.png" alt="04 · Capabilities" height="20">
+
 ## What works today
 
 Every version below is tested in CI with Fabric test mods. Tests cover Fabric entrypoints (main, server and client),
@@ -139,13 +176,13 @@ the Fabric Loader API, registering content, the native Fabric API modules, acces
 of broken mods (for example a missing dependency or an impossible mixin).
 
 | Minecraft | NeoForge | Java | Fabric mods use | Status |
-|---|---|---|---|---|
-| 1.21.1 | 21.1.265 | 21 | Intermediary names (remapped at load) | ✅ test mods pass |
-| 1.21.11 | 21.11.45 | 21 | Intermediary names (remapped at load) | ✅ test mods pass |
-| 26.1.2 | 26.1.2.116 | 25 | Mojang names (no remapping) | ✅ test mods pass |
-| 26.2 | 26.2.0.90 | 25 | Mojang names (no remapping) | ✅ test mods pass |
-| 26.3 | 26.3.0.95 | 25 | Mojang names (no remapping) | ✅ test mods pass |
-| 26.4 | 26.4.0.34-beta | 25 | Mojang names (no remapping) | 🧪 beta, as NeoForge 26.4 is; test mods pass |
+|:--|:--|:--:|:--|:--|
+| 1.21.1 | 21.1.265 | 21 | Intermediary names, remapped at load | ✅ test mods pass |
+| 1.21.11 | 21.11.45 | 21 | Intermediary names, remapped at load | ✅ test mods pass |
+| 26.1.2 | 26.1.2.116 | 25 | Mojang names, no remapping | ✅ test mods pass |
+| 26.2 | 26.2.0.90 | 25 | Mojang names, no remapping | ✅ test mods pass |
+| 26.3 | 26.3.0.95 | 25 | Mojang names, no remapping | ✅ test mods pass |
+| 26.4 | 26.4.0.34-beta | 25 | Mojang names, no remapping | 🧪 beta, as NeoForge 26.4 is; test mods pass |
 
 ### Fabric API
 
@@ -153,7 +190,7 @@ Fabric API is the big caveat. Most Fabric mods need it, and many of its modules 
 has already changed. Fabricated handles this per module:
 
 | Handling | What it means |
-|---|---|
+|:--|:--|
 | **Native** | Fabricated ships the module itself (the list is below). |
 | **Pass-through** | The module is loaded from the official Fabric API jar you install. Fabricated checks every mixin against NeoForge's code before loading it ("mixin pre-flight"). Modules whose mixins can't apply are disabled, along with every mod that requires them, with an explanation. |
 | **Unsupported** | The development-only game test modules. Data generation passes through: mods' runtime code uses its classes, and it generates nothing unless the `fabric-api.datagen` property is set. |
@@ -189,7 +226,7 @@ Fabric build meshes NeoForge's fluids and models the Fabric way, so prefer Sodiu
 ### Alongside other mods
 
 | With | What happens |
-|---|---|
+|:--|:--|
 | **Forgified Fabric API**, **Sodium for NeoForge** | They share the game with Fabricated. A Fabric API module another mod provides (Forgified Fabric API's modules, the ones Sodium bundles) is that mod's: Fabricated's own copy stands down, and Fabric mods use the provider's. The report says who provides what. |
 | **Forgified Fabric Loader** | Fabric Loader's API is always Fabricated's: another jar's copy is left out as NeoForge reads it. |
 | **JEI, REI, Jade, WTHIT, Simple Voice Chat** | A Fabric mod's plugins for them are found by those mods' NeoForge builds. EMI's are converted too, untested in CI. |
@@ -198,6 +235,10 @@ Fabric build meshes NeoForge's fluids and models the Fabric way, so prefer Sodiu
 | **Sinytra Connector** | ❌ Can't run beside Fabricated, since both load Fabric mods. With both installed, or two Fabricated jars, the launch stops with an error naming them. |
 
 Details are under [*Mods that bring Fabric API or Fabric Loader*](docs/COMPATIBILITY.md#mods-that-bring-fabric-api-or-fabric-loader).
+
+<br>
+
+<img src="https://raw.githubusercontent.com/cmdralph/Fabricated/main/.github/assets/eyebrow-the-fine-print.png" alt="05 · The fine print" height="20">
 
 ## Limitations
 
@@ -219,27 +260,75 @@ Details are under [*Mods that bring Fabric API or Fabric Loader*](docs/COMPATIBI
 
 ### Known limitations
 
-- **Fabric API coverage** is the main limit. See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) for the per-module
-  status on each Minecraft version. What is planned is in [docs/roadmap.md](docs/roadmap.md).
-- **Hooks into code NeoForge replaced.** Where NeoForge replaced vanilla's code that a Fabric mod hooks, Fabricated
-  puts vanilla's call back or points the hook at NeoForge's code where it can prove the hook then does what it does on
-  Fabric. The others are left out, and the report says why. The known ones are listed, by mod, under
-  [*Mixins NeoForge's code can't take*](docs/COMPATIBILITY.md#mixins-neoforges-code-cant-take-leave-1), and Forge's
-  under [*Unsupported on Forge*](docs/COMPATIBILITY.md#unsupported-on-forge).
-- **Mixin pre-flight is conservative.** It only reports what it can prove from bytecode. A mixin it can't evaluate
-  (wildcard selectors, unusual injection points, a target in another Fabric mod) loads normally. If that mixin later
-  fails as Mixin applies it, Fabricated's
-  [diagnostics block](docs/COMPATIBILITY.md#troubleshooting-the-diagnostics-block), in the log and the crash report,
-  names the Fabric mod and the mixin, and the next launch leaves the mixin out. Mixins into Minecraft, Fabric API and
-  installed NeoForge mods (a Fabric addon of a mod's NeoForge build) are all checked.
-- **No isolation after mod code runs.** Once a mod's code has run, Java can't unload it. Fabricated then explains
-  failures instead of hiding them.
-- **Fields NeoForge requires to stay private** (for example, `Biome.climateSettings`) are never widened, even if a
-  Fabric access widener asks. A Fabric mod's reads of them call the getter NeoForge reads them through, as the game's
-  own code does; code that writes them fails when it runs. The report lists every such case.
-- **JPMS packages.** NeoForge requires every Java package to belong to exactly one mod. Fabric allows sharing, so
-  clashing Fabric mods are de-duplicated (identical files) or one is disabled, and a package a NeoForge mod also has is
-  that mod's.
+<details>
+<summary><b>Fabric API coverage</b> is the main limit.</summary>
+
+<br>
+
+See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) for the per-module status on each Minecraft version. What is
+planned is in [docs/roadmap.md](docs/roadmap.md).
+
+</details>
+
+<details>
+<summary><b>Hooks into code NeoForge replaced</b> can be left out.</summary>
+
+<br>
+
+Where NeoForge replaced vanilla's code that a Fabric mod hooks, Fabricated puts vanilla's call back or points the hook
+at NeoForge's code where it can prove the hook then does what it does on Fabric. The others are left out, and the
+report says why. The known ones are listed, by mod, under
+[*Mixins NeoForge's code can't take*](docs/COMPATIBILITY.md#mixins-neoforges-code-cant-take-leave-1), and Forge's
+under [*Unsupported on Forge*](docs/COMPATIBILITY.md#unsupported-on-forge).
+
+</details>
+
+<details>
+<summary><b>Mixin pre-flight is conservative.</b></summary>
+
+<br>
+
+It only reports what it can prove from bytecode. A mixin it can't evaluate (wildcard selectors, unusual injection
+points, a target in another Fabric mod) loads normally. If that mixin later fails as Mixin applies it, Fabricated's
+[diagnostics block](docs/COMPATIBILITY.md#troubleshooting-the-diagnostics-block), in the log and the crash report,
+names the Fabric mod and the mixin, and the next launch leaves the mixin out. Mixins into Minecraft, Fabric API and
+installed NeoForge mods (a Fabric addon of a mod's NeoForge build) are all checked.
+
+</details>
+
+<details>
+<summary><b>No isolation after mod code runs.</b></summary>
+
+<br>
+
+Once a mod's code has run, Java can't unload it. Fabricated then explains failures instead of hiding them.
+
+</details>
+
+<details>
+<summary><b>Fields NeoForge requires to stay private</b> are never widened.</summary>
+
+<br>
+
+For example `Biome.climateSettings`, even if a Fabric access widener asks. A Fabric mod's reads of them call the getter
+NeoForge reads them through, as the game's own code does; code that writes them fails when it runs. The report lists
+every such case.
+
+</details>
+
+<details>
+<summary><b>JPMS packages</b> belong to exactly one mod.</summary>
+
+<br>
+
+NeoForge requires every Java package to belong to exactly one mod. Fabric allows sharing, so clashing Fabric mods are
+de-duplicated (identical files) or one is disabled, and a package a NeoForge mod also has is that mod's.
+
+</details>
+
+<br>
+
+<img src="https://raw.githubusercontent.com/cmdralph/Fabricated/main/.github/assets/eyebrow-diagnostics.png" alt="06 · Diagnostics" height="20">
 
 ## Troubleshooting
 
@@ -251,7 +340,7 @@ Details are under [*Mods that bring Fabric API or Fabric Loader*](docs/COMPATIBI
 ### In-game commands
 
 | Command | What it does |
-|---|---|
+|:--|:--|
 | `/fabricated` | Prints a one-line summary. |
 | `/fabricated disabled` | Lists the Fabric mods that didn't load, with why. |
 | `/fabricated why <mod>` | Tells one mod's outcome and the suggested fix. |
@@ -263,7 +352,7 @@ On a server, all but the summary work from the console only.
 ### What the report says
 
 | You see | Meaning | What to do |
-|---|---|---|
+|:--|:--|:--|
 | "requires X, which is not installed" | A dependency is missing | Install X for the same Minecraft version. If X is a Fabric API module, check the "Disabled" section: it may have been disabled itself. |
 | "Mixin pre-flight failures" | A mixin targets code NeoForge changed | Usually needs the mod (or Fabricated) to be updated. If the feature is optional, skip that mixin (see [Configuration](#configuration)). |
 | "references code that does not exist at runtime" | The mod calls a Minecraft method NeoForge changed or removed | Fabric API modules with this problem are disabled, unless Fabricated loads the module without the one the code needs (the code then never runs). Other mods still load, with a warning, and may crash when that code runs (`strictLinkage: true` disables them too). The mod needs an update. |
@@ -277,11 +366,10 @@ When a Fabric mod is involved, `logs/latest.log` and the crash report hold Fabri
 [diagnostics block](docs/COMPATIBILITY.md#troubleshooting-the-diagnostics-block): it names the mod, its mixin or class,
 and what Fabricated does about it.
 
-### Still stuck?
-
-Open an issue with the [bug report form](https://github.com/cmdralph/Fabricated/issues/new?template=bug_report.yml).
-It asks for the loader and the versions, the mod list, `logs/fabric-bridge-report.txt` and `logs/latest.log` (or the
-crash report).
+> [!IMPORTANT]
+> **Still stuck?** Open an issue with the [bug report form](https://github.com/cmdralph/Fabricated/issues/new?template=bug_report.yml).
+> It asks for the loader and the versions, the mod list, `logs/fabric-bridge-report.txt` and `logs/latest.log` (or the
+> crash report).
 
 ### Configuration
 
@@ -325,7 +413,7 @@ with a warning in the report, so a bad config never crashes the game.
 <br>
 
 | Setting | Effect |
-|---|---|
+|:--|:--|
 | `onEntrypointFailure` | `error` (default): an exception in a Fabric initializer stops on NeoForge's error screen. `disable`: the mod is marked failed, its other entrypoints are skipped, and loading continues. Content it registered before failing stays registered; content it built but never registered is dropped, with an error naming it, so it can't stop the registries' freeze. |
 | `strictDependencies` | `true`: a Fabric mod with unmet dependencies stops the game on the error screen instead of being skipped. |
 | `strictLinkage` | `true`: also disable mods (not only Fabric API modules) that reference Minecraft code missing at runtime. |
@@ -342,12 +430,16 @@ with a warning in the report, so a bad config never crashes the game.
 
 </details>
 
+<br>
+
+<img src="https://raw.githubusercontent.com/cmdralph/Fabricated/main/.github/assets/eyebrow-for-developers.png" alt="07 · For developers" height="20">
+
 ## For mod developers
 
 NeoForge mods can see which Fabric mods are loaded and run code once their initializers have run. Fabric mods can
 detect Fabricated with `FabricLoader.getInstance().isModLoaded("fabricated")`. See [docs/API.md](docs/API.md).
 
-## Building
+### Building
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). In short:
 
@@ -356,10 +448,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). In short:
 ./gradlew :mc:neoforge-26.2:fabricatedJar :mc:neoforge-26.2:testmods   # build/libs/fabricated-neoforge-0.6.0-beta.4+mc26.2.jar
 ```
 
-## Documentation
+### Documentation
 
 | Document | What it holds |
-|---|---|
+|:--|:--|
 | [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) | What works, per loader, Minecraft version and Fabric API module. |
 | [docs/roadmap.md](docs/roadmap.md) | What comes next, the open findings and what is still unverified. |
 | [docs/CHANGELOG.md](docs/CHANGELOG.md) | What changed, newest first, and how it was verified. |
@@ -369,11 +461,37 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). In short:
 | [docs/RESEARCH.md](docs/RESEARCH.md) | Verified facts about NeoForge, FML and Fabric that the design relies on. |
 | [docs/API.md](docs/API.md) | Fabricated's API for NeoForge and Fabric mods. |
 
-## License
-
-GPL-3.0, see [LICENSE](LICENSE). Third-party material (the Fabric Loader API and vendored Fabric API modules under
-Apache-2.0, which GPL-3.0 can include, and Intermediary mappings under CC0) is listed in [NOTICE](NOTICE).
+<br>
 
 <p align="center">
-  <sub>Not affiliated with FabricMC, NeoForged or MinecraftForge.</sub>
+  <img src="https://raw.githubusercontent.com/cmdralph/Fabricated/main/.github/assets/divider.png" alt="" width="100%">
+</p>
+
+<br>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/cmdralph/Fabricated/main/.github/assets/spool.png" alt="Fabricated" height="60">
+</p>
+
+<p align="center">
+  <b>Fabricated</b><br>
+  <sub>Fabric mods, running on NeoForge &amp; Forge.</sub>
+</p>
+
+<p align="center">
+  <sub>
+    <a href="https://www.curseforge.com/minecraft/mc-mods/fabricated-neoforge">CurseForge</a>&nbsp;&nbsp;·&nbsp;&nbsp;
+    <a href="https://github.com/cmdralph/Fabricated/releases">Releases</a>&nbsp;&nbsp;·&nbsp;&nbsp;
+    <a href="docs/COMPATIBILITY.md#support-matrix">Compatibility</a>&nbsp;&nbsp;·&nbsp;&nbsp;
+    <a href="https://github.com/cmdralph/Fabricated/issues">Issues</a>
+  </sub>
+</p>
+
+<p align="center">
+  <sub>
+    Licensed under <a href="LICENSE">GPL-3.0</a>. Third-party material (the Fabric Loader API and vendored Fabric API
+    modules under Apache-2.0, which GPL-3.0 can include, and Intermediary mappings under CC0) is listed in
+    <a href="NOTICE">NOTICE</a>.<br>
+    Not affiliated with FabricMC, NeoForged or MinecraftForge.
+  </sub>
 </p>
