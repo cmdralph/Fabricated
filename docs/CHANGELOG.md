@@ -3,6 +3,12 @@
 What changed, and how it was verified, newest first. What is open and what comes next is in
 [`roadmap.md`](roadmap.md); this file is the history.
 
+## 2026-12-18: the v0.6.0-beta.4 release notes cover what landed since 2026-11-19
+
+- `docs/releases/v0.6.0-beta.4.md` adds NeoForge 26.4 (beta), Fabric API 0.169.4 on NeoForge 26.3, and CORPUS-132,
+  PRE-38, PKG-7, PKG-8, FLUID-6, FLUID-7, EVENT-1, LOADER-7, NET-15, NET-16, LIB-4 and CFG-5. The version is unchanged:
+  v0.6.0-beta.4 was never published, as GitHub was unreachable.
+
 ## 2026-12-17: Fabric mods using Forge Config API Port work on NeoForge 26.4 (CFG-5, CI-18)
 
 - **CFG-5** (P0 with Traveler's Backpack), fixed on NeoForge 26.4: Fabricated provides Forge Config API Port's Fabric
