@@ -8,8 +8,8 @@
 
 <p align="center">
   <a href="https://github.com/cmdralph/Fabricated/releases"><img src="https://raw.githubusercontent.com/cmdralph/Fabricated/main/.github/assets/btn-download.png" alt="Download" height="36"></a>&nbsp;
-  <a href="#installing"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cmdralph/Fabricated/main/.github/assets/btn-book-dark.png"><img src="https://raw.githubusercontent.com/cmdralph/Fabricated/main/.github/assets/btn-book-light.png" alt="Install guide" height="36"></picture></a>&nbsp;
-  <a href="docs/COMPATIBILITY.md#support-matrix"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cmdralph/Fabricated/main/.github/assets/btn-grid-dark.png"><img src="https://raw.githubusercontent.com/cmdralph/Fabricated/main/.github/assets/btn-grid-light.png" alt="Compatibility" height="36"></picture></a>&nbsp;
+  <a href="https://cmdralph.github.io/Fabricated-Wiki/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cmdralph/Fabricated/main/.github/assets/btn-docs-dark.png"><img src="https://raw.githubusercontent.com/cmdralph/Fabricated/main/.github/assets/btn-docs-light.png" alt="Read the docs" height="36"></picture></a>&nbsp;
+  <a href="https://cmdralph.github.io/Fabricated-Wiki/reference/compatibility/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cmdralph/Fabricated/main/.github/assets/btn-grid-dark.png"><img src="https://raw.githubusercontent.com/cmdralph/Fabricated/main/.github/assets/btn-grid-light.png" alt="Compatibility" height="36"></picture></a>&nbsp;
   <a href="https://github.com/cmdralph/Fabricated/issues/new?template=bug_report.yml"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cmdralph/Fabricated/main/.github/assets/btn-bug-dark.png"><img src="https://raw.githubusercontent.com/cmdralph/Fabricated/main/.github/assets/btn-bug-light.png" alt="Report a bug" height="36"></picture></a>
 </p>
 
@@ -26,6 +26,10 @@
 > **Beta (v0.6.0-beta.4).** Nearly every Fabric API module loads, and every platform and version is held to the same
 > bar in CI, but Fabric mods that patch code NeoForge changed can still lose that hook, or be disabled before they run.
 > Back up your worlds, and read [What works today](#what-works-today) before relying on it.
+
+> [!TIP]
+> **There's a docs site:** [cmdralph.github.io/Fabricated-Wiki](https://cmdralph.github.io/Fabricated-Wiki/) has these guides with search, the
+> [compatibility matrix](https://cmdralph.github.io/Fabricated-Wiki/reference/compatibility/) you can filter by loader and mod, and every doc and release note.
 
 
 <br>
@@ -450,16 +454,18 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). In short:
 
 ### Documentation
 
-| Document | What it holds |
+Everything is on the [docs site](https://cmdralph.github.io/Fabricated-Wiki/), with search. Each page's source is in [`docs/`](docs).
+
+| Page | What it holds |
 |:--|:--|
-| [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) | What works, per loader, Minecraft version and Fabric API module. |
-| [docs/roadmap.md](docs/roadmap.md) | What comes next, the open findings and what is still unverified. |
-| [docs/CHANGELOG.md](docs/CHANGELOG.md) | What changed, newest first, and how it was verified. |
-| [docs/FINDINGS.md](docs/FINDINGS.md) | Every fixed finding, with its cause and how its fix was verified. |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the pipeline, isolation, caching and security work. |
-| [docs/MIXINS.md](docs/MIXINS.md) | Every mixin Fabricated applies, with its target and injection point. |
-| [docs/RESEARCH.md](docs/RESEARCH.md) | Verified facts about NeoForge, FML and Fabric that the design relies on. |
-| [docs/API.md](docs/API.md) | Fabricated's API for NeoForge and Fabric mods. |
+| [Compatibility](https://cmdralph.github.io/Fabricated-Wiki/reference/compatibility/) | What works, per loader, Minecraft version and Fabric API module. |
+| [Roadmap](https://cmdralph.github.io/Fabricated-Wiki/internals/roadmap/) | What comes next, the open findings and what is still unverified. |
+| [Changelog](https://cmdralph.github.io/Fabricated-Wiki/reference/changelog/) | What changed, newest first, and how it was verified. |
+| [Fixed findings](https://cmdralph.github.io/Fabricated-Wiki/internals/findings/) | Every fixed finding, with its cause and how its fix was verified. |
+| [Architecture](https://cmdralph.github.io/Fabricated-Wiki/internals/architecture/) | How the pipeline, isolation, caching and security work. |
+| [Mixin inventory](https://cmdralph.github.io/Fabricated-Wiki/internals/mixins/) | Every mixin Fabricated applies, with its target and injection point. |
+| [Research](https://cmdralph.github.io/Fabricated-Wiki/internals/research/) | Verified facts about NeoForge, FML and Fabric that the design relies on. |
+| [Developer API](https://cmdralph.github.io/Fabricated-Wiki/reference/api/) | Fabricated's API for NeoForge and Fabric mods. |
 
 <br>
 
@@ -480,9 +486,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). In short:
 
 <p align="center">
   <sub>
+    <a href="https://cmdralph.github.io/Fabricated-Wiki/">Docs</a>&nbsp;&nbsp;·&nbsp;&nbsp;
     <a href="https://www.curseforge.com/minecraft/mc-mods/fabricated-neoforge">CurseForge</a>&nbsp;&nbsp;·&nbsp;&nbsp;
     <a href="https://github.com/cmdralph/Fabricated/releases">Releases</a>&nbsp;&nbsp;·&nbsp;&nbsp;
-    <a href="docs/COMPATIBILITY.md#support-matrix">Compatibility</a>&nbsp;&nbsp;·&nbsp;&nbsp;
+    <a href="https://cmdralph.github.io/Fabricated-Wiki/reference/compatibility/">Compatibility</a>&nbsp;&nbsp;·&nbsp;&nbsp;
     <a href="https://github.com/cmdralph/Fabricated/issues">Issues</a>
   </sub>
 </p>
