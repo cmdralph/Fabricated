@@ -3,15 +3,14 @@
 </p>
 
 <p align="center">
-  A lightweight, offline compatibility layer that loads Fabric mods next to your NeoForge mods.<br>
-  Drop them in the <code>mods</code> folder, and they load.
+  Drop your Fabric mods in the <code>mods</code> folder, and they load next to your NeoForge mods.
 </p>
 
 <p align="center">
-  <a href="https://github.com/cmdralph/Fabricated/releases"><img src="https://raw.githubusercontent.com/cmdralph/Fabricated/main/.github/assets/btn-download.png" alt="Download" height="44"></a>&nbsp;
-  <a href="#installing"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cmdralph/Fabricated/main/.github/assets/btn-book-dark.png"><img src="https://raw.githubusercontent.com/cmdralph/Fabricated/main/.github/assets/btn-book-light.png" alt="Install guide" height="44"></picture></a>&nbsp;
-  <a href="docs/COMPATIBILITY.md#support-matrix"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cmdralph/Fabricated/main/.github/assets/btn-grid-dark.png"><img src="https://raw.githubusercontent.com/cmdralph/Fabricated/main/.github/assets/btn-grid-light.png" alt="Compatibility" height="44"></picture></a>&nbsp;
-  <a href="https://github.com/cmdralph/Fabricated/issues/new?template=bug_report.yml"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cmdralph/Fabricated/main/.github/assets/btn-bug-dark.png"><img src="https://raw.githubusercontent.com/cmdralph/Fabricated/main/.github/assets/btn-bug-light.png" alt="Report a bug" height="44"></picture></a>
+  <a href="https://github.com/cmdralph/Fabricated/releases"><img src="https://raw.githubusercontent.com/cmdralph/Fabricated/main/.github/assets/btn-download.png" alt="Download" height="36"></a>&nbsp;
+  <a href="#installing"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cmdralph/Fabricated/main/.github/assets/btn-book-dark.png"><img src="https://raw.githubusercontent.com/cmdralph/Fabricated/main/.github/assets/btn-book-light.png" alt="Install guide" height="36"></picture></a>&nbsp;
+  <a href="docs/COMPATIBILITY.md#support-matrix"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cmdralph/Fabricated/main/.github/assets/btn-grid-dark.png"><img src="https://raw.githubusercontent.com/cmdralph/Fabricated/main/.github/assets/btn-grid-light.png" alt="Compatibility" height="36"></picture></a>&nbsp;
+  <a href="https://github.com/cmdralph/Fabricated/issues/new?template=bug_report.yml"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cmdralph/Fabricated/main/.github/assets/btn-bug-dark.png"><img src="https://raw.githubusercontent.com/cmdralph/Fabricated/main/.github/assets/btn-bug-light.png" alt="Report a bug" height="36"></picture></a>
 </p>
 
 <p align="center">
