@@ -3,6 +3,19 @@
 What changed, and how it was verified, newest first. What is open and what comes next is in
 [`roadmap.md`](roadmap.md); this file is the history.
 
+## 2026-12-21: chat and early blocks beside Forgified Fabric API on Forge 1.20.1 (CHAT-1, REG-15)
+
+CI's run with Forgified Fabric API found two faults in the entry below before it was merged into `forge-legacy`.
+
+- **CHAT-1** on Forge 47: Fabricated leaves ordinary chat to Forgified Fabric API's own message module, which decorates it
+  in Forge's chat event. With both, a message was decorated twice. The test takes the one answer that differs, a
+  decorator run on Forge's worker thread, as the provider's.
+- **REG-15** on Forge 47: a block or an item built before Forge's registration takes its holder from a frozen registry
+  too. The check had passed because Fabric API's registry sync, in every run but that one, holds the bootstrap's freeze
+  back; that, and not Forge, is also why it passes on Forge 52 to 67 (`roadmap.md`).
+- **Verified** (local run, 2026-12-21): the server on Forge 1.20.1 with a stand-in for the registry sync module, where
+  `early-content` failed without the fix and passes with it. Forgified Fabric API itself runs in CI alone.
+
 ## 2026-12-21: chat decorators and early registration on Forge 1.19.2 and 1.20.1 (CHAT-1, REG-15)
 
 - **CHAT-1** (P2), fixed on Forge 43 and 47, so on every version: Fabric API's `ServerMessageDecoratorEvent` runs for
