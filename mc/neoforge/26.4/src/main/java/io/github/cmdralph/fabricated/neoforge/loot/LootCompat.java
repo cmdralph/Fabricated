@@ -10,6 +10,7 @@ import net.minecraft.core.HolderGetter;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.RegistryLayer;
 import net.minecraft.server.ReloadableServerRegistries;
@@ -28,6 +29,14 @@ public final class LootCompat {
 	 */
 	static HolderLookup.Provider registries(LootTableLoadEvent event) {
 		return new GetterProvider(event.getRegistries());
+	}
+
+	/**
+	 * Names a table, which may have that name already: NeoForge takes the same name twice. Asking an unnamed table for its
+	 * name fails before 26.3.0.92 (LOOT-6).
+	 */
+	static void name(LootTable table, Identifier id) {
+		table.setLootTableId(id);
 	}
 
 	static void setHolder(LootTable table, Holder<LootTable> holder) {
