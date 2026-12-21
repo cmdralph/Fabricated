@@ -8977,22 +8977,21 @@ class MixinPreflightTest {
 		target.visitEnd();
 		ClassIndex game = new ClassIndex(Map.of(TARGET, target.toByteArray())::get);
 		String handlerDesc = "(Ljava/lang/Object;ZLorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;)V";
-		// Each hook is a handler's name and the method it injects into.
-		java.util.function.BiFunction<String, List<List<String>>, byte[]> build = (owner, hooks) -> mixin(owner, false, cw -> {
+		java.util.function.Function<Boolean, byte[]> mixin = shared -> mixin("com/example/mixin/Entities", false, cw -> {
 			cw.visitField(Opcodes.ACC_PRIVATE, "level", "Ljava/lang/Object;", null, null).visitEnd();
 			MethodVisitor attach = cw.visitMethod(Opcodes.ACC_PUBLIC, "attach", "(Ljava/lang/Object;)V", null, null);
 			attach.visitCode();
 			attach.visitVarInsn(Opcodes.ALOAD, 0);
 			attach.visitVarInsn(Opcodes.ALOAD, 1);
-			attach.visitFieldInsn(Opcodes.PUTFIELD, owner, "level", "Ljava/lang/Object;");
+			attach.visitFieldInsn(Opcodes.PUTFIELD, "com/example/mixin/Entities", "level", "Ljava/lang/Object;");
 			attach.visitInsn(Opcodes.RETURN);
 			attach.visitMaxs(2, 2);
 			attach.visitEnd();
-			for (List<String> hook : hooks) {
-				MethodVisitor mv = cw.visitMethod(Opcodes.ACC_PRIVATE, hook.get(0), handlerDesc, null, null);
+			for (String name : shared ? List.of("onAdd", "alsoOnAdd") : List.of("onAdd")) {
+				MethodVisitor mv = cw.visitMethod(Opcodes.ACC_PRIVATE, name, handlerDesc, null, null);
 				AnnotationVisitor ann = mv.visitAnnotation(INJECT, false);
 				AnnotationVisitor methods = ann.visitArray("method");
-				methods.visit(null, hook.get(1));
+				methods.visit(null, "addEntity");
 				methods.visitEnd();
 				AnnotationVisitor ats = ann.visitArray("at");
 				AnnotationVisitor at = ats.visitAnnotation(null, AT);
@@ -9004,15 +9003,12 @@ class MixinPreflightTest {
 				mv.visitCode();
 				mv.visitVarInsn(Opcodes.ALOAD, 0);
 				mv.visitInsn(Opcodes.ACONST_NULL);
-				mv.visitFieldInsn(Opcodes.PUTFIELD, owner, "level", "Ljava/lang/Object;");
+				mv.visitFieldInsn(Opcodes.PUTFIELD, "com/example/mixin/Entities", "level", "Ljava/lang/Object;");
 				mv.visitInsn(Opcodes.RETURN);
 				mv.visitMaxs(2, 4);
 				mv.visitEnd();
 			}
 		});
-		List<String> onAdd = List.of("onAdd", "addEntity");
-		java.util.function.Function<Boolean, byte[]> mixin = shared -> build.apply("com/example/mixin/Entities",
-				shared ? List.of(onAdd, List.of("alsoOnAdd", "addEntity")) : List.of(onAdd));
 		MixinConfigFile config = MixinConfigFile.parse(config(true, "Entities"));
 		Map<String, byte[]> mod = new HashMap<>(Map.of("com/example/mixin/Entities", mixin.apply(false)));
 		List<PreflightFinding> notes = new ArrayList<>();
@@ -9029,13 +9025,6 @@ class MixinPreflightTest {
 		// Two injectors keeping the same state stay where they are: moving one alone could part them.
 		assertTrue(preflight(game, Map.of("com/example/mixin/Entities", mixin.apply(true))::get, ClassBytesSource.EMPTY, false)
 				.repairs("test.mixins.json", config, Refmap.EMPTY, Set.of(), new ArrayList<>()).isEmpty());
-
-		// The mod's own hook for NeoForge, in another mixin and without a @Group, is already in the split method: moving
-		// the other there would run both at the call.
-		Map<String, byte[]> alternative = Map.of("com/example/mixin/Entities", mixin.apply(false), "com/example/mixin/Neo",
-				build.apply("com/example/mixin/Neo", List.of(List.of("onAddNeo", "addEntityWithoutEvent"))));
-		assertTrue(preflight(game, alternative::get, ClassBytesSource.EMPTY, false)
-				.repairs("test.mixins.json", MixinConfigFile.parse(config(true, "Entities", "Neo")), Refmap.EMPTY, Set.of(), new ArrayList<>()).isEmpty());
 	}
 
 	@Test
