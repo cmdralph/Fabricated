@@ -176,6 +176,11 @@ final class VanillaCalls {
 			this(owner, name, srgName, desc, null);
 		}
 
+		/** The same method as another class has it. */
+		Member of(String other) {
+			return new Member(other, name, srgName, desc, srgDesc);
+		}
+
 		String name(boolean srg) {
 			return srg && srgName != null ? srgName : name;
 		}
@@ -1204,7 +1209,8 @@ final class VanillaCalls {
 		List<MethodNode> helpers = null;
 		if (rows.stream().anyMatch(VanillaCalls::checks)) {
 			try {
-				helpers = keepsHelpers(node.name, rows.stream().anyMatch(row -> row.extension() != null && row.extension().leadsThrough()));
+				helpers = keepsHelpers(node.name, rows.stream().anyMatch(row -> row.form() != null && row.form().takesCrop()
+						|| row.extension() != null && row.extension().leadsThrough()));
 			} catch (RuntimeException e) {
 				return restored; // the check can't be copied: nothing is put back, in pre-flight's view as at load
 			}
@@ -2660,7 +2666,7 @@ final class VanillaCalls {
 			node.fields.add(new FieldNode(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC, KNOWN_CROP, "Ljava/lang/ClassValue;", null, null));
 			node.methods.add(keepsChecks(node.name, KEEPS_CROP, List.of(CROP, CROP, PLANTABLE), srg));
 			if (form == OnReceiver.FORGE_FARMLAND) node.methods.add(keepsChecks(node.name, KEEPS_STEM, List.of(STEM, STEM, STEM), srg));
-			node.methods.add(keepsChecks(node.name, KEEPS_PITCHER, List.of(PITCHER_CROP, PITCHER_CROP, PLANTABLE), srg));
+			node.methods.add(keepsPitcher(node.name, srg));
 		}
 	}
 
@@ -2832,8 +2838,8 @@ final class VanillaCalls {
 	/**
 	 * {@code private static boolean <name>(Object crop)}: {@link KeepsDefault#keepsMethods} of the crop for the checks Forge's
 	 * canSustainPlant asks of it, {@code mayPlaceOn}, {@code getPlant} and {@code getPlantType}, each as the class of
-	 * {@code bases} has it (CropBlock's, StemBlock's or PitcherCropBlock's; getPlant VegetationBlock's or BushBlock's above
-	 * them, getPlantType IPlantable's, but StemBlock's own): one answer for the class, kept as {@link #keepsDefault}'s are.
+	 * {@code bases} has it (CropBlock's or StemBlock's; getPlant VegetationBlock's or BushBlock's above them, getPlantType
+	 * IPlantable's, but StemBlock's own): one answer for the class, kept as {@link #keepsDefault}'s are.
 	 */
 	private static MethodNode keepsChecks(String owner, String name, List<String> bases, boolean srg) {
 		MethodNode method = new MethodNode(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC, name, "(Ljava/lang/Object;)Z", null, null);
@@ -2869,6 +2875,24 @@ final class VanillaCalls {
 		code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, owner, "fabricated$keepsMethods", KEEPS_METHODS, false));
 		code.add(new InsnNode(Opcodes.IRETURN));
 		method.maxStack = 12;
+		method.maxLocals = 2;
+		return method;
+	}
+
+	/**
+	 * {@link #keepsChecks} of the pitcher crop, whose class is given by its name ({@link KeepsDefault#keepsMethodsNamed}):
+	 * 1.19.2 has none, and nothing goes back in a class whose helpers name a class the game lacks ({@link #resolves}).
+	 */
+	private static MethodNode keepsPitcher(String owner, boolean srg) {
+		MethodNode method = new MethodNode(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC, KEEPS_PITCHER, "(Ljava/lang/Object;)Z", null, null);
+		InsnList code = method.instructions;
+		known(code, owner, KNOWN_CROP, "java/lang/Object");
+		askedFirst(code, owner, "java/lang/Object", parameter(), ASKED_ONE);
+		code.add(new VarInsnNode(Opcodes.ALOAD, 0));
+		kept(code, owner, List.of(MAY_PLACE_ON.of(PITCHER_CROP), PLANT.of(PITCHER_CROP), PLANT_TYPE), srg);
+		code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, owner, "fabricated$keepsMethodsNamed", KEEPS_METHODS_NAMED, false));
+		code.add(new InsnNode(Opcodes.IRETURN));
+		method.maxStack = 14;
 		method.maxLocals = 2;
 		return method;
 	}
@@ -3291,7 +3315,7 @@ final class VanillaCalls {
 	private static final String KEEPS_AND_METHOD = "(Ljava/lang/ClassValue;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Class;Ljava/lang/Class;Ljava/lang/String;"
 			+ "[Ljava/lang/Class;[Ljava/lang/Class;Ljava/lang/Class;Ljava/lang/String;[Ljava/lang/Class;)Z";
 	private static final String KEEPS_OWNER = Type.getInternalName(KeepsDefault.class);
-	/** {@link KeepsDefault}'s methods asking of classes by name, which only the rows leading through several methods need. */
+	/** {@link KeepsDefault}'s methods asking of classes by name, which only the rows leading through several methods and Forge's crops need. */
 	private static final Set<String> NAMED_KEEPS = Set.of("keepsMethodsNamed", "classNamed");
 	private static volatile byte[] keepsClass;
 
@@ -3301,7 +3325,7 @@ final class VanillaCalls {
 	 * the class's. They name only the JDK's classes. Read afresh for each class: a tree shared between threads isn't safe to
 	 * copy (ASM's {@code MethodNode.accept} resets and sets its labels' state as it goes), and translation reads classes in
 	 * parallel. The ones asking of classes by name ({@link #NAMED_KEEPS}) are copied only where {@code named}: a class whose
-	 * rows lead through several methods (the sound sets) needs them, and the others stay as they were.
+	 * rows lead through several methods (the sound sets) or ask the pitcher crop needs them, and the others stay as they were.
 	 */
 	private static List<MethodNode> keepsHelpers(String owner, boolean named) {
 		byte[] data = keepsClass;

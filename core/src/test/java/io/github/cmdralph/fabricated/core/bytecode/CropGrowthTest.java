@@ -1,8 +1,10 @@
 package io.github.cmdralph.fabricated.core.bytecode;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -10,6 +12,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -485,6 +488,25 @@ public class CropGrowthTest {
 					assertEquals(vanillas.contains(crop) ? 9 : 0, ran, form + " " + crop + " " + other);
 				}
 			}
+		}
+	}
+
+	/**
+	 * Minecraft 1.19.2 has no pitcher crop: the checks go back there too, as pre-flight reads the class and as it loads, which
+	 * leave a class as the platform has it where its rewrite names a class the game lacks.
+	 */
+	@Test
+	void theChecksGoBackWhereTheGameHasNoPitcherCrop(@TempDir Path dir) throws Exception {
+		Map<String, String> sources = sources(Form.FORGE_47);
+		assertNotNull(sources.remove("net/minecraft/world/level/block/PitcherCropBlock.java"));
+		sources.replaceAll((name, code) -> code.replace("new PitcherCropBlock(", "new BushBlock("));
+		Map<String, byte[]> platform = TestSources.compileWithLocals(dir, sources), restored = new HashMap<>(platform);
+		restored.put(CROP, VanillaSeams.over(platform::get, Set.of(), (name, failure) -> fail(name, failure)).read(CROP));
+		assertEquals(2, VanillaSeams.restoredIn(node(restored.get(CROP))).stream().map(r -> r.name()).distinct().count());
+		Map<String, byte[]> hooked = hooked(restored, Form.FORGE_47);
+		for (String crop : List.of("WHEAT", "STEM", "BUSH")) {
+			List<String> log = grow(hooked, Form.FORGE_47, crop, "FARMLAND", "FARMLAND", false);
+			assertEquals(crop.equals("BUSH") ? 0 : 9, log.stream().filter(l -> l.startsWith("farmland hooked")).count(), crop + " " + log);
 		}
 	}
 
