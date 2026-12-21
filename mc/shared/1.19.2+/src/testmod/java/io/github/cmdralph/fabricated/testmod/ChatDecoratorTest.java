@@ -31,6 +31,8 @@ public final class ChatDecoratorTest implements ModInitializer {
 	private static final String DECORATION = " [fabric]";
 	private static final String CHANGE = " [platform]";
 	private static final String SENT = "hello";
+	/** The item that fails for a Fabric decorator run on another thread than the server's; the log line before it names them. */
+	static final String OFF_THREAD = "a Fabric decorator ran off the server's thread";
 
 	/** What the platform's chat event does with the message: nothing, change it, cancel it. */
 	private enum Mode {
@@ -96,10 +98,13 @@ public final class ChatDecoratorTest implements ModInitializer {
 			if (!EVENTS.isEmpty()) platform.add("the server's own decorator ran the platform's chat event " + EVENTS.size() + " times");
 			if (!said.getString().equals(SENT + after)) (decorating ? decorated : platform).add("the server's own decorator gave '" + said.getString() + "', not '" + SENT + after + "'");
 			if (decorating && !DECORATED.equals(List.of(SENT))) decorated.add("the server's own decorator ran a Fabric decorator for " + DECORATED + ", not once");
-			if (!OTHER_THREADS.isEmpty()) decorated.add("a Fabric decorator ran off the server's thread: " + OTHER_THREADS);
+			if (!OTHER_THREADS.isEmpty()) {
+				TestMod.LOGGER.info("The Fabric decorator ran on the threads {}", OTHER_THREADS);
+				decorated.add(OFF_THREAD);
+			}
 			TestMod.report("chat platform path", platform, MODULE, Map.of());
 			if (decorating) {
-				TestMod.report("chat decorator", decorated, MODULE, Map.of());
+				TestMod.report("chat decorator", decorated, MODULE, ChatTestCompat.PROVIDERS_ANSWERS);
 			} else {
 				TestMod.LOGGER.info("FABRICATED-TEST chat decorator SKIPPED: {} isn't loaded (Fabricated passes it through from Fabric API's jar)", MODULE);
 			}

@@ -2309,7 +2309,12 @@ by the server runs (the colours, screens, key mappings and config screens by the
   loads that class right after. A data pack registry a Fabric mod makes through `DynamicRegistries` loads its entries
   from `data/<namespace>/<registry namespace>/<path>`, Forge's path and Fabric's (REG-11). With Forgified Fabric API,
   a registry a Fabric initializer builds with `FabricRegistryBuilder` joins the root registry, and one it makes through
-  `DynamicRegistries` is a data pack registry, synced, as with Fabric API's jar (PROVIDER-20, PROVIDER-21).
+  `DynamicRegistries` is a data pack registry, synced, as with Fabric API's jar (PROVIDER-20, PROVIDER-21). A block or
+  an item built and registered that early is taken too, with either and without Fabric API (REG-15).
+- **Chat decorators with Forgified Fabric API (Forge 47):** its own `fabric-message-api-v1` decorates ordinary chat, as a
+  listener of Forge's chat event, and Fabricated leaves it to it (CHAT-1). A Fabric mod's decorator runs on the worker
+  thread Forge posts that event on, and before the Forge mods that listen after it; with Fabric API's jar it runs on the
+  server's thread, after the event.
 - **Recipe slots on the network (Forge 52, 61 to 66):** an empty optional ingredient, a shaped recipe's empty slot, is sent
   as vanilla sends it, an empty item list, and read back as empty (server run; CORPUS-83). Forge's patch of vanilla's
   codec threw writing it, so with Fabric API, whose recipe sync sends the recipes Fabric mods' clients need, a shaped
