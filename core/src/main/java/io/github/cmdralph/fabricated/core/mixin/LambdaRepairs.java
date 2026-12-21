@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.BiPredicate;
 import java.util.regex.Matcher;
@@ -15,6 +16,7 @@ import io.github.cmdralph.fabricated.core.mixin.InjectionPoints.Verdict;
 import io.github.cmdralph.fabricated.core.mixin.InjectionPoints.Range;
 import io.github.cmdralph.fabricated.core.mixin.MixinPreflight.Context;
 
+import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Handle;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
@@ -139,15 +141,20 @@ final class LambdaRepairs extends PreflightPart {
 	 */
 	private MethodNode lambdaInVanillasPlace(ClassNode target, MemberRef ref) {
 		ClassNode original = vanillaClass(target.name);
-		if (original == null) return null;
+		MethodNode lambda = original == null ? null : vanillasLambda(original, ref);
+		if (lambda == null) return null;
+		return lambdaPlace(original, target, lambda, !MixinNames.LAMBDA.matcher(ref.name()).matches(), 0);
+	}
+
+	/** The one method of {@code original} that {@code ref} names, where it is a lambda's body; null otherwise. */
+	private static MethodNode vanillasLambda(ClassNode original, MemberRef ref) {
 		MethodNode lambda = null;
 		for (MethodNode m : original.methods) {
 			if (!m.name.equals(ref.name()) || ref.desc() != null && !m.desc.equals(ref.desc())) continue;
 			if (lambda != null) return null;
 			lambda = m;
 		}
-		if (lambda == null || !isLambdaBody(lambda)) return null;
-		return lambdaPlace(original, target, lambda, !MixinNames.LAMBDA.matcher(ref.name()).matches(), 0);
+		return lambda != null && isLambdaBody(lambda) ? lambda : null;
 	}
 
 	/**
@@ -157,26 +164,11 @@ final class LambdaRepairs extends PreflightPart {
 	 * vanilla's name in vanilla's place (LAMBDA-8).
 	 */
 	private MethodNode lambdaPlace(ClassNode original, ClassNode target, MethodNode lambda, boolean renamed, int depth) {
-		MethodNode creator = null;
-		for (MethodNode m : original.methods) {
-			if (!createsLambda(m, lambda)) continue;
-			if (creator != null) return null;
-			creator = m;
-		}
+		MethodNode creator = creatorOf(original, lambda);
 		if (creator == null) return null;
 		MethodNode patched = null;
 		if (!isLambdaBody(creator)) {
-			for (MethodNode m : target.methods) {
-				if (m.name.equals(creator.name) && m.desc.equals(creator.desc)) patched = m;
-			}
-			// The creating method the patch gave other parameters, and its lambda with them: the one method of its name in
-			// both classes (NeoForge 26.2's LevelRenderer.addMainPass, which also takes the model view matrix; LAMBDA-9),
-			// or the one the method with vanilla's descriptor only calls, creating no lambda itself (as NeoForge keeps one).
-			if (patched == null && onlyNamed(original, creator.name) == creator) patched = onlyNamed(target, creator.name);
-			if (patched != null && createdLambdas(target, patched).isEmpty()) {
-				MethodNode overload = OverloadRepairs.calledOverload(patched, target);
-				if (overload != null && !createdLambdas(target, overload).isEmpty()) patched = overload;
-			}
+			patched = patchedCreator(original, target, creator);
 		} else if (renamed && depth < 3) {
 			patched = lambdaPlace(original, target, creator, true, depth + 1);
 		}
@@ -201,6 +193,159 @@ final class LambdaRepairs extends PreflightPart {
 		if (sameFaces) return games.get(index).body();
 		CreatedLambda only = onlyOfInterface(games, vanillas.get(index).face());
 		return onlyOfInterface(vanillas, vanillas.get(index).face()) != null && only != null ? only.body() : null;
+	}
+
+	/** The one method of {@code owner} that creates {@code lambda}, or null when none or several do. */
+	private static MethodNode creatorOf(ClassNode owner, MethodNode lambda) {
+		MethodNode creator = null;
+		for (MethodNode m : owner.methods) {
+			if (!createsLambda(m, lambda)) continue;
+			if (creator != null) return null;
+			creator = m;
+		}
+		return creator;
+	}
+
+	/** The method of {@code target} that is vanilla's {@code creator} of {@code original}, or null. */
+	private static MethodNode patchedCreator(ClassNode original, ClassNode target, MethodNode creator) {
+		MethodNode patched = null;
+		for (MethodNode m : target.methods) {
+			if (m.name.equals(creator.name) && m.desc.equals(creator.desc)) patched = m;
+		}
+		// The creating method the patch gave other parameters, and its lambda with them: the one method of its name in
+		// both classes (NeoForge 26.2's LevelRenderer.addMainPass, which also takes the model view matrix; LAMBDA-9),
+		// or the one the method with vanilla's descriptor only calls, creating no lambda itself (as NeoForge keeps one).
+		if (patched == null && onlyNamed(original, creator.name) == creator) patched = onlyNamed(target, creator.name);
+		if (patched != null && createdLambdas(target, patched).isEmpty()) {
+			MethodNode overload = OverloadRepairs.calledOverload(patched, target);
+			if (overload != null && !createdLambdas(target, overload).isEmpty()) patched = overload;
+		}
+		return patched;
+	}
+
+	/**
+	 * The lambda of {@code target} that vanilla's {@code lambda} became, where the patch changed its code, so that no
+	 * alignment places it, and gave the lambda another number (LAMBDA-15): of the lambdas the same creating method makes
+	 * that the alignment leaves without a partner, on each side the one of its interface method and parameters, where
+	 * there is only one on each, and this build's makes all of vanilla's calls, in vanilla's order. Null otherwise, and
+	 * where vanilla's may have become something else than the one found: this build's creating method makes, for the same
+	 * interface method, a method reference vanilla's doesn't, or a lambda of parameters none of vanilla's unpaired ones
+	 * has (vanilla's, capturing one value more).
+	 */
+	private static MethodNode changedLambda(ClassNode original, ClassNode target, MethodNode lambda) {
+		MethodNode creator = creatorOf(original, lambda);
+		MethodNode patched = creator == null || isLambdaBody(creator) ? null : patchedCreator(original, target, creator);
+		if (patched == null) return null;
+		List<CreatedLambda> vanillas = createdLambdas(original, creator);
+		List<CreatedLambda> games = createdLambdas(target, patched);
+		int[] places = PatchAlignment.places(vanillas.stream().map(CreatedLambda::shape).toArray(String[]::new),
+				games.stream().map(CreatedLambda::shape).toArray(String[]::new));
+		if (places == null) return null;
+		Set<Integer> aligned = new HashSet<>();
+		CreatedLambda wanted = null;
+		for (int i = 0; i < places.length; i++) {
+			if (places[i] >= 0) aligned.add(places[i]);
+			else if (vanillas.get(i).body() == lambda) wanted = vanillas.get(i);
+		}
+		if (wanted == null) return null;
+		for (int i = 0; i < places.length; i++) {
+			if (places[i] < 0 && vanillas.get(i).body() != lambda && alike(vanillas.get(i), wanted)) return null;
+		}
+		String implemented = implemented(wanted);
+		Set<String> parameters = new HashSet<>();
+		for (int i = 0; i < places.length; i++) {
+			if (places[i] < 0) parameters.add(vanillas.get(i).body().desc);
+		}
+		MethodNode only = null;
+		for (int j = 0; j < games.size(); j++) {
+			if (aligned.contains(j) || !implemented(games.get(j)).equals(implemented)) continue;
+			if (!parameters.contains(games.get(j).body().desc)) return null;
+			if (!alike(games.get(j), wanted)) continue;
+			if (only != null) return null;
+			only = games.get(j).body();
+		}
+		if (only == null || !references(original, creator, implemented).containsAll(references(target, patched, implemented))) return null;
+		return keepsCalls(lambda, only) ? only : null;
+	}
+
+	/** The interface method a lambda implements, with the signature it takes there. */
+	private static String implemented(CreatedLambda lambda) {
+		return lambda.face().replaceFirst("^static ", "");
+	}
+
+	/** The method references {@code method} of {@code owner} makes for the interface method {@code implemented}. */
+	private static Set<String> references(ClassNode owner, MethodNode method, String implemented) {
+		Set<String> references = new HashSet<>();
+		for (AbstractInsnNode insn : method.instructions) {
+			if (!(insn instanceof InvokeDynamicInsnNode indy) || indy.bsmArgs.length < 3 || !(indy.bsmArgs[1] instanceof Handle h)
+					|| !implemented.equals(Type.getReturnType(indy.desc) + "." + indy.name + indy.bsmArgs[2])) continue;
+			boolean lambda = h.getOwner().equals(owner.name)
+					&& owner.methods.stream().anyMatch(m -> m.name.equals(h.getName()) && m.desc.equals(h.getDesc()) && isLambdaBody(m));
+			if (!lambda) references.add(h.getTag() + " " + h.getOwner() + "." + h.getName() + h.getDesc());
+		}
+		return references;
+	}
+
+	/**
+	 * Whether the values {@code vanilla} and {@code here} capture reach them in one order: no two are of one type, or both
+	 * creating methods load them from the same parameters of theirs. javac orders captured values by their first use in
+	 * the lambda, which a patch may change without changing the lambda's descriptor.
+	 */
+	private static boolean capturesInPlace(ClassNode original, ClassNode target, MethodNode vanilla, MethodNode here) {
+		MethodNode creator = creatorOf(original, vanilla);
+		MethodNode patched = patchedCreator(original, target, creator);
+		InvokeDynamicInsnNode made = creationOf(creator, vanilla);
+		Type[] captured = Type.getArgumentTypes(made.desc);
+		if (new HashSet<>(List.of(captured)).size() == captured.length) return true;
+		List<Integer> loaded = parametersLoaded(creator, made);
+		return loaded != null && creator.desc.equals(patched.desc) && loaded.equals(parametersLoaded(patched, creationOf(patched, here)));
+	}
+
+	/** The {@code invokedynamic} of {@code method} that creates {@code lambda}. */
+	private static InvokeDynamicInsnNode creationOf(MethodNode method, MethodNode lambda) {
+		for (AbstractInsnNode insn : method.instructions) {
+			if (!(insn instanceof InvokeDynamicInsnNode indy)) continue;
+			for (Object arg : indy.bsmArgs) {
+				if (arg instanceof Handle h && h.getName().equals(lambda.name) && h.getDesc().equals(lambda.desc)) return indy;
+			}
+		}
+		return null;
+	}
+
+	/** The local slots of the parameters {@code method} loads for {@code made}'s captured values, or null where others reach it. */
+	private static List<Integer> parametersLoaded(MethodNode method, InvokeDynamicInsnNode made) {
+		int parameters = (Type.getArgumentsAndReturnSizes(method.desc) >> 2) - ((method.access & Opcodes.ACC_STATIC) != 0 ? 1 : 0);
+		List<Integer> slots = new ArrayList<>();
+		AbstractInsnNode insn = made;
+		for (int i = Type.getArgumentTypes(made.desc).length; i > 0; i--) {
+			insn = insn.getPrevious();
+			if (!(insn instanceof VarInsnNode load) || load.var >= parameters) return null;
+			slots.add(load.var);
+		}
+		return slots;
+	}
+
+	/** Whether two lambdas implement the same interface method and take the same parameters, a receiver aside. */
+	private static boolean alike(CreatedLambda one, CreatedLambda other) {
+		return one.body().desc.equals(other.body().desc) && one.face().replaceFirst("^static ", "").equals(other.face().replaceFirst("^static ", ""));
+	}
+
+	/** Whether {@code here} makes every call {@code vanilla} makes, in vanilla's order (with others among them or not). */
+	private static boolean keepsCalls(MethodNode vanilla, MethodNode here) {
+		List<String> wanted = calls(vanilla);
+		int next = 0;
+		for (String call : calls(here)) {
+			if (next < wanted.size() && wanted.get(next).equals(call)) next++;
+		}
+		return next == wanted.size();
+	}
+
+	private static List<String> calls(MethodNode method) {
+		List<String> calls = new ArrayList<>();
+		for (AbstractInsnNode insn : method.instructions) {
+			if (insn instanceof MethodInsnNode call) calls.add(call.owner + "." + call.name + call.desc);
+		}
+		return calls;
 	}
 
 	/** The one method of {@code owner} named {@code name}, or null when it has none or several. */
@@ -652,9 +797,10 @@ final class LambdaRepairs extends PreflightPart {
 		return false;
 	}
 
+
 	/** The injectors at a call or field access whose handler takes only what that instruction takes and gives. */
 	private static final Set<String> CALL_SITE_INJECTORS = Set.of(MixinNames.WRAP_OPERATION, MixinNames.MODIFY_EXPRESSION_VALUE, MixinNames.REDIRECT,
-			"Lorg/spongepowered/asm/mixin/injection/ModifyArg;", "Lorg/spongepowered/asm/mixin/injection/ModifyArgs;",
+			MixinNames.MODIFY_ARG, MixinNames.MODIFY_ARGS,
 			"Lcom/llamalad7/mixinextras/injector/v2/WrapWithCondition;", "Lcom/llamalad7/mixinextras/injector/WrapWithCondition;");
 
 	/**
@@ -668,6 +814,15 @@ final class LambdaRepairs extends PreflightPart {
 	 * the method, moves only where that is the return vanilla's code makes there ({@link #cancelsAsVanilla}: Apoli's
 	 * sleep hook in {@code ServerPlayer.startSleepInBed}, whose checks NeoForge 21.1 runs in a lambda whose result its
 	 * sleep event gets; LAMBDA-13). Returns a description of each lambda added.
+	 * <p>
+	 * An injector naming a lambda of vanilla's whose name this build gives to another, which lacks the call, is pointed
+	 * instead at the lambda vanilla's became ({@link #changedLambda}): JEI's wrapper of the {@code setKey} call of
+	 * {@code KeyBindsList}'s reset button, to which NeoForge 26.2 and later add a lambda of their own before it
+	 * (LAMBDA-15). Its one selector moves where its point is a call without an ordinal, a slice or sugar, both lambdas
+	 * have it equally often, and Mixin takes the handler there: it must not be an instance handler on a static lambda, nor,
+	 * for {@code @ModifyArg}, which Mixin holds to the target's modifier, a static one on a lambda that takes {@code this}.
+	 * It stays too where the handler takes the lambda's parameters and its captured values may have changed places
+	 * ({@link #capturesInPlace}), and where the mod already hooks that lambda's call ({@link #namedByAnother}).
 	 */
 	List<String> lambdaCallRepairs(AnnotationNode injector, MethodNode handler, ClassNode target, Context ctx) {
 		List<AnnotationNode> ats = Annotations.list(Annotations.value(injector, "at"));
@@ -680,6 +835,10 @@ final class LambdaRepairs extends PreflightPart {
 				|| !(Annotations.value(at, "target") instanceof String raw)) return List.of();
 		String resolved = ctx.resolve(raw);
 		int opcode = InjectionPoints.opcodeOf(at);
+		if (point.equals("INVOKE") && cancellable == -1) {
+			List<String> moved = changedLambdaRepairs(injector, handler, target, resolved, opcode, ctx);
+			if (!moved.isEmpty()) return moved;
+		}
 		List<String> added = new ArrayList<>();
 		for (MethodNode method : PreflightAsm.selectedMethods(injector, target, ctx)) {
 			if (InjectionPoints.count(point, resolved, -1, opcode, Range.ALL, method) != 0) continue;
@@ -706,12 +865,68 @@ final class LambdaRepairs extends PreflightPart {
 		return added;
 	}
 
+	/** {@link #lambdaCallRepairs}' pointing of a selector at the lambda vanilla's became (LAMBDA-15). */
+	private List<String> changedLambdaRepairs(AnnotationNode injector, MethodNode handler, ClassNode target, String call, int opcode, Context ctx) {
+		@SuppressWarnings("unchecked")
+		List<Object> selectors = (List<Object>) Annotations.value(injector, "method");
+		if (selectors.size() != 1 || !(selectors.get(0) instanceof String raw)) return List.of();
+		MemberRef ref = MemberRef.parse(ctx.resolve(raw));
+		if (ref.fuzzy() || ref.name() == null || !MixinNames.LAMBDA.matcher(ref.name()).matches()
+				|| PreflightAsm.selectedMethods(injector, target, ctx).stream()
+						.anyMatch(m -> InjectionPoints.count("INVOKE", call, -1, opcode, Range.ALL, m) != 0)) return List.of();
+		ClassNode original = vanillaClass(target.name);
+		MethodNode lambda = original == null ? null : vanillasLambda(original, ref);
+		MethodNode here = lambda == null ? null : changedLambda(original, target, lambda);
+		if (here == null) return List.of();
+		int vanillas = InjectionPoints.count("INVOKE", call, -1, opcode, Range.ALL, lambda);
+		if (vanillas <= 0 || InjectionPoints.count("INVOKE", call, -1, opcode, Range.ALL, here) != vanillas) return List.of();
+		boolean handlerStatic = (handler.access & Opcodes.ACC_STATIC) != 0;
+		if (handlerStatic != ((here.access & Opcodes.ACC_STATIC) != 0) && (!handlerStatic || injector.desc.equals(MixinNames.MODIFY_ARG))) return List.of();
+		if (takesLambdasParameters(injector, handler, call, opcode, here) && !capturesInPlace(original, target, lambda, here)
+				|| namedByAnother(here, call, target, ctx)) return List.of();
+		selectors.set(0, here.name + here.desc);
+		return List.of("to " + MemberRef.parse(call).name() + " in vanilla's " + lambda.name + ", which this game build numbers " + here.name
+				+ " and changed, giving the name to another lambda or none: it is the one lambda of its kind there that keeps vanilla's calls,"
+				+ " and the injector is pointed at it");
+	}
+
 	/** Whether {@code method} creates {@code lambda} (its {@code invokedynamic} names the lambda's body). */
 	private static boolean createsLambda(MethodNode method, MethodNode lambda) {
-		for (AbstractInsnNode insn : method.instructions) {
-			if (!(insn instanceof InvokeDynamicInsnNode indy)) continue;
-			for (Object arg : indy.bsmArgs) {
-				if (arg instanceof Handle h && h.getName().equals(lambda.name) && h.getDesc().equals(lambda.desc)) return true;
+		return creationOf(method, lambda) != null;
+	}
+
+	/** Whether the handler takes, after what its injector gets from the {@code call} in {@code here}, parameters of the lambda's own. */
+	private static boolean takesLambdasParameters(AnnotationNode injector, MethodNode handler, String call, int opcode, MethodNode here) {
+		List<Type> taken = List.of(Type.getArgumentTypes(handler.desc));
+		if (injector.desc.equals(MixinNames.WRAP_OPERATION)) return taken.indexOf(Type.getType(MixinNames.OPERATION)) < taken.size() - 1;
+		if (injector.desc.equals(MixinNames.MODIFY_EXPRESSION_VALUE) || injector.desc.equals(MixinNames.MODIFY_ARGS)) return taken.size() > 1;
+		MethodInsnNode made = (MethodInsnNode) here.instructions.get(InjectionPoints.indexes("INVOKE", call, -1, opcode, Range.ALL, here).get(0));
+		return taken.size() > Type.getArgumentTypes(made.desc).length + (made.getOpcode() == Opcodes.INVOKESTATIC ? 0 : 1);
+	}
+
+	/**
+	 * Whether another injector of the mod already names {@code lambda} of {@code target} at the {@code call}: the mod has
+	 * one of its own for this build's lambda (a hook for each of two builds), so that both would end on it.
+	 */
+	private boolean namedByAnother(MethodNode lambda, String call, ClassNode target, Context ctx) {
+		String mixin = ctx.mixinDotted().replace('.', '/');
+		MemberRef called = MemberRef.parse(call);
+		Set<String> names = new HashSet<>(classes.ownClasses);
+		names.add(mixin);
+		for (String name : names) {
+			ClassNode node = modClasses.readNode(name, ClassReader.SKIP_CODE);
+			if (node == null || !PhaseHooks.gameTargets(node).contains(target.name)) continue;
+			for (MethodNode method : node.methods) {
+				for (AnnotationNode injector : Annotations.all(method)) {
+					if (!(Annotations.value(injector, "method") instanceof List<?> selectors)) continue;
+					boolean named = selectors.stream()
+							.anyMatch(s -> MemberRef.parse(ctx.refmap().resolve(name, String.valueOf(s))).matchesMethod(lambda.name, lambda.desc));
+					if (named && Annotations.list(Annotations.value(injector, "at")).stream().anyMatch(at -> {
+						if (!InjectionPoints.pointOf(at).equals("INVOKE") || !(Annotations.value(at, "target") instanceof String raw)) return false;
+						MemberRef ref = MemberRef.parse(ctx.refmap().resolve(name, raw));
+						return Objects.equals(ref.name(), called.name()) && Objects.equals(ref.desc(), called.desc());
+					})) return true;
+				}
 			}
 		}
 		return false;
