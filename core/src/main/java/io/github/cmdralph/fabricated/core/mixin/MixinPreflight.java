@@ -300,6 +300,8 @@ public final class MixinPreflight extends PreflightPart {
 		boolean hasPlugin = config.plugin() != null && !config.plugin().isBlank();
 		Map<String, Optional<ClassNode>> modClassCache = new HashMap<>();
 		List<Sharer> checked = new ArrayList<>(), skipped = new ArrayList<>();
+		List<String> mixinNames = config.mixinsFor(clientSide).stream().map(config::internalName).toList();
+		PhaseHooks phaseHooks = new PhaseHooks(classes);
 		for (String mixin : config.mixinsFor(clientSide)) {
 			String internal = config.internalName(mixin);
 			if (skip.contains(mixin)) {
@@ -321,13 +323,22 @@ public final class MixinPreflight extends PreflightPart {
 			int from = out.size();
 			if (restrictsInitialisers) checkInitialiser(code != null ? code : modClasses.readNode(internal, ClassReader.SKIP_FRAMES), ctx);
 			checkMixin(node, ctx);
-			ctx.leaveOutStateGroups(from);
-			if (PhaseHooks.leaveOut(ctx, from, config.mixinsFor(clientSide).stream().map(config::internalName).toList(), () -> code != null ? code
-					: modClasses.readNode(internal, ClassReader.SKIP_FRAMES), n -> modClass(n, modClassCache))) ctx.leaveOutStateGroups(from);
-			leaveOutSharers(out, from, configName, ctx.mixinDotted(), shares(node));
+			// What one grouping takes may be what another groups by (IRIS-3), so they run until none adds an injector.
+			long gone;
+			do {
+				gone = leftOutCount(out);
+				ctx.leaveOutStateGroups(from);
+				phaseHooks.leaveOut(ctx, from, internal, mixinNames);
+				leaveOutSharers(out, from, configName, ctx.mixinDotted(), shares(node));
+				ctx.leaveOutThreadLocalSharers(from, node, () -> threadLocalShares(code != null ? code : modClasses.readNode(internal, ClassReader.SKIP_FRAMES),
+						modClassCache));
+			} while (gone != leftOutCount(out));
+			// A second round says again why an injector stays.
+			List<PreflightFinding> found = out.subList(from, out.size());
+			List<PreflightFinding> once = found.stream().distinct().toList();
+			found.clear();
+			out.addAll(once);
 			checked.addAll(sharers(configName, internal, node, refmap));
-			ctx.leaveOutThreadLocalSharers(from, node, () -> threadLocalShares(code != null ? code : modClasses.readNode(internal, ClassReader.SKIP_FRAMES),
-					modClassCache));
 			// Last, so no grouping takes these readers' groups with them (SEAM-2).
 			ctx.leaveOutReadersOfSkippedCaptures(from, code, shares(node), () -> threadLocalShares(code != null ? code
 					: modClasses.readNode(internal, ClassReader.SKIP_FRAMES), modClassCache));
@@ -344,6 +355,10 @@ public final class MixinPreflight extends PreflightPart {
 					+ ") that may disable mixins at runtime, so an injector that would crash the game is left out instead of disabling the mod.", ""));
 		}
 		return out;
+	}
+
+	private static long leftOutCount(List<PreflightFinding> findings) {
+		return findings.stream().filter(f -> f.severity() == Severity.LEFT_OUT).count();
 	}
 
 	/**
