@@ -96,21 +96,25 @@ class KnownLimitsTest {
 	}
 
 	/**
-	 * SEAM-12: on Forge, pre-flight's note of a hook of vanilla's farmland check in a crop's growth speed, which goes back for
-	 * the CropBlocks keeping their checks, names the stems and the pitcher crop it doesn't run for; by Mojang's names and
-	 * Forge 47's. Not NeoForge's note (its condition is the soil's, every plant's), nor the moisture check's (any plant's on
-	 * farmland), nor the note of a class a native mixin keeps, nor a hook left out with that message.
+	 * SEAM-12: on Forge 64 to 67, pre-flight's note of a hook of vanilla's farmland check in a crop's growth speed, which goes
+	 * back for the CropBlocks and the pitcher crop, names the stems it doesn't run for. Up to 61 it goes back for stems too, so
+	 * those notes name nothing. Not NeoForge's note (its condition is the soil's, every plant's), nor the moisture check's (any
+	 * plant's on farmland), nor the note of a class a native mixin keeps, nor a hook left out with that message.
 	 */
 	@Test
-	void aHookOfVanillasFarmlandCheckOnForgeNamesTheStemsAndThePitcherCrop() {
-		String forge = "@ModifyVariable capture hooks BlockState.is(Lnet/minecraft/world/level/block/Block;)Z in getGrowthSpeed, vanilla's call Forge's CropBlock"
+	void aHookOfVanillasFarmlandCheckOnForge26NamesTheStems() {
+		String note = "@ModifyVariable capture hooks BlockState.is(Lnet/minecraft/tags/TagKey;)Z in getGrowthSpeed, vanilla's call Forge's CropBlock"
 				+ " makes through the soil state's canSustainPlant(level, pos, facing, plantable) instead; Fabricated puts it back there for the soils"
-				+ " keeping that method's default (SEAM-12)";
-		for (String message : List.of(forge, forge.replace("BlockState.is(", "BlockState.m_60713_(").replace("in getGrowthSpeed,", "in m_52272_,"))) {
-			String limit = KnownLimits.ofFinding("Forge", new PreflightFinding(Severity.INFO, "balm.mixins.json", "net.blay09.mods.balm.mixin.FabricCropBlockMixin",
-					message, "", "capture()V"));
-			assertTrue(limit != null && limit.contains("a stem's growth and, from Minecraft 1.20, the pitcher crop's") && limit.endsWith("(SEAM-12)"),
-					message + ": " + limit);
+				+ " keeping that method's default, so the hook applies to them, and a soil overriding it is asked as the platform has it, without the hook";
+		String forge = note + ", as is a farmland block not tagged #minecraft:grows_crops, which Forge counts as farmland (SEAM-12)";
+		String limit = KnownLimits.ofFinding("Forge", new PreflightFinding(Severity.INFO, "balm.mixins.json", "net.blay09.mods.balm.mixin.FabricCropBlockMixin",
+				forge, "", "capture()V"));
+		assertTrue(limit != null && limit.contains("melon and pumpkin stems") && limit.endsWith("(SEAM-12)"), limit);
+		String upTo61 = note.replace("BlockState.is(Lnet/minecraft/tags/TagKey;)Z", "BlockState.is(Lnet/minecraft/world/level/block/Block;)Z")
+				+ ", as is every soil of a block that is no CropBlock (SEAM-12)";
+		for (String message : List.of(upTo61, upTo61.replace("BlockState.is(", "BlockState.m_60713_(").replace("in getGrowthSpeed,", "in m_52272_,"))) {
+			assertNull(KnownLimits.ofFinding("Forge", new PreflightFinding(Severity.INFO, "balm.mixins.json", "net.blay09.mods.balm.mixin.FabricCropBlockMixin",
+					message, "", "capture()V")), message);
 		}
 		// Not the note of a class a native mod's mixin keeps as Forge has it, where the hook runs for no crop.
 		String kept = "@ModifyVariable capture hooks BlockState.is(Lnet/minecraft/world/level/block/Block;)Z in getGrowthSpeed, vanilla's call Forge's CropBlock"
