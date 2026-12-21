@@ -118,14 +118,16 @@ from an empty Gradle home.
 2. A real dedicated server with the test mods (every check gates), with the official Fabric API jar, with stand-ins
    for the mods Fabricated shares a game with, refusing Sinytra Connector and a second Fabricated jar, and leaving out a
    mixin that failed as Mixin applied it, with the diagnostics block naming it in the log, the crash report and the
-   next report.
+   next report; and Fabricated alone, no test mod and no other mod, which starts with discovery finding nothing
+   (`server-alone`, CI-20).
 3. A real client, started headlessly with HeadlessMC, that joins a singleplayer world with the test mods, then with
    Fabric API and the renderer API test mod: Fabric block models drawn in chunk sections (also inside a vanilla
    multipart model), as moving blocks and with the breaking overlay, Fabric's and the platform's model formats, and
    Fabric API's client modules (gates).
 4. Other people's mods: on NeoForge Sodium and Iris, Continuity and the recipe viewers' plugins on every run; with
-   `extended`, the difficult mods' Fabric builds on every platform (gates, CI-1), and the mod corpora and the newest
-   loader build (informational).
+   `extended`, the difficult mods' Fabric builds on every platform (gates, CI-1), and the mod corpora and the test
+   mods on the newest and on the oldest loader build the jar accepts (`server-newest`, `server-oldest`, CI-20;
+   informational).
 
 ## Architecture
 
