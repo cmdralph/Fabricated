@@ -17,12 +17,12 @@
 package net.fabricmc.fabric.mixin.biome;
 
 import java.util.Set;
-import java.util.function.Supplier;
+
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
 
 import net.minecraft.core.Holder;
 import net.minecraft.world.level.biome.Biome;
@@ -30,9 +30,12 @@ import net.minecraft.world.level.biome.BiomeSource;
 
 @Mixin(BiomeSource.class)
 public class BiomeSourceMixin {
-	@Redirect(method = "possibleBiomes", at = @At(value = "INVOKE", target = "Ljava/util/function/Supplier;get()Ljava/lang/Object;"))
-	private Object getBiomes(Supplier<Set<Holder<Biome>>> instance) {
-		return modifyBiomeSet(instance.get());
+	// Fabricated: upstream's is a @Redirect, whose at this Mixin's compiler writes as an array. MixinExtras before 0.5.5, which
+	// NeoForge 26.x had until October 2026, reads it as one annotation and stops the game (MIXEXT-5).
+	@SuppressWarnings("unchecked")
+	@ModifyExpressionValue(method = "possibleBiomes", at = @At(value = "INVOKE", target = "Ljava/util/function/Supplier;get()Ljava/lang/Object;"))
+	private Object getBiomes(Object biomes) {
+		return modifyBiomeSet((Set<Holder<Biome>>) biomes);
 	}
 
 	@Unique

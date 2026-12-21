@@ -100,9 +100,9 @@ Test-mod configs (not shipped):
   `transfer.CrafterBlockMixin` and `index = 4` in `transfer.BucketItemMixin`, both 1.21.1's and 1.21.11's
   (`mc/neoforge/common121`; 26.x captures by name), and `@Local(argsOnly = true, ordinal = 0)` and `ordinal = 1` in
   1.21.11's `client.ModelManagerSpriteGetterMixin`.
-- **`@Redirect`:** `BiomeSourceMixin` (`possibleBiomes`, upstream's) in every version's `fabricated-biome.mixins.json`
-  (1.21.1's own copy, the others `mc/neoforge/common12111`'s), and 1.21.1's `transfer.SimpleInventoryMixin`
-  (`setItem`'s `setChanged`).
+- **`@Redirect`:** only on 1.21.1: `BiomeSourceMixin` (`possibleBiomes`, upstream's) and `transfer.SimpleInventoryMixin`
+  (`setItem`'s `setChanged`). Don't add one on 26.x: compiled against its Mixin, its `at` is an array, which MixinExtras
+  before 0.5.5 can't read, and the game stops on NeoForge builds before October 2026 (MIXEXT-5).
   **`@Overwrite`, `@ModifyConstant`, `@ModifyArgs`:** none. `expect = 0`: none. `allow = 1`:
   `transfer.DropperBlockMixin.hookDispense` (upstream; 26.3 and before, 26.4 has `transfer.InsertIntoContainerDispenseBehaviorMixin`, a `@WrapMethod`) and 1.21.1's `client.particle.BlockDustParticleMixin`.
 - **Anonymous-class target:** `NetherBiomePresetMixin`, in every version's biome config (1.21.1's own copy, the others
@@ -431,7 +431,7 @@ Versions: 1.21.11 · package `net.fabricmc.fabric.mixin.biome` · required=true 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
 | mixins | BiomeAccessor | 1.21.11 (1.21.11) | n.m.world.level.biome.Biome | @Accessor → fabricated$setAttributes | "attributes" |  | — | default |
-| mixins | BiomeSourceMixin | common12111 (1.21.11,26.1.2,26.2,26.3,26.4) | n.m.world.level.biome.BiomeSource | @Redirect → getBiomes; adds method modifyBiomeSet (@Unique, overridden by TheEndBiomeSourceMixin) | "possibleBiomes" | INVOKE `L…/Supplier;get()L…/Object;` | — | default |
+| mixins | BiomeSourceMixin | common12111 (1.21.11,26.1.2,26.2,26.3,26.4) | n.m.world.level.biome.BiomeSource | @ModifyExpressionValue → getBiomes; adds method modifyBiomeSet (@Unique, overridden by TheEndBiomeSourceMixin) | "possibleBiomes" | INVOKE `L…/Supplier;get()L…/Object;` | — | default |
 | mixins | BiomeSpecialEffectsBuilderAccessor | 1.21.11 (1.21.11) | n.m.world.level.biome.BiomeSpecialEffects$Builder | @Accessor → fabricated$setFoliageColorOverride | "foliageColorOverride" |  | — | default |
 | mixins | BiomeSpecialEffectsBuilderAccessor | 1.21.11 (1.21.11) | n.m.world.level.biome.BiomeSpecialEffects$Builder | @Accessor → fabricated$setDryFoliageColorOverride | "dryFoliageColorOverride" |  | — | default |
 | mixins | BiomeSpecialEffectsBuilderAccessor | 1.21.11 (1.21.11) | n.m.world.level.biome.BiomeSpecialEffects$Builder | @Accessor → fabricated$setGrassColorOverride | "grassColorOverride" |  | — | default |
@@ -743,7 +743,7 @@ Versions: 26.3 · package `net.fabricmc.fabric.mixin.biome` · required=true · 
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
-| mixins | BiomeSourceMixin | common12111 (1.21.11,26.1.2,26.2,26.3,26.4) | n.m.world.level.biome.BiomeSource | @Redirect → getBiomes; adds method modifyBiomeSet (@Unique, overridden by TheEndBiomeSourceMixin) | "possibleBiomes" | INVOKE `L…/Supplier;get()L…/Object;` | — | default |
+| mixins | BiomeSourceMixin | common12111 (1.21.11,26.1.2,26.2,26.3,26.4) | n.m.world.level.biome.BiomeSource | @ModifyExpressionValue → getBiomes; adds method modifyBiomeSet (@Unique, overridden by TheEndBiomeSourceMixin) | "possibleBiomes" | INVOKE `L…/Supplier;get()L…/Object;` | — | default |
 | mixins | ClimateSamplerMixin | common263 (26.3,26.4) | n.m.world.level.biome.Climate$Sampler | no injectors; implements MultiNoiseSamplerHooks; adds methods fabric_setSeed, fabric_getSeed, fabric_getEndBiomesSampler; @Unique fields seed, endBiomesSampler |  |  |  |  |
 | mixins | MultiNoiseBiomeSourceMixin | common (1.21.1,1.21.11,26.1.2,26.2,26.3,26.4) | n.m.world.level.biome.MultiNoiseBiomeSource | no injectors; implements BiomeSourceAccess; adds methods fabric_setModifyBiomeEntries, fabric_shouldModifyBiomeEntries; @Unique fields modifyBiomeEntries |  |  |  |  |
 | mixins | NetherBiomePresetMixin | common12111 (1.21.11,26.1.2,26.2,26.3,26.4) | n.m.world.level.biome.MultiNoiseBiomeSourceParameterList$Preset$1 (`targets`) | @Inject → apply | "apply" | RETURN cancellable=true | — | default |
@@ -799,7 +799,7 @@ Versions: 26.4 · package `net.fabricmc.fabric.mixin.biome` · required=true · 
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
-| mixins | BiomeSourceMixin | common12111 (1.21.11,26.1.2,26.2,26.3,26.4) | n.m.world.level.biome.BiomeSource | @Redirect → getBiomes; adds method modifyBiomeSet (@Unique, overridden by TheEndBiomeSourceMixin) | "possibleBiomes" | INVOKE `L…/Supplier;get()L…/Object;` | — | default |
+| mixins | BiomeSourceMixin | common12111 (1.21.11,26.1.2,26.2,26.3,26.4) | n.m.world.level.biome.BiomeSource | @ModifyExpressionValue → getBiomes; adds method modifyBiomeSet (@Unique, overridden by TheEndBiomeSourceMixin) | "possibleBiomes" | INVOKE `L…/Supplier;get()L…/Object;` | — | default |
 | mixins | ClimateSamplerMixin | common263 (26.3,26.4) | n.m.world.level.biome.Climate$Sampler | no injectors; implements MultiNoiseSamplerHooks; adds methods fabric_setSeed, fabric_getSeed, fabric_getEndBiomesSampler; @Unique fields seed, endBiomesSampler |  |  |  |  |
 | mixins | MultiNoiseBiomeSourceMixin | common (1.21.1,1.21.11,26.1.2,26.2,26.3,26.4) | n.m.world.level.biome.MultiNoiseBiomeSource | no injectors; implements BiomeSourceAccess; adds methods fabric_setModifyBiomeEntries, fabric_shouldModifyBiomeEntries; @Unique fields modifyBiomeEntries |  |  |  |  |
 | mixins | NetherBiomePresetMixin | common12111 (1.21.11,26.1.2,26.2,26.3,26.4) | n.m.world.level.biome.MultiNoiseBiomeSourceParameterList$Preset$1 (`targets`) | @Inject → apply | "apply" | RETURN cancellable=true | — | default |
@@ -1137,7 +1137,7 @@ Versions: 26.1.2, 26.2 · package `net.fabricmc.fabric.mixin.biome` · required=
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
 | mixins | BiomeAccessor | common26early (26.1.2,26.2) | n.m.world.level.biome.Biome | @Accessor → fabricated$setAttributes | "attributes" |  | — | default |
-| mixins | BiomeSourceMixin | common12111 (1.21.11,26.1.2,26.2,26.3,26.4) | n.m.world.level.biome.BiomeSource | @Redirect → getBiomes; adds method modifyBiomeSet (@Unique, overridden by TheEndBiomeSourceMixin) | "possibleBiomes" | INVOKE `L…/Supplier;get()L…/Object;` | — | default |
+| mixins | BiomeSourceMixin | common12111 (1.21.11,26.1.2,26.2,26.3,26.4) | n.m.world.level.biome.BiomeSource | @ModifyExpressionValue → getBiomes; adds method modifyBiomeSet (@Unique, overridden by TheEndBiomeSourceMixin) | "possibleBiomes" | INVOKE `L…/Supplier;get()L…/Object;` | — | default |
 | mixins | BiomeSpecialEffectsBuilderAccessor | common26early (26.1.2,26.2) | n.m.world.level.biome.BiomeSpecialEffects$Builder | @Accessor → fabricated$setFoliageColorOverride | "foliageColorOverride" |  | — | default |
 | mixins | BiomeSpecialEffectsBuilderAccessor | common26early (26.1.2,26.2) | n.m.world.level.biome.BiomeSpecialEffects$Builder | @Accessor → fabricated$setDryFoliageColorOverride | "dryFoliageColorOverride" |  | — | default |
 | mixins | BiomeSpecialEffectsBuilderAccessor | common26early (26.1.2,26.2) | n.m.world.level.biome.BiomeSpecialEffects$Builder | @Accessor → fabricated$setGrassColorOverride | "grassColorOverride" |  | — | default |
