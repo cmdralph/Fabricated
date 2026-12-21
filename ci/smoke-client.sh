@@ -9,10 +9,10 @@
 # Settings: SMOKE_RUN, the run of ci/runs.tsv it is (client); SMOKE_TESTMODS=none; SMOKE_TIMEOUT; SMOKE_EXIT_TIMEOUT;
 # SMOKE_SEED, a directory copied into the game directory first, as an earlier launch left it; SMOKE_RESOURCE_PACKS,
 # resource packs selected from the start (a JSON list's items: '"continuity:default"'); SMOKE_SHADERS=1, a minimal
-# shader pack for Iris, enabled; SMOKE_JVM_ARGS, more of the game's JVM options (system properties, separated by spaces);
-# SMOKE_CLOSE_SCREENS=1, mc-runtime-test closes any screen open in the world instead of waiting for it to close (a mod's
-# screen asking the player to choose), and the screens closed are named (smoke-lib.sh's client_jvm_args);
-# SMOKE_INSTALL_ONLY, SMOKE_ON_ENTRYPOINT_FAILURE, SMOKE_LOG_LEVEL, FABRICATED_MODS and SMOKE_SUMMARY as for the server.
+# shader pack for Iris, enabled; SMOKE_CLOSE_SCREENS=1, mc-runtime-test closes any screen open in the world instead of
+# waiting for it to close (a mod's screen asking the player to choose), and the screens closed are named (smoke-lib.sh's
+# client_jvm_args); SMOKE_INSTALL_ONLY, SMOKE_ON_ENTRYPOINT_FAILURE, SMOKE_LOG_LEVEL, FABRICATED_MODS and SMOKE_SUMMARY as
+# for the server.
 # Exit status: check-log.py's.
 # Expects: the build's jar and test mods, JAVA_HOME pointing at the game's Java, and xvfb-run on the PATH.
 set -euo pipefail
