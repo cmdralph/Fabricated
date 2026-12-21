@@ -9,8 +9,10 @@
 # Settings: SMOKE_RUN, the run of ci/runs.tsv it is (client); SMOKE_TESTMODS=none; SMOKE_TIMEOUT; SMOKE_EXIT_TIMEOUT;
 # SMOKE_SEED, a directory copied into the game directory first, as an earlier launch left it; SMOKE_RESOURCE_PACKS,
 # resource packs selected from the start (a JSON list's items: '"continuity:default"'); SMOKE_SHADERS=1, a minimal
-# shader pack for Iris, enabled; SMOKE_INSTALL_ONLY, SMOKE_ON_ENTRYPOINT_FAILURE, SMOKE_LOG_LEVEL, FABRICATED_MODS and
-# SMOKE_SUMMARY as for the server.
+# shader pack for Iris, enabled; SMOKE_CLOSE_SCREENS=1, mc-runtime-test closes any screen open in the world instead of
+# waiting for it to close (a mod's screen asking the player to choose), and the screens closed are named (smoke-lib.sh's
+# client_jvm_args); SMOKE_INSTALL_ONLY, SMOKE_ON_ENTRYPOINT_FAILURE, SMOKE_LOG_LEVEL, FABRICATED_MODS and SMOKE_SUMMARY as
+# for the server.
 # Exit status: check-log.py's.
 # Expects: the build's jar and test mods, JAVA_HOME pointing at the game's Java, and xvfb-run on the PATH.
 set -euo pipefail
@@ -123,7 +125,7 @@ for attempt in 1 2; do
 	# whose GLX visual request Xvfb can't match; EGL (Mesa's software renderer) works there, so SDL is told to use it.
 	export SDL_VIDEO_FORCE_EGL=1 SDL_VIDEO_X11_FORCE_EGL=1
 	timeout "$timeout_seconds" xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render -noreset" java -Dhmc.check.xvfb=true -jar hmc.jar \
-		--command launch "$client_launch_id" -regex --jvm "-Djava.awt.headless=true -DMcRuntimeGameTest=false" \
+		--command launch "$client_launch_id" -regex --jvm "$(client_jvm_args)" \
 		> client.out 2>&1 &
 	client_pid=$!
 	dumped=0
@@ -225,6 +227,7 @@ if [ -f thread-dump.txt ]; then
 	show_thread_dumps thread-dump.txt thread-dump-outside.txt
 	echo "::endgroup::"
 fi
+if [ -n "${SMOKE_CLOSE_SCREENS:-}" ]; then report_closed_screens "$log"; fi
 echo "::group::How the client left its world"
 grep -h -E "Successfully finished|Stopping!|[Dd]isconnect|Saving and pausing|left the game" "$log" 2>/dev/null | tail -n 8 | cut -c1-300 || true
 echo "::endgroup::"
