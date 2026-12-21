@@ -34,10 +34,12 @@ import org.objectweb.asm.tree.VarInsnNode;
  * it cast to a subtype (LOCAL-6): a build recompiled from decompiled code tests {@code foo() instanceof C c} on the value
  * itself, where vanilla's keeps it in a local of its type too, and reuses its slot.
  *
- * <p>The value is vanilla's local's there when vanilla stores that local once, straight from a call each method makes
- * once, on parameters neither stores into; when the platform's method stores the call's result, casts it from that slot
- * before anything else is stored there, and keeps the cast in a local; and when every path to the injection point goes
- * through that cast, with no new result of the call and no other store into the cast's local since.
+ * <p>The value is vanilla's local's there when the local's table entry there follows a store straight from a call each
+ * method makes once, on parameters neither stores into, and every path of vanilla's method to the point goes through
+ * that store with no other into the local's slot since; when the platform's method stores the call's result, casts it
+ * from that slot before anything else is stored there, and keeps the cast in a local; and when every path to the
+ * injection point goes through that cast, with no other store into the cast's local since. A new result of the call
+ * needs no check of its own: a path taking one round the cast would let the first result round it too.
  */
 final class CastLocals {
 	private CastLocals() {
@@ -71,19 +73,18 @@ final class CastLocals {
 		for (int i = 0; i < patched.instructions.size(); i++) {
 			if (!(patched.instructions.get(i) instanceof TypeInsnNode cast) || cast.getOpcode() != Opcodes.CHECKCAST) continue;
 			Type held = Type.getObjectType(cast.desc);
-			if (held.equals(type) || held.getSort() != Type.OBJECT || !classes.isSubtype(cast.desc, type.getInternalName())) continue;
+			if (!classes.isSubtype(cast.desc, type.getInternalName())) continue;
 			int load = previous(patched, i, targets);
 			int kept = next(patched, i, targets);
 			if (load < 0 || kept < 0 || !(patched.instructions.get(load) instanceof VarInsnNode from) || from.getOpcode() != Opcodes.ALOAD
 					|| from.var != slot || patched.instructions.get(kept).getOpcode() != Opcodes.ASTORE) continue;
 			int local = ((VarInsnNode) patched.instructions.get(kept)).var;
-			if (!everyPath(patched, load, store, at -> at != store && stores(patched.instructions.get(at), slot))) continue;
+			if (!everyPath(patched, load, store, at -> stores(patched.instructions.get(at), slot))) continue;
 			boolean at = true;
 			for (int point : points) {
 				at &= onlyLocalAt(patched, point, held.getDescriptor()) == local
 						&& MixinPreflight.tableLocalAt(held, -1, point, classes.keepsLocalsPastScope, generated) == 1
-						// A new result of the call makes the cast's local the old one's.
-						&& everyPath(patched, point, kept, other -> other == store || other != kept && stores(patched.instructions.get(other), local));
+						&& everyPath(patched, point, kept, other -> stores(patched.instructions.get(other), local));
 			}
 			if (at) return held;
 		}
@@ -103,14 +104,16 @@ final class CastLocals {
 			if (here.size() != 1 || local != null && local != here.get(0)) return null;
 			local = here.get(0);
 		}
-		if (local == null || local.index < OverloadRepairs.firstLocalSlot(vanilla)) return null;
+		if (local == null) return null;
+		int slot = local.index;
 		int store = LocalRepairs.storeBefore(vanilla, local);
-		if (store < 0 || !(vanilla.instructions.get(store) instanceof VarInsnNode var) || var.getOpcode() != Opcodes.ASTORE || var.var != local.index) return null;
-		for (int i = vanilla.instructions.indexOf(local.start); i < vanilla.instructions.indexOf(local.end); i++) {
-			if (stores(vanilla.instructions.get(i), local.index)) return null;
+		if (store < 0 || !(vanilla.instructions.get(store) instanceof VarInsnNode var) || var.getOpcode() != Opcodes.ASTORE || var.var != slot) return null;
+		for (int point : points) {
+			// Another branch may have stored the local, its range in the table ending before the point's starts.
+			if (!everyPath(vanilla, point, store, at -> stores(vanilla.instructions.get(at), slot))) return null;
 		}
 		int made = previous(vanilla, store, jumpTargets(vanilla));
-		if (made < 0 || !(vanilla.instructions.get(made) instanceof MethodInsnNode call) || call.name.equals("<init>")) return null;
+		if (made < 0 || !(vanilla.instructions.get(made) instanceof MethodInsnNode call)) return null;
 		return onlyCall(vanilla, call) == made ? call : null;
 	}
 
@@ -139,14 +142,14 @@ final class CastLocals {
 			vanillaCall = previous(vanilla, vanillaCall, vanillaTargets);
 			patchedCall = previous(patched, patchedCall, patchedTargets);
 			if (vanillaCall < 0 || patchedCall < 0 || !(vanilla.instructions.get(vanillaCall) instanceof VarInsnNode a)
-					|| !(patched.instructions.get(patchedCall) instanceof VarInsnNode b) || a.getOpcode() != b.getOpcode() || a.var != b.var
-					|| a.getOpcode() > Opcodes.ALOAD || !unchangedParameter(vanilla, a.var) || !unchangedParameter(patched, b.var)) return false;
+					|| !(patched.instructions.get(patchedCall) instanceof VarInsnNode b) || a.var != b.var
+					|| !unchangedParameter(vanilla, a.var) || !unchangedParameter(patched, b.var)) return false;
 		}
 		return true;
 	}
 
+	/** Whether nothing stores into the slot: one loaded all the same is a parameter's, or {@code this}. */
 	private static boolean unchangedParameter(MethodNode method, int slot) {
-		if (slot >= OverloadRepairs.firstLocalSlot(method)) return false;
 		for (AbstractInsnNode insn : method.instructions) {
 			if (stores(insn, slot)) return false;
 		}
@@ -213,8 +216,8 @@ final class CastLocals {
 
 	/**
 	 * Whether every path from the method's start to the instruction at {@code target} goes through the one at {@code set},
-	 * with no instruction {@code undoes} names since; a handler is reached from each instruction of its block, as that
-	 * instruction found things.
+	 * with no instruction {@code undoes} names since, the one at {@code set} apart; a handler is reached from each
+	 * instruction of its block, as that instruction found things.
 	 */
 	private static boolean everyPath(MethodNode method, int target, int set, IntPredicate undoes) {
 		boolean[][] seen = new boolean[2][method.instructions.size()];
@@ -244,8 +247,9 @@ final class CastLocals {
 
 	/**
 	 * Gives the handler's parameter at {@code index} the type {@code held}, a subtype of the one it has, so its
-	 * {@code @Local} takes the local of that type; false, changing nothing, where the handler stores into the parameter, or
-	 * the mixin itself calls the handler or has a method of the new descriptor already.
+	 * {@code @Local} takes the local of that type; false, changing nothing, where the handler stores into the parameter,
+	 * the mixin itself calls the handler or has a method of the new descriptor already, or another class of the mod names
+	 * the mixin, which may call the handler as compiled.
 	 */
 	static boolean retype(MethodNode handler, int index, Type held, Context ctx, PreflightClasses classes) {
 		Type[] params = Type.getArgumentTypes(handler.desc);
@@ -256,7 +260,7 @@ final class CastLocals {
 		params[index] = held;
 		String desc = Type.getMethodDescriptor(Type.getReturnType(handler.desc), params);
 		ClassNode mixin = classes.modClasses.readNode(ctx.mixinDotted().replace('.', '/'), 0);
-		if (mixin == null) return false;
+		if (mixin == null || classes.classNaming(mixin.name) != null) return false;
 		for (MethodNode method : mixin.methods) {
 			if (method.name.equals(handler.name) && method.desc.equals(desc)) return false;
 			for (AbstractInsnNode insn : method.instructions) {
