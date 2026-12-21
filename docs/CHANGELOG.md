@@ -3,6 +3,14 @@
 What changed, and how it was verified, newest first. What is open and what comes next is in
 [`roadmap.md`](roadmap.md); this file is the history.
 
+## 2026-12-21: NeoForge 1.21.1's jar asks for 21.1.186 (LOOT-5)
+
+- **LOOT-5** (P1): on NeoForge 21.1.1 to 21.1.185 a Fabric mod using the loot API stopped the server, or a client's
+  world, from loading, as those builds lack what it asks NeoForge for. The 1.21.1 jar now asks for 21.1.186 (June 2025)
+  or later, so NeoForge names the version to install.
+- **Verified** (local runs): `server`, `server-fapi`, `server-alone` and `server-oldest` on NeoForge 1.21.1 with no check
+  failing, `server-oldest` on 21.1.186; 21.1.185 refuses to start, naming the version it needs.
+
 ## 2026-12-21: WorldWeaver on NeoForge, chat decorators, payload sizes, old library copies and older NeoForge builds (REG-15, CHAT-1, NET-17, CACHE-5, CI-20, MIXEXT-5, LOOT-6, LOADER-8)
 
 - **REG-15** (P0 with WorldWeaver 26.302 on 26.3, so with BetterEnd and BetterNether), fixed on every NeoForge version: a
