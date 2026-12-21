@@ -97,13 +97,15 @@ install_runtime_test() {
 	}
 }
 
-# client_jvm_args: the game's own options on a client. SMOKE_CLOSE_SCREENS=1 (ci/runs.tsv's corpus clients) has
-# mc-runtime-test close whatever screen is open once the player is in the world, where it otherwise waits until none is: a
-# mod's screen asking the player to choose (Origins' ChooseOriginScreen) never closes, and the run ended at its time limit
-# saying nothing of what loaded (CORPUS-66). It still waits for the player's chunk and ticks. A client that never has a
-# player in a world, as a disconnected one, has nothing closed, and vanilla's error screen still stops the game.
+# client_jvm_args: the game's own options on a client, for HeadlessMC's --jvm. The double quotes are part of the argument:
+# HeadlessMC joins its arguments with spaces and splits the result itself, so without them only the first option reached the
+# game. SMOKE_CLOSE_SCREENS=1 (ci/runs.tsv's corpus clients) has mc-runtime-test close whatever screen is open once the
+# player is in the world, where it otherwise waits until none is: a mod's screen asking the player to choose (Origins'
+# ChooseOriginScreen) never closes, and the run ended at its time limit saying nothing of what loaded (CORPUS-66). It still
+# waits for the player's chunk and ticks. A client that never has a player in a world, as a disconnected one, has nothing
+# closed, and vanilla's error screen still stops the game.
 client_jvm_args() {
-	echo "-Djava.awt.headless=true -DMcRuntimeGameTest=false${SMOKE_CLOSE_SCREENS:+ -DMcRuntimeGameTestCloseAnyScreen=true}${SMOKE_JVM_ARGS:+ $SMOKE_JVM_ARGS}"
+	echo "\"-Djava.awt.headless=true -DMcRuntimeGameTest=false${SMOKE_CLOSE_SCREENS:+ -DMcRuntimeGameTestCloseAnyScreen=true}\""
 }
 
 # report_closed_screens <game log>: a warning per class of screen mc-runtime-test closed (its "Screen not yet null:

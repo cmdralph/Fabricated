@@ -1,6 +1,7 @@
 """Tests of ci/smoke-lib.sh's helpers, sourced as the harness sources them: python3 -B -m unittest discover -s ci -p 'test_*.py'."""
 import json
 import os
+import shlex
 import subprocess
 import tempfile
 import unittest
@@ -204,17 +205,20 @@ class ScreenTest(unittest.TestCase):
         self.bin.mkdir()
 
     def args(self, settings):
-        _, output = source_lib(settings + "client_jvm_args", self.dir, self.bin)
-        return output.split()
+        """The options the game gets: HeadlessMC joins its arguments with spaces and splits that at its double quotes."""
+        _, output = source_lib(settings + 'printf "%s " launch forge -regex --jvm "$(client_jvm_args)"', self.dir, self.bin)
+        command = shlex.split(output)
+        self.assertEqual(command[-2], "--jvm", "HeadlessMC drops what follows the option's one value")
+        return command[-1].split()
 
     def test_nothing_is_closed_unless_asked(self):
-        self.assertEqual(self.args(""), ["-Djava.awt.headless=true", "-DMcRuntimeGameTest=false"])
-        self.assertEqual(self.args("SMOKE_CLOSE_SCREENS= SMOKE_JVM_ARGS=-Da=b\n"),
-                         ["-Djava.awt.headless=true", "-DMcRuntimeGameTest=false", "-Da=b"])
+        expected = ["-Djava.awt.headless=true", "-DMcRuntimeGameTest=false"]
+        self.assertEqual(self.args(""), expected)
+        self.assertEqual(self.args("SMOKE_CLOSE_SCREENS=\n"), expected)
 
     def test_the_setting_is_one_the_stand_in_reads(self):
-        args = self.args("SMOKE_CLOSE_SCREENS=1 SMOKE_JVM_ARGS=-Da=b\n")
-        self.assertEqual(args[2:], ["-DMcRuntimeGameTestCloseAnyScreen=true", "-Da=b"])
+        args = self.args("SMOKE_CLOSE_SCREENS=1\n")
+        self.assertEqual(args[2:], ["-DMcRuntimeGameTestCloseAnyScreen=true"])
         standin = HERE.parent / "mc/shared/26.4+/src/testmodruntime/java/me/earth/mc_runtime_test/McRuntimeTest.java"
         self.assertIn('getProperty("McRuntimeGameTestCloseAnyScreen"', standin.read_text())
 
