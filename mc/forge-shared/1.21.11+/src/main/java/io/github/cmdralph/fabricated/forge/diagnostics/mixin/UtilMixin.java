@@ -15,7 +15,7 @@ import io.github.cmdralph.fabricated.diagnostics.CrashDiagnostics;
  * the diagnostics block names the Fabric mods it involves in the log ({@link CrashDiagnostics}). The workers' pool hands
  * it to {@code Util.onThreadException}, past the default uncaught exception handler {@link CrashDiagnostics} installs, and
  * the game logs it and goes on. What the game does with the throwable is left as it is. A game build without the method
- * keeps only this hook from working ({@code require = 0}). Forge 61 to 66's, whose {@code Util} is {@code net.minecraft.util.Util}.
+ * keeps only this hook from working ({@code require = 0}). Forge 61 to 67's, whose {@code Util} is {@code net.minecraft.util.Util}.
  */
 @Mixin(Util.class)
 abstract class UtilMixin {

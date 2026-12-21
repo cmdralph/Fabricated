@@ -21,7 +21,7 @@ import io.github.cmdralph.fabricated.core.bytecode.ClassFiles;
  * The mixin configs a Fabric mod's code adds to Mixin itself, through {@code Mixins.addConfiguration(String)}: ReplayMod's
  * mixin plugin adds most of its configs so, from its {@code getMixins}, as Mixin selects configs (LOADER-6). Fabric's Mixin,
  * which NeoForge runs, and SpongePowered's 0.8.5 give such a config Mixin's default environment. SpongePowered's 0.8.6
- * and 0.8.7, which Forge 52 and 61 to 66 run, give it none ({@code Mixins.addConfiguration(String)} passes a null
+ * and 0.8.7, which Forge 52 and 61 to 67 run, give it none ({@code Mixins.addConfiguration(String)} passes a null
  * environment, read in their classes), and Mixin stopped the game reading it ({@code NullPointerException} in
  * {@code MixinConfig.onLoad}, "this.env" is null). There the calls go to the overload taking a config source, with none,
  * which gives the default environment in every Mixin since 0.8.6, as Fabric's one-argument form does.

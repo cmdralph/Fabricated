@@ -39,8 +39,9 @@ install_client() {
 # holder nothing registers: its failure must be isolated, and the registries' freeze must drop the holder, CORPUS-42,
 # HOLD-2), and a Fabric mod whose dependency is missing, which Fabricated doesn't load and Forge's loading warnings name.
 # On a client the test mod alone: a Fabric mod that doesn't load would put Forge's warning screen in front of the game.
+# (Not mc-runtime-test's stand-in, which only a client runs, smoke-lib.sh's install_runtime_test.)
 server_testmods() {
-	cp "$testmods_dir"/*.jar "$1/"
+	cp "$testmods_dir"/fabricated-*.jar "$1/"
 	mkdir -p unmet
 	echo '{"schemaVersion": 1, "id": "fabricated_forge_unmet", "version": "1.0.0", "depends": {"fabricated_forge_missing": "*"}}' > unmet/fabric.mod.json
 	jar --create --file "$1/fabricated-forge-unmet.jar" -C unmet fabric.mod.json

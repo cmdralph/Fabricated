@@ -26,9 +26,10 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * CI test mod part for vanilla's eyes-in-water check in a player's mining speed, {@code isEyeInFluid(FluidTags.WATER)} in
- * {@code Player.getDestroySpeed}, which NeoForge 26.x asks of the fluid types at the eyes ({@code
- * getFluidInteraction().isEyeInFluidMatching}) and Fabricated puts back where the eyes are in vanilla's water, lava or no
- * fluid (SEAM-9); the other platforms keep vanilla's call. The test mod's {@code mixin.EyesInWaterMixin} hooks the call as
+ * {@code Player.getDestroySpeed}, which NeoForge 26.1.2 to 26.3 ask of the fluid types at the eyes ({@code
+ * getFluidInteraction().isEyeInFluidMatching}) and NeoForge 26.4 of the fluids there ({@code isEyeInFluidMatching}, the
+ * entity's own method), and Fabricated puts back where the eyes are in vanilla's water, lava or no fluid and the answers
+ * agree (SEAM-9); the other platforms keep vanilla's call. The test mod's {@code mixin.EyesInWaterMixin} hooks the call as
  * Artifacts' sinking ability does, taking the slower mining underwater away while the check asks it to, and counts it.
  * Once the server has started, a fake player mines stone bare-handed in the air, then with its eyes in water (each
  * asking the hook once, and slower in water), then in water with the hook answering no: as fast as in the air. With
@@ -41,7 +42,7 @@ public final class VanillaEyesTest implements ModInitializer {
 	private static final AtomicInteger ASKED = new AtomicInteger();
 	/** The report's line where a native mod's mixin keeps the class as the platform has it (SeamConflicts). */
 	private static final Pattern KEPT = Pattern.compile("Vanilla's calls not put back in Player:\\s*((?:NeoForge|Forge) mod [^\\n]*)");
-	/** The helper Fabricated's rewrite adds to Player where it puts the call back (NeoForge 26.x). */
+	/** The helper Fabricated's rewrite adds to Player where it puts the call back (NeoForge 26.x, 26.4 too). */
 	private static final String HELPER = "fabricated$vanillaEyes";
 	/** Whether the hook takes the slower mining underwater away: only while the check asks it to. */
 	private static volatile boolean sinking;

@@ -53,7 +53,7 @@ import io.github.cmdralph.fabricated.core.json.JsonException;
  * {@code coremods} sources, branch 1.21.1; the order in FancyModLoader's branches 10.x, 11.x and main, and NeoForge's
  * coremods on 1.21.x, 26.1.x, 26.2.x and 26.3.x.
  *
- * <p>Forge 61 to 66 run theirs as ModLauncher {@code ITransformer}s too ({@code forge-transformers}' {@code
+ * <p>Forge 61 to 67 run theirs as ModLauncher {@code ITransformer}s too ({@code forge-transformers}' {@code
  * ForgeModTransformers}), so before Mixin, and pre-flight reads the game as they leave it ({@link #forge}, CORPUS-78):
  * their {@code MethodRedirector} points a mob's {@code finalizeSpawn} call at {@code ForgeEventFactory.onFinalizeSpawn}
  * only in the methods {@code finalize_spawn_targets.json} lists and in every synthetic method (lambda bodies) of the
@@ -66,7 +66,7 @@ public final class PlatformCoremods {
 	/**
 	 * A call the platform's code points at a static hook taking the call's receiver first, in the classes listed: in
 	 * every method there, or, where {@code methods} names some ({@code name + descriptor}), only in those, and with
-	 * {@code synthetic} in every synthetic method too (Forge 61 to 66's {@code MethodRedirector}).
+	 * {@code synthetic} in every synthetic method too (Forge 61 to 67's {@code MethodRedirector}).
 	 */
 	public record Redirect(int opcode, String name, String desc, String hookOwner, String hookName, String hookDesc, Set<String> methods,
 			boolean synthetic) {
@@ -128,7 +128,7 @@ public final class PlatformCoremods {
 
 	/**
 	 * Whether a field's reads stay in the methods with its getter's descriptor, as NeoForge's and Forge 47's transformers
-	 * leave them; Forge 61 to 66's read it through the getter there too.
+	 * leave them; Forge 61 to 67's read it through the getter there too.
 	 */
 	private final boolean skipsGetterShaped;
 
@@ -178,16 +178,16 @@ public final class PlatformCoremods {
 	private static final String FORGE_EVENT_FACTORY = "net/minecraftforge/event/ForgeEventFactory";
 
 	/**
-	 * Forge 61 to 66's, for the Minecraft versions Fabricated's Forge builds run on (1.21.11, 26.1.2, 26.2 and 26.3), and
+	 * Forge 61 to 67's, for the Minecraft versions Fabricated's Forge builds run on (1.21.11, 26.1.2, 26.2, 26.3 and 26.4), and
 	 * Forge 52's for 1.21.1 ({@link #forge52}); {@link #NONE} for another, Forge 47's 1.20.1 among them (its branch
 	 * describes its JavaScript coremods). Read in
 	 * MinecraftForge's {@code forge-transformers} sources, the branch of each Minecraft version (1.21.11, 26.1.2, 26.2,
-	 * 26.3; tags 61.2, 64.1, 65.1 and 66.1 have the same lists): {@code MethodRedirector}'s one replacement, the
+	 * 26.3, 26.4; tags 61.2, 64.1, 65.1, 66.1 and 67.0 have the same lists, and the transformers' sources of 67.0 are those of 66.1): {@code MethodRedirector}'s one replacement, the
 	 * {@code INVOKEVIRTUAL} of {@code finalizeSpawn} with {@link #FINALIZE_SPAWN_REASON}, whatever its owner, by
 	 * {@code ForgeEventFactory.onFinalizeSpawn} taking the mob first, in the methods its {@code finalize_spawn_targets.json}
 	 * lists (this package's {@code forge-finalize-spawn-targets-<version>.json}, copied from each branch) and every
 	 * synthetic method of those classes; and {@code FieldToMethodTransformer}'s fields, those of
-	 * {@link AccessTransformerConverter#FORGE_PRIVATE_FIELDS} but {@code Biome}'s on 26.3, which it no longer redirects.
+	 * {@link AccessTransformerConverter#FORGE_PRIVATE_FIELDS} but {@code Biome}'s on 26.3 and 26.4, which it no longer redirects.
 	 * Each Minecraft version has its own branch and list: Forge 64's (26.1.2) leaves out four classes of Forge 62's (26.1),
 	 * among them {@code StructureTemplate}, so 26.1's list moved Friends &amp; Foes' structure spawn hook off a call Forge 64
 	 * still makes (CORPUS-78).
@@ -200,7 +200,7 @@ public final class PlatformCoremods {
 		forgeSpawnTargets(line).forEach((target, methods) -> redirects.put(target, List.of(new Redirect(Opcodes.INVOKEVIRTUAL, "finalizeSpawn",
 				FINALIZE_SPAWN_REASON, FORGE_EVENT_FACTORY, "onFinalizeSpawn", "(L" + MOB + ";" + FINALIZE_SPAWN_REASON.substring(1), methods, true))));
 		Map<String, String> getters = new HashMap<>(AccessTransformerConverter.FORGE_PRIVATE_FIELDS);
-		if (line.equals("26.3")) getters.keySet().removeIf(field -> field.startsWith("net/minecraft/world/level/biome/Biome "));
+		if (FORGE_WITHOUT_BIOME.contains(line)) getters.keySet().removeIf(field -> field.startsWith("net/minecraft/world/level/biome/Biome "));
 		return of(redirects, getters, false);
 	}
 
@@ -230,7 +230,10 @@ public final class PlatformCoremods {
 	 * own Forge branch, whose list can differ from the version before it (26.1.2's from 26.1's), so no other version is
 	 * taken for one of them.
 	 */
-	static final Set<String> FORGE_VERSIONS = Set.of("1.21.11", "26.1.2", "26.2", "26.3");
+	static final Set<String> FORGE_VERSIONS = Set.of("1.21.11", "26.1.2", "26.2", "26.3", "26.4");
+
+	/** The Forge versions whose {@code FieldToMethodTransformer} has no {@code Biome} fields (66's and 67's: its targets are four other classes). */
+	private static final Set<String> FORGE_WITHOUT_BIOME = Set.of("26.3", "26.4");
 
 	/** The version whose Forge transformers' description applies, one of {@link #FORGE_VERSIONS}; else null. */
 	static String forgeLine(String minecraftVersion) {

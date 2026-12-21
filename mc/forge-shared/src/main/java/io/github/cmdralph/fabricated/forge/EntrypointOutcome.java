@@ -14,7 +14,7 @@ import io.github.cmdralph.fabricated.diagnostics.CrashDiagnostics;
 import io.github.cmdralph.fabricated.loader.FabricatedState;
 
 /**
- * What Forge's in-game mod does once the Fabric initializers have run, on Forge 43 to 66 alike, as NeoForge's does
+ * What Forge's in-game mod does once the Fabric initializers have run, on Forge 43 to 67 alike, as NeoForge's does
  * ({@code EntrypointBridge.finish}): each failure goes to the report and to Forge's loading warnings (the client shows
  * them on its warnings screen, the server logs them), a mixin it says failed as Mixin applied it is recorded for the
  * next launch to leave out ({@link CrashDiagnostics}), then Fabricated's API runs what waited for the initializers

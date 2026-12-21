@@ -10,7 +10,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 
 /**
- * Fabric API's screen input events ({@code fabric-screen-api-v1}, passed through) on Forge 61 to 66, around the same
+ * Fabric API's screen input events ({@code fabric-screen-api-v1}, passed through) on Forge 61 to 67, around the same
  * calls upstream wraps. Forge's input handlers no longer call a screen's {@code keyPressed}, {@code keyReleased},
  * {@code mouseClicked}, {@code mouseReleased} and {@code mouseDragged} themselves: each moved into a Forge hook that posts
  * Forge's screen events around it ({@code ForgeHooksClient.onScreenKeyPressed}, {@code onScreenKeyReleased},

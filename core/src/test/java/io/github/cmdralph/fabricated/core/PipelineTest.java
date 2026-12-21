@@ -410,6 +410,31 @@ class PipelineTest {
 	}
 
 	/**
+	 * CFG-6: the port's jar for Minecraft 26.4 (version 6 of its API, its own copy of FML's config classes in packages of its
+	 * own) is replaced as the older ones are: FML 13 seals its loaded config to its own class, which the port's can't
+	 * be, so its jar never loads on NeoForge. A mod requiring the port resolves at the jar's version, and the report says
+	 * which versions of its API Fabricated provides.
+	 */
+	@Test
+	void theConfigPortOfMinecraft264IsReplacedToo(@TempDir Path game) throws Exception {
+		Path mods = Files.createDirectories(game.resolve("mods"));
+		String config = "fuzs/forgeconfigapiport/fabric/fml/config/ModConfig", api = "fuzs/forgeconfigapiport/fabric/api/v6/ConfigRegistry";
+		Path port = TestJars.create().fabricModJson(TestJars.modJson("forgeconfigapiport", "26.4.2", "\"name\":\"Forge Config API Port\""))
+				.bytes(config + ".class", TestJars.emptyClass(config, "java/lang/Object"))
+				.bytes(api + ".class", TestJars.emptyClass(api, "java/lang/Object"))
+				.write(mods.resolve("port.jar"));
+		Path user = TestJars.create().fabricModJson(TestJars.modJson("port_user", "1.0.0", "\"depends\":{\"forgeconfigapiport\":\">=26.4\"}"))
+				.write(mods.resolve("user.jar"));
+
+		Pipeline.Result result = Pipeline.run(input(game, List.of(port, user), Namespace.OFFICIAL, Map.of(), null, List.of()));
+		String report = result.report().render();
+		assertTrue(result.report().mods().stream().anyMatch(r -> r.id().equals("forgeconfigapiport") && r.status() == Report.Status.SKIPPED
+				&& r.detail().contains("version 6")), report);
+		assertTrue(result.mods().stream().noneMatch(m -> m.translated().candidate().id().equals("forgeconfigapiport")), report);
+		assertTrue(result.mods().stream().anyMatch(m -> m.translated().candidate().id().equals("port_user")), report);
+	}
+
+	/**
 	 * PLAT-5: NeoForge's namespace is NeoForge's, whose copies a Fabric mod brings are left out for its classes; Forge has
 	 * none of it, so there Forge Config API Port's copies of NeoForge's config classes stay the mod's.
 	 */

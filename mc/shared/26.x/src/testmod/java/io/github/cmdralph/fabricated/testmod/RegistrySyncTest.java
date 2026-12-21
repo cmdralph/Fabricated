@@ -3,6 +3,7 @@ package io.github.cmdralph.fabricated.testmod;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.Lifecycle;
 
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -33,6 +34,16 @@ public final class RegistrySyncTest implements ModInitializer {
 
 	private static Identifier id(String path) {
 		return Identifier.fromNamespaceAndPath("fabricated_testmod", path);
+	}
+
+	/** Whether the write is refused, as a frozen registry does. */
+	private static boolean rejectsWrite(Runnable write) {
+		try {
+			write.run();
+			return false;
+		} catch (IllegalStateException e) {
+			return true;
+		}
 	}
 
 	@Override
@@ -76,6 +87,15 @@ public final class RegistrySyncTest implements ModInitializer {
 			int entries = server.registryAccess().lookup(DYNAMIC).map(Registry::size).orElse(-1);
 			boolean alias = id("first").equals(TestPlatform.resolve(custom, id("old_first")));
 			TestMod.LOGGER.info("FABRICATED-TEST registry sync state: alias={}, dynamic={}, setupCallback={}", alias, entries, seen.get());
+			// Fabric's initializers run while the registries are open and NeoForge freezes them after: the registry the builder
+			// made is in the root and takes no entry now, and the root takes no registry.
+			boolean customFrozen = BuiltInRegistries.REGISTRY.getValue(CUSTOM.identifier()) == custom && rejectsWrite(() -> Registry.register(custom, id("late"), "late value"));
+			boolean rootFrozen = rejectsWrite(() -> Registry.register((Registry<Registry<?>>) BuiltInRegistries.REGISTRY, id("late_registry"), new MappedRegistry<String>(ResourceKey.createRegistryKey(id("late_registry")), Lifecycle.stable())));
+			if (customFrozen && rootFrozen) {
+				TestMod.LOGGER.info("FABRICATED-TEST registry sync: custom registry frozen OK");
+			} else {
+				TestMod.LOGGER.error("FABRICATED-TEST registry sync: custom registry frozen FAILED (customFrozen={}, rootFrozen={})", customFrozen, rootFrozen);
+			}
 		});
 	}
 }

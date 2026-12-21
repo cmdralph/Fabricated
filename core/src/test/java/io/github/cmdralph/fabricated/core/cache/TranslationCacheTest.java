@@ -3,13 +3,18 @@ package io.github.cmdralph.fabricated.core.cache;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -291,5 +296,166 @@ class TranslationCacheTest {
 		TranslationCache.deleteQuietly(dir);
 		assertFalse(Files.exists(dir));
 		assertTrue(Files.isRegularFile(outside));
+	}
+
+	private static Path library(Path game, String name, int content) throws IOException {
+		return TranslationCache.storeLibrary(game, name, new byte[] {1, 2, 3, (byte) content});
+	}
+
+	/** One more launch that keeps the libraries it is given, as a launch does for the copies FML read (CACHE-5). */
+	private static TranslationCache launch(Path game, int maxUnusedLaunches, Path... libraries) throws IOException {
+		TranslationCache cache = new TranslationCache(game, true, true);
+		for (Path library : libraries) cache.keepLibrary(library);
+		cache.finish(maxUnusedLaunches);
+		return cache;
+	}
+
+	/** CACHE-5: a library is stored under its own file name (its module's name comes from it), in the cache. */
+	@Test
+	void storesALibraryUnderItsOwnNameAndReusesIt(@TempDir Path game) throws Exception {
+		Path copy = library(game, "Forgified-Fabric-Loader-0.19+1.jar", 1);
+		TranslationCache cache = new TranslationCache(game, true, true);
+		assertEquals("Forgified-Fabric-Loader-0.19+1.jar", copy.getFileName().toString());
+		assertEquals(cache.root().resolve("libs"), copy.getParent().getParent());
+		assertArrayEquals(new byte[] {1, 2, 3, 1}, Files.readAllBytes(copy));
+		String stamp = TranslationCache.stamp(copy);
+		// The next launch finds the copy there and leaves it as it is.
+		assertEquals(copy, library(game, "Forgified-Fabric-Loader-0.19+1.jar", 1));
+		assertEquals(stamp, TranslationCache.stamp(copy));
+		// A copy changed on disk is written again.
+		Files.write(copy, new byte[] {9});
+		assertEquals(copy, library(game, "Forgified-Fabric-Loader-0.19+1.jar", 1));
+		assertArrayEquals(new byte[] {1, 2, 3, 1}, Files.readAllBytes(copy));
+	}
+
+	@Test
+	void refusesALibraryNameThatIsAPath(@TempDir Path game) {
+		for (String name : new String[] {"", ".", "..", "a/b.jar", "..\\b.jar", "a\0b.jar"}) {
+			assertThrows(IllegalArgumentException.class, () -> library(game, name, 1), name);
+		}
+	}
+
+	/** CACHE-5: the old copy goes once no launch uses it, the used one stays. */
+	@Test
+	void deletesALibraryNoLaunchUsesAnymore(@TempDir Path game) throws Exception {
+		Path old = library(game, "loader.jar", 1);
+		launch(game, 1, old);
+		// The jar is updated: its new copy is a launch's, the old one nobody's.
+		Path updated = library(game, "loader.jar", 2);
+		assertNotEquals(old, updated);
+		launch(game, 1, updated);
+		assertTrue(Files.isRegularFile(old), "kept for the launches cleanup allows it");
+		launch(game, 1, updated);
+		assertFalse(Files.exists(old.getParent()), "the old copy and its folder are gone");
+		assertTrue(Files.isRegularFile(updated));
+		launch(game, 1, updated);
+		launch(game, 1, updated);
+		assertTrue(Files.isRegularFile(updated), "a copy every launch uses stays");
+		// Both launches with the same jar share the one copy.
+		assertEquals(updated, library(game, "loader.jar", 2));
+	}
+
+	/** CACHE-5: a library must be one of this cache's, and a link on the way to it is refused, nothing written through it. */
+	@Test
+	void refusesLibraryPathsThroughLinks(@TempDir Path game, @TempDir Path elsewhere) throws Exception {
+		Path outside = Files.createDirectories(elsewhere.resolve("outside"));
+		Files.createSymbolicLink(game.resolve(".fabricated"), outside);
+		assertThrows(IOException.class, () -> library(game, "loader.jar", 1));
+		try (var files = Files.list(outside)) {
+			assertEquals(0, files.count(), "nothing written through the link");
+		}
+		Files.delete(game.resolve(".fabricated"));
+		Path root = new TranslationCache(game, true, true).root();
+		Files.deleteIfExists(root.resolve("libs"));
+		Files.createSymbolicLink(root.resolve("libs"), outside);
+		assertThrows(IOException.class, () -> library(game, "loader.jar", 1));
+		assertThrows(IOException.class, () -> new TranslationCache(game, true, true));
+		try (var files = Files.list(outside)) {
+			assertEquals(0, files.count(), "nothing written through the link");
+		}
+		Files.delete(root.resolve("libs"));
+		Path copy = library(game, "loader.jar", 1);
+		Files.delete(copy.getParent().resolve("loader.jar"));
+		Files.delete(copy.getParent());
+		Files.createSymbolicLink(copy.getParent(), outside);
+		assertThrows(IOException.class, () -> library(game, "loader.jar", 1));
+		try (var files = Files.list(outside)) {
+			assertEquals(0, files.count(), "nothing written through the link");
+		}
+		assertThrows(IllegalArgumentException.class, () -> new TranslationCache(game, true, true).keepLibrary(outside.resolve("x.jar")));
+	}
+
+	/** CACHE-5, FC-7: cleaning libraries deletes a link inside the folder and an odd name, never what a link leads to. */
+	@Test
+	void cleansLibrariesWithoutFollowingLinks(@TempDir Path game, @TempDir Path elsewhere) throws Exception {
+		Path outside = Files.write(elsewhere.resolve("keep.txt"), new byte[] {1});
+		Path copy = library(game, "loader.jar", 1);
+		Path libs = copy.getParent().getParent();
+		Path linked = Files.createDirectories(libs.resolve("linked"));
+		Files.createSymbolicLink(linked.resolve("inner"), elsewhere);
+		Files.createSymbolicLink(libs.resolve("link"), elsewhere);
+		Files.writeString(libs.resolve("odd name ..jar"), "x");
+		for (int i = 0; i < 4; i++) launch(game, 1, copy);
+		assertTrue(Files.isRegularFile(copy));
+		assertFalse(Files.exists(libs.resolve("link"), LinkOption.NOFOLLOW_LINKS));
+		assertFalse(Files.exists(libs.resolve("linked"), LinkOption.NOFOLLOW_LINKS));
+		assertFalse(Files.exists(libs.resolve("odd name ..jar"), LinkOption.NOFOLLOW_LINKS));
+		assertTrue(Files.isRegularFile(outside), "what the links led to is untouched");
+	}
+
+	/** CACHE-5: a copy that can't be deleted (Windows keeps an open jar) is no failure, and is tried again next launch. */
+	@Test
+	void survivesALibraryItCannotDeleteAndTriesAgain(@TempDir Path game) throws Exception {
+		assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"), "a POSIX file system");
+		Path copy = library(game, "loader.jar", 1);
+		launch(game, 0, copy);
+		Path dir = copy.getParent();
+		try {
+			Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("r-xr-xr-x"));
+			assumeTrue(!Files.isWritable(dir), "the file system enforces permissions (not root, not Windows)");
+			TranslationCache stuck = launch(game, 0);
+			assertTrue(Files.isRegularFile(copy), "still there");
+			assertTrue(stuck.notes().stream().anyMatch(n -> n.contains("Could not remove") && n.contains(dir.getFileName().toString())), stuck.notes().toString());
+			assertFalse(stuck.notes().stream().anyMatch(n -> n.startsWith("Removed unused cache item libs/")), "not claimed as removed");
+			// The folder is free again: the very next launch deletes it.
+			Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("rwxr-xr-x"));
+			launch(game, 0);
+			assertFalse(Files.exists(dir));
+		} finally {
+			if (Files.exists(dir)) Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("rwxr-xr-x"));
+		}
+	}
+
+	/** CACHE-5: the folder an older version wrote copies to is deleted, and nothing else is. */
+	@Test
+	void deletesAnOlderFolderWithoutFollowingLinks(@TempDir Path game, @TempDir Path elsewhere) throws Exception {
+		Path outside = Files.write(elsewhere.resolve("keep.txt"), new byte[] {1});
+		Path old = Files.createDirectories(game.resolve(".fabricated").resolve("loader-api").resolve("ab".repeat(32)));
+		Files.write(old.resolve("loader.jar"), new byte[] {1});
+		Files.createSymbolicLink(old.resolve("link"), elsewhere);
+		Files.createSymbolicLink(game.resolve(".fabricated").resolve("loader-api").resolve("link-too"), elsewhere);
+		Path other = Files.write(Files.createDirectories(game.resolve(".fabricated").resolve("other")).resolve("keep.txt"), new byte[] {2});
+		Path cached = library(game, "loader.jar", 1);
+		TranslationCache.deleteFolder(game, ".fabricated", "loader-api");
+		assertFalse(Files.exists(game.resolve(".fabricated").resolve("loader-api"), LinkOption.NOFOLLOW_LINKS));
+		assertTrue(Files.isRegularFile(outside));
+		assertTrue(Files.isRegularFile(other));
+		assertTrue(Files.isRegularFile(cached));
+		TranslationCache.deleteFolder(game, ".fabricated", "loader-api");
+	}
+
+	/** CACHE-5: a link on the way to the folder, or the folder being one, is no way to delete what it leads to. */
+	@Test
+	void deletesNothingThroughALink(@TempDir Path game, @TempDir Path elsewhere) throws Exception {
+		Path inside = Files.write(Files.createDirectories(elsewhere.resolve("loader-api")).resolve("keep.jar"), new byte[] {1});
+		Files.createSymbolicLink(game.resolve(".fabricated"), elsewhere);
+		TranslationCache.deleteFolder(game, ".fabricated", "loader-api");
+		assertTrue(Files.isRegularFile(inside));
+		Files.delete(game.resolve(".fabricated"));
+		Files.createDirectories(game.resolve(".fabricated"));
+		Files.createSymbolicLink(game.resolve(".fabricated").resolve("loader-api"), elsewhere.resolve("loader-api"));
+		TranslationCache.deleteFolder(game, ".fabricated", "loader-api");
+		assertTrue(Files.isRegularFile(inside));
+		assertTrue(Files.isSymbolicLink(game.resolve(".fabricated").resolve("loader-api")), "the link itself is left too");
 	}
 }

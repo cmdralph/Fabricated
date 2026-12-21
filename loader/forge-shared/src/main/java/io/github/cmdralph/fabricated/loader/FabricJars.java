@@ -122,7 +122,7 @@ final class FabricJars {
 	/**
 	 * Adds a jar to the one list of jars Forge's mods-folder locator leaves out, whether it was left out: the jars
 	 * {@code ModDirTransformerDiscoverer} found providing ModLauncher's or FML's services, which ModLauncher has loaded
-	 * already. The list is a private field, read only by that locator ({@code allExcluded()}, in Forge 47 to 66's
+	 * already. The list is a private field, read only by that locator ({@code allExcluded()}, in Forge 47 to 67's
 	 * {@code ModsFolderLocator}, each read in its fmlloader); fmlloader is an automatic module, whose packages are open.
 	 */
 	private static boolean leaveOutOfModsFolder(Path jar) {

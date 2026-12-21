@@ -4,6 +4,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -16,9 +17,12 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.level.block.Block;
@@ -26,8 +30,10 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.client.ConfigScreenHandler;
 import net.minecraftforge.common.CreativeModeTabRegistry;
+import net.minecraftforge.common.ForgeHooks;
 import net.minecraftforge.event.ForgeEventFactory;
 import net.minecraftforge.event.RegisterCommandsEvent;
+import net.minecraftforge.event.ServerChatEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.fml.ModContainer;
 import net.minecraftforge.fml.ModList;
@@ -37,6 +43,18 @@ import net.minecraftforge.fml.ModList;
  * has this class with these methods, so the checks compile against each platform's.
  */
 final class TestPlatform {
+	/**
+	 * Whether the early registry writes ({@code TestMod.earlyRegistryWrites}) also build and register a block and an item
+	 * (REG-15).
+	 */
+	static final boolean EARLY_CONTENT = true;
+
+	/**
+	 * Whether a payload over its type's size ({@code registerLarge}) is refused however it arrives (NET-17): no, Forge
+	 * runs Fabric API's own networking module, which checks the size only of a payload it joins from parts.
+	 */
+	static final boolean REFUSES_WHOLE_OVER_SIZE = false;
+
 	private TestPlatform() {
 	}
 
@@ -123,6 +141,33 @@ final class TestPlatform {
 	static void grantHarvest(Predicate<BlockState> granted) {
 		PlayerEvent.HarvestCheck.BUS.addListener(event -> {
 			if (granted.test(event.getTargetBlock())) event.setCanHarvest(true);
+		});
+	}
+
+	/** A player to send chat as: Forge has no fake players of its own, so Fabric's. */
+	static ServerPlayer chatPlayer(ServerLevel level) {
+		return FakePlayer.get(level);
+	}
+
+	/**
+	 * The player's ordinary chat message as the platform's chat handling decorates it (CHAT-1): the hook it calls where
+	 * vanilla asks the server's decorator, with the message the player sent. Null where the platform's chat event was
+	 * cancelled, which drops the message.
+	 */
+	static Component decorateChat(ServerPlayer player, Component message) {
+		return ForgeHooks.onServerChatSubmittedEvent(player, message);
+	}
+
+	/**
+	 * Listens to the platform's chat event for ordinary chat: the handler gets the player and the message and answers the
+	 * message the platform goes on with, or null to cancel the event.
+	 */
+	static void onChat(BiFunction<ServerPlayer, Component, Component> handler) {
+		ServerChatEvent.BUS.addListener(event -> {
+			Component message = handler.apply(event.getPlayer(), event.getMessage());
+			if (message == null) return true;
+			event.setMessage(message);
+			return false;
 		});
 	}
 }

@@ -7,7 +7,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.item.crafting.Ingredient;
 
 /**
- * Vanilla's network form of an empty optional ingredient, which Forge 61 to 66's {@code Ingredient} patch can neither
+ * Vanilla's network form of an empty optional ingredient, which Forge 61 to 67's {@code Ingredient} patch can neither
  * write nor read (CORPUS-83). Vanilla writes an empty one, a shaped recipe's empty slot, as an empty item list: the
  * holder set codec's {@code VarInt} 1 (0 is a tag, {@code n + 1} a list of {@code n} items, and Forge's custom
  * ingredients start with -1), and reads that back as empty. Forge's patch writes it as {@code Ingredient.of()}, which

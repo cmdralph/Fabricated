@@ -26,12 +26,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.client.extensions.IForgeBlockStateModel;
-import net.minecraftforge.client.model.data.ModelData;
-import net.minecraftforge.client.model.data.ModelDataManager;
 
 /**
- * FRAPI rule 8 on Forge 64 to 66: where Fabric's renderer API calls a block model's emitter, a Fabric model that throws
+ * FRAPI rule 8 on Forge 64 to 67: where Fabric's renderer API calls a block model's emitter, a Fabric model that throws
  * fails alone ({@link FrapiFailures}). On Forge upstream's own hooks send every block through Fabric's renderer:
  * Indigo's block renderer for chunk sections and moving blocks, the renderer API's for blocks drawn as entities (a
  * minecart's contents, an enderman's block) and for the block breaking overlay. Fabricated's mixins put {@link #emit}
@@ -45,13 +42,14 @@ import net.minecraftforge.client.model.data.ModelDataManager;
  *
  * <p>Where Forge asks a block model's particle material with its model data, and upstream's hooks asking Fabric's
  * level-aware one don't reach (the screen effect inside a block, a block marker, a block's breaking particles),
- * Fabricated's mixins ask Fabric's for a Fabric model ({@link #levelAwareParticle}, PART-4).
+ * Fabricated's mixins ask Fabric's for a Fabric model ({@link #levelAwareParticle}, PART-4). Forge 67 asks the
+ * level-aware method itself.
  *
  * <p>A model without an emitter of its own draws through Fabricated's default emitter ({@link #emitDefault}): one that
- * reads Forge's model data (a Forge mod's level-aware model), drawn by Fabric's renderer as a block's model or inside a
- * Fabric model, emits the parts Forge's renderer would draw, those for its model data, asked with the level. Upstream's
- * default emitter collects the parts without it, and upstream's chunk section hook, which pre-flight points at Forge's
- * overload, drops the model data Forge's compiler asked the block's model for.
+ * reads Forge's per-block state (a Forge mod's level-aware model), drawn by Fabric's renderer as a block's model or
+ * inside a Fabric model, emits the parts Forge's renderer would draw, those for the level (and, up to Forge 66, its
+ * model data). Upstream's default emitter collects the parts without it, and upstream's chunk section hook, which
+ * pre-flight points at Forge's overload, drops what Forge's compiler asked the block's model for.
  *
  * <p>The healthy path reads a {@code ClassValue} and, for a composite model, an int it keeps; it allocates nothing.
  * Into another renderer's emitter than Indigo's, a Fabric model's quads are copied once more. Models without an emitter
@@ -92,36 +90,6 @@ public final class FabricBlockRendering {
 			if (owner == FabricBlockStateModel.class || owner.getName().startsWith("net.minecraft.")) return FrapiFailures.ModelClass.NOT_FABRIC;
 			LOGGER.debug("Block models of class {} emit their own quads; Fabricated guards them", type.getName());
 			return new FrapiFailures.ModelClass(true, owner.getName());
-		}
-	};
-	/**
-	 * Whether a model class gives a particle material of its own for Forge's model data ({@code particleMaterial(ModelData)}),
-	 * as a Forge mod's model, or a vanilla model Forge patched (its weighted model on Forge 65), may: Forge asks that
-	 * where vanilla asks the model's material.
-	 */
-	private static final ClassValue<Boolean> FORGE_PARTICLE = new ClassValue<>() {
-		@Override
-		protected Boolean computeValue(Class<?> type) {
-			try {
-				return type.getMethod("particleMaterial", ModelData.class).getDeclaringClass() != IForgeBlockStateModel.class;
-			} catch (NoSuchMethodException e) {
-				return false;
-			} catch (LinkageError e) {
-				return true; // a type its methods name is missing (MODEL_CLASSES warns of it): Forge's call, as before
-			}
-		}
-	};
-	/** Whether a model class reads Forge's model data: it gives its own {@code getModelData}, or its own parts for model data. */
-	private static final ClassValue<Boolean> FORGE_MODEL_DATA = new ClassValue<>() {
-		@Override
-		protected Boolean computeValue(Class<?> type) {
-			try {
-				return type.getMethod("getModelData", BlockAndTintGetter.class, BlockPos.class, BlockState.class, ModelData.class)
-						.getDeclaringClass() != IForgeBlockStateModel.class
-						|| type.getMethod("collectParts", RandomSource.class, List.class, ModelData.class).getDeclaringClass() != IForgeBlockStateModel.class;
-			} catch (NoSuchMethodException | LinkageError e) {
-				return false; // a type its methods name is missing (MODEL_CLASSES warns of it): upstream's default
-			}
 		}
 	};
 	/** Leaves are drawn opaque when the player turned their transparency off, as upstream's default emitter does. */
@@ -192,12 +160,11 @@ public final class FabricBlockRendering {
 
 	/**
 	 * Whether a block's particle material is Fabric's level-aware one ({@code FabricBlockStateModel.particleMaterial}
-	 * with the level) where Forge asks the model with its model data instead (PART-4): unless the model's class gives its
-	 * own material for model data, and the model neither is a Fabric model nor holds one. A model doing neither gives the
-	 * same material both ways. Called only where Fabric's renderer API is installed (Fabricated's mixins asking it are).
+	 * with the level) where the game asks the model another way (PART-4: Forge 64 to 66 ask it with its model data).
+	 * Called only where Fabric's renderer API is installed (Fabricated's mixins asking it are).
 	 */
 	public static boolean levelAwareParticle(BlockStateModel model) {
-		return !FORGE_PARTICLE.get(model.getClass()) || state(model) != FrapiFailures.NONE;
+		return FrapiModelData.levelAwareParticle(model);
 	}
 
 	/**
@@ -235,8 +202,7 @@ public final class FabricBlockRendering {
 	/**
 	 * The renderer API's default {@code emitQuads}, of a model without its own ({@code BlockStateModelDefaultMixin}), as
 	 * upstream's: its parts, its leaves opaque where the player turned their transparency off. A model reading Forge's
-	 * model data gives the parts for its model data, which it is asked with the level and the data Forge keeps for the
-	 * block, as Forge's chunk section compiler asks it.
+	 * per-block state gives the parts for it, asked as Forge's chunk section compiler asks it ({@link FrapiModelData}).
 	 */
 	public static void emitDefault(BlockStateModel model, QuadEmitter emitter, BlockAndTintGetter level, BlockPos pos, BlockState state, RandomSource random,
 			Predicate<@Nullable Direction> cullTest) {
@@ -245,12 +211,7 @@ public final class FabricBlockRendering {
 		List<BlockStateModelPart> parts = DEFAULT_PARTS.get();
 		int first = parts.size();
 		try {
-			if (FORGE_MODEL_DATA.get(model.getClass())) {
-				ModelDataManager manager = level.getModelDataManager();
-				model.collectParts(random, parts, model.getModelData(level, pos, state, manager == null ? ModelData.EMPTY : manager.getAtOrEmpty(pos)));
-			} else {
-				model.collectParts(random, parts);
-			}
+			FrapiModelData.collectParts(model, level, pos, state, random, parts);
 			for (int i = first; i < parts.size(); i++) ((FabricBlockStateModelPart) parts.get(i)).emitQuads(emitter, cullTest);
 		} finally {
 			// Not subList(first, size).clear(): that allocates, for every block drawn so.

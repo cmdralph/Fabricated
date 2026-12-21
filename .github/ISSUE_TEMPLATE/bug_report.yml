@@ -35,6 +35,7 @@ body:
         - "26.1.2"
         - "26.2"
         - "26.3"
+        - "26.4"
         - Another version (say which below)
     validations:
       required: true
@@ -43,7 +44,7 @@ body:
     attributes:
       label: Fabricated version
       description: From the jar's name, `fabricated-<loader>-<version>+mc<minecraft>.jar`, or the first line of `logs/fabric-bridge-report.txt`.
-      placeholder: "0.6.0-beta.4"
+      placeholder: "0.6.0-beta.5"
     validations:
       required: true
   - type: dropdown

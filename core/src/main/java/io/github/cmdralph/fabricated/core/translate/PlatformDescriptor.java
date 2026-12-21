@@ -40,11 +40,11 @@ public interface PlatformDescriptor {
 		}
 	}
 
-	/** Forge's, 47 to 66 ({@link Forge}). */
+	/** Forge's, 47 to 67 ({@link Forge}). */
 	PlatformDescriptor FORGE = new Forge();
 
 	/**
-	 * Forge's, 47 to 66: {@code META-INF/mods.toml} in Forge's dialect ({@link ModsTomlWriter#writeForge}), the mixin
+	 * Forge's, 47 to 67: {@code META-INF/mods.toml} in Forge's dialect ({@link ModsTomlWriter#writeForge}), the mixin
 	 * configs in the manifest's {@code MixinConfigs}, where Mixin's default platform agent reads them (comma-separated),
 	 * and no enum extension files. A Forge version's own descriptor extends it, so that it answers Forge's for all it
 	 * doesn't change, methods added here later among them: Forge 47's wrapped Forge's method by method and answered
@@ -93,7 +93,7 @@ public interface PlatformDescriptor {
 		}
 
 		/**
-		 * No: Forge 47 to 66 read the lists in {@code forge}'s namespace, decode only the modifiers a list names, and read
+		 * No: Forge 47 to 67 read the lists in {@code forge}'s namespace, decode only the modifiers a list names, and read
 		 * no {@code neoforge:conditions} (their {@code LootModifierManager}). The stubs only broke the {@code forge} lists,
 		 * which Porting Lib reads on Fabric for 1.20.1 mods: Farmer's Delight's and Supplementaries' lost their
 		 * {@code replace}, and neither Forge 47's manager nor Porting Lib's read them (CORPUS-98).
@@ -109,7 +109,7 @@ public interface PlatformDescriptor {
 		}
 
 		/**
-		 * Yes: Fabricated's Mixin extension on Forge 47 to 66 applies them as a class's mixins apply (IRIS-1: Forge 47
+		 * Yes: Fabricated's Mixin extension on Forge 47 to 67 applies them as a class's mixins apply (IRIS-1: Forge 47
 		 * keeps {@code ShaderInstance}'s constructor taking a shader's name only to call the one taking its location).
 		 */
 		@Override
@@ -118,7 +118,7 @@ public interface PlatformDescriptor {
 		}
 
 		/**
-		 * Forge 61 to 66's transformers of game classes ({@link PlatformCoremods#forge}, CORPUS-78); none for Forge 47's
+		 * Forge 61 to 67's transformers of game classes ({@link PlatformCoremods#forge}, CORPUS-78); none for Forge 47's
 		 * 1.20.1, whose branch describes its own.
 		 */
 		@Override
@@ -165,12 +165,13 @@ public interface PlatformDescriptor {
 	/**
 	 * Fabric mods Fabricated leaves out on this platform, by id, each with the report's line: their jar isn't loaded, and
 	 * mods requiring them resolve at its version. NeoForge's by default, whose in-game mod provides their API (Forge
-	 * Config API Port's Fabric API on NeoForge's config system, which the port copies; Mod Menu's API in NeoForge's mod
-	 * list).
+	 * Config API Port's Fabric API on NeoForge's config system, which the port copies: version 5 of its API, and version
+	 * 6 where the port has it, from Minecraft 26.4, whose copy is in packages of its own, which translation points at
+	 * NeoForge's; Mod Menu's API in NeoForge's mod list).
 	 */
 	default Map<String, String> replacedMods() {
 		return Map.of(
-				"forgeconfigapiport", "Fabricated provides Forge Config API Port's Fabric API on NeoForge's own config system, which the port copies",
+				"forgeconfigapiport", "Fabricated provides Forge Config API Port's Fabric API (version 5, and version 6 on Minecraft 26.4) on NeoForge's own config system, which the port copies",
 				"modmenu", "Fabricated shows the config screens Fabric mods offer through Mod Menu's API in NeoForge's mod list");
 	}
 

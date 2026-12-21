@@ -1,5 +1,5 @@
 // Minecraft Forge's part of the build (mc/mc.gradle applies this), for the versions of mc/forge, which ForgeGradle 7
-// builds: Forge 52 and 61 to 66. ForgeGradle's settings, the in-game mod's mods.toml, and how a source set gets the game
+// builds: Forge 52 and 61 to 67. ForgeGradle's settings, the in-game mod's mods.toml, and how a source set gets the game
 // to compile against.
 
 def forgeArtifact = "net.minecraftforge:forge:${project.minecraft_version}-${project.forge_version}"
@@ -71,7 +71,7 @@ testmodDescriptor.testmod << [entrypoints: [main: ['io.github.cmdralph.fabricate
         jars: [[file: 'META-INF/jars/fabricated-forge-nested.jar']]]
 // sharedSources holds GStrings, which no String equals.
 def sharedSourcePaths = sharedSources*.toString()
-// Forge's half of the renderer test mod, where the version has one (Forge 61 to 66, not Forge 52).
+// Forge's half of the renderer test mod, where the version has one (Forge 61 to 67, not Forge 52).
 def forgeFrapiClient = 'src/testmodfrapi/java/io/github/cmdralph/fabricated/testmod/frapi/ForgeFrapiClient.java'
 if (([projectDir] + sharedSourcePaths.collect { rootProject.file(it) }).any { new File(it, forgeFrapiClient).isFile() }) {
     testmodDescriptor.testmodfrapi << [entrypoints: [client: ['io.github.cmdralph.fabricated.testmod.frapi.ForgeFrapiClient']]]
@@ -140,12 +140,13 @@ tasks.register('forgeClasspathReport') {
 // hooks and block breaking (BREAK-1), its sleep events in Forge's bed handling (SLEEP-1), its screen input events in
 // Forge's screen input hooks (SCREEN-1), Forge's item and block hooks answered from Fabric's item and block APIs, the
 // hooks that see the failures the game stops on (APPLY-3: the crash report, mod loading's crash report and the worker
-// threads', from mc/forge-shared), those of them the version's sources have (Forge 61 to 66's all, from mc/forge/common;
-// Forge 52's some), and those a version's project names (game_mod_mixins). checkForgeJar refuses a config of the jar
-// that none of them names.
+// threads', from mc/forge-shared) and the game's checks of the water tag counting Fabric fluids (FLUID-7, Forge 52 and
+// 61, from mc/forge-shared), those of them the version's sources have, and those a version's project names
+// (game_mod_mixins). checkForgeJar refuses a config of the jar that none of them names.
 def gameModMixins = ['fabricated-forge.mixins.json', 'fabricated-loot.mixins.json', 'fabricated-forge-loot.mixins.json',
         'fabricated-forge-interaction.mixins.json', 'fabricated-forge-entity.mixins.json', 'fabricated-forge-screen.mixins.json',
-        'fabricated-forge-item.mixins.json', 'fabricated-forge-block.mixins.json', 'fabricated-forge-diagnostics.mixins.json'].findAll { config ->
+        'fabricated-forge-item.mixins.json', 'fabricated-forge-block.mixins.json', 'fabricated-forge-diagnostics.mixins.json',
+        'fabricated-forge-fluid.mixins.json'].findAll { config ->
             sourceSets.main.resources.srcDirs.any { new File(it, config).isFile() }
         } + (project.findProperty('game_mod_mixins') ?: '').toString().split(',')*.trim().findAll { it }
 

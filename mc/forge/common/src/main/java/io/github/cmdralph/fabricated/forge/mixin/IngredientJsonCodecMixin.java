@@ -11,7 +11,7 @@ import io.github.cmdralph.fabricated.forge.recipe.FabricIngredientCodec;
 import net.minecraft.world.item.crafting.Ingredient;
 
 /**
- * A Fabric mod's own ingredient written as JSON as upstream writes it, where Forge 61 to 66's codec throws
+ * A Fabric mod's own ingredient written as JSON as upstream writes it, where Forge 61 to 67's codec throws
  * ({@link FabricIngredientCodec#json}, CORPUS-115). Forge's patch makes {@code CODEC} with
  * {@code ForgeHooks.ingredientBaseCodec} around vanilla's codec; the call is wrapped as the class initializer makes it,
  * before upstream's hook at its end wraps the field with Fabric API's custom form, which so still writes Fabric API's

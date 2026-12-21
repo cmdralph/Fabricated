@@ -19,7 +19,7 @@ import net.minecraftforge.eventbus.api.EventPriority;
 
 /**
  * Fabric API's bed occupation and sleeping direction events (fabric-entity-events-v1, passed through) where Forge 47 and
- * 52 decide them (SLEEP-1), as on Forge 61 to 66, and its sleep time event where they ask their own (SLEEP-2). Forge's
+ * 52 decide them (SLEEP-1), as on Forge 61 to 67, and its sleep time event where they ask their own (SLEEP-2). Forge's
  * {@code LivingEntity} asks the bed's state ({@code BlockState.setBedOccupied}, {@code getBedDirection}) where vanilla
  * sets the occupied property and asks {@code BedBlock}, which upstream's hooks look for, so the plan leaves those two
  * hooks out and {@code LivingEntitySleepMixin} runs the events at Forge's calls.

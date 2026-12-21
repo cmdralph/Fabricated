@@ -3,6 +3,7 @@ package io.github.cmdralph.fabricated.core.translate;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
@@ -30,6 +31,14 @@ import io.github.cmdralph.fabricated.core.bytecode.PlatformConstructors;
  * Fabricated finds for that id instead, and its constructor references ({@code ConfigurationScreen::new}) point at
  * Fabricated's factories taking the id.
  *
+ * <p>From Minecraft 26.4 the port has version 6 of its API, with its copies of FML's config classes
+ * ({@code ModConfig}, {@code ModConfig.Type}, {@code ModConfigs}) and the screen in packages of its own, which take the
+ * Fabric mod's Fabric container where NeoForge's classes take its NeoForge one. Where the platform provides the port,
+ * a mod's references to those copies point at the platform's classes (the ones it has), and its constructors of the
+ * screen and references to them pass the NeoForge container Fabricated finds for the Fabric container instead. The
+ * port's other classes of that package (its config tracker, its loaded config, its sync of configs) are internal, and
+ * not renamed.
+ *
  * <p>NeoForge's patches give vanilla's {@code CreativeModeTab} constructor eight more parameters, its builder's own
  * settings, and add a constructor taking the builder. A mod's subclass calling vanilla's constructor (which an access
  * widener opens: Polymer's tabs for a server's item groups) calls that one instead, with a builder Fabricated makes from
@@ -42,6 +51,17 @@ final class PlatformRenames {
 	private static final String CONFIGURATION_SCREEN = "net/neoforged/neoforge/client/gui/ConfigurationScreen";
 	private static final String PORT_CONSTRUCTOR = "(Ljava/lang/String;Lnet/minecraft/client/gui/screens/Screen;";
 	private static final String CONTAINER = "Lnet/neoforged/fml/ModContainer;";
+	private static final String FABRIC_CONTAINER = "Lnet/fabricmc/loader/api/ModContainer;";
+	/** Version 6's constructors take the Fabric mod's Fabric container. */
+	private static final String PORT_CONSTRUCTOR_6 = "(" + FABRIC_CONTAINER + "Lnet/minecraft/client/gui/screens/Screen;";
+	private static final String PORT_CONFIG_PACKAGE = "fuzs/forgeconfigapiport/fabric/fml/config/";
+	private static final String PORT_SCREEN = "fuzs/forgeconfigapiport/fabric/neoforge/client/gui/ConfigurationScreen";
+	/** Version 6's copies of FML's config classes that NeoForge has with the members they have, by name. */
+	private static final Map<String, String> PORT_CLASSES = Map.of(
+			PORT_CONFIG_PACKAGE + "ModConfig", "net/neoforged/fml/config/ModConfig",
+			PORT_CONFIG_PACKAGE + "ModConfig$Type", "net/neoforged/fml/config/ModConfig$Type",
+			PORT_CONFIG_PACKAGE + "ModConfigs", "net/neoforged/fml/config/ModConfigs",
+			PORT_SCREEN, CONFIGURATION_SCREEN);
 	/** Fabricated's (in its in-game mod): the container of a Fabric mod id. */
 	private static final String CONTAINER_OF_OWNER = "io/github/cmdralph/fabricated/neoforge/config/ForgeConfigApiPortBridge";
 	/** Fabricated's (client only): {@code configurationScreen(modId, parent, ...)} for each of the port's constructors. */
@@ -60,14 +80,18 @@ final class PlatformRenames {
 			"net/neoforged/fml/config/ModConfig$Type", Map.of("COMMON", "LOCAL", "SERVER", "SYNCED"));
 
 	private final Map<String, Map<String, String>> active;
+	private final ClassBytesSource platform;
 	private final ClassIndex game;
 	/** Whether the game's creative tab has NeoForge's constructor taking a builder, and not vanilla's. */
 	private final boolean tabBuilders;
 	/** Whether the port's screens get Fabricated's factories, which the platform's in-game mod has when it provides the port. */
 	private final boolean portScreens;
+	/** The platform's class for each of version 6's copies asked for, or empty where it has none. */
+	private final Map<String, String> portClasses = new ConcurrentHashMap<>();
 
-	private PlatformRenames(Map<String, Map<String, String>> active, ClassIndex game, boolean tabBuilders, boolean portScreens) {
+	private PlatformRenames(Map<String, Map<String, String>> active, ClassBytesSource platform, ClassIndex game, boolean tabBuilders, boolean portScreens) {
 		this.active = active;
+		this.platform = platform;
 		this.game = game;
 		this.tabBuilders = tabBuilders;
 		this.portScreens = portScreens;
@@ -76,8 +100,8 @@ final class PlatformRenames {
 	/**
 	 * The renames the platform's classes call for: an old field missing there, its new one present; and the
 	 * adaptations the game's classes do. {@code portScreens}: whether the platform's in-game mod provides Forge Config
-	 * API Port's API, and so the factories its screens are adapted to (NeoForge's; on Forge the port's own jar loads,
-	 * with its own screen: REPL-1).
+	 * API Port's API, and so the factories its screens are adapted to (NeoForge's), and the platform's classes version 6's
+	 * copies are renamed to (on Forge the port's own jar loads, with its own screen: REPL-1).
 	 */
 	static PlatformRenames of(ClassBytesSource platform, ClassIndex game, boolean portScreens) {
 		Map<String, Map<String, String>> active = new HashMap<>();
@@ -93,7 +117,7 @@ final class PlatformRenames {
 		ClassIndex.ClassInfo tab = game.get(CREATIVE_TAB);
 		boolean tabBuilders = tab != null && tab.methodAccess("<init>" + BUILDER_CONSTRUCTOR) != null
 				&& tab.methodAccess("<init>" + VANILLA_TAB_ARGUMENTS + "V") == null;
-		return new PlatformRenames(Map.copyOf(active), game, tabBuilders, portScreens);
+		return new PlatformRenames(Map.copyOf(active), platform, game, tabBuilders, portScreens);
 	}
 
 	/**
@@ -102,10 +126,12 @@ final class PlatformRenames {
 	 */
 	byte[] apply(byte[] classFile, Set<String> constructors) {
 		boolean renames = active.keySet().stream().anyMatch(name -> ClassFiles.contains(classFile, name));
-		boolean screens = portScreens && ClassFiles.contains(classFile, CONFIGURATION_SCREEN) && ClassFiles.contains(classFile, PORT_CONSTRUCTOR);
+		boolean ported = portScreens && (ClassFiles.contains(classFile, PORT_CONFIG_PACKAGE) || ClassFiles.contains(classFile, PORT_SCREEN));
+		boolean screens = portScreens && (ClassFiles.contains(classFile, CONFIGURATION_SCREEN) && ClassFiles.contains(classFile, PORT_CONSTRUCTOR)
+				|| ClassFiles.contains(classFile, PORT_SCREEN) && ClassFiles.contains(classFile, PORT_CONSTRUCTOR_6));
 		boolean tabs = tabBuilders && ClassFiles.contains(classFile, VANILLA_TAB_ARGUMENTS);
 		boolean named = PlatformConstructors.NAMED.stream().anyMatch(name -> ClassFiles.contains(classFile, name));
-		if (!renames && !screens && !tabs && !named) return null;
+		if (!renames && !ported && !screens && !tabs && !named) return null;
 		boolean[] changed = {false};
 		ClassReader reader = new ClassReader(classFile);
 		// Maxs recomputed: the argument shuffling below needs up to two more stack slots.
@@ -125,7 +151,8 @@ final class PlatformRenames {
 					@Override
 					public void visitMethodInsn(int opcode, String owner, String method, String desc, boolean itf) {
 						if (opcode == Opcodes.INVOKESPECIAL && owner.equals(CONFIGURATION_SCREEN) && method.equals("<init>")
-								&& desc.startsWith(PORT_CONSTRUCTOR) && withContainer(desc, owner, itf)) {
+								&& (desc.startsWith(PORT_CONSTRUCTOR) && withContainer(desc, "Ljava/lang/String;", owner, itf)
+								|| desc.startsWith(PORT_CONSTRUCTOR_6) && withContainer(desc, FABRIC_CONTAINER, owner, itf))) {
 							changed[0] = true;
 							return;
 						}
@@ -159,7 +186,7 @@ final class PlatformRenames {
 						Object[] adapted = args.clone();
 						for (int i = 0; i < adapted.length; i++) {
 							if (adapted[i] instanceof Handle h && h.getTag() == Opcodes.H_NEWINVOKESPECIAL && h.getOwner().equals(CONFIGURATION_SCREEN)
-									&& h.getDesc().startsWith(PORT_CONSTRUCTOR)) {
+									&& (h.getDesc().startsWith(PORT_CONSTRUCTOR) || h.getDesc().startsWith(PORT_CONSTRUCTOR_6))) {
 								adapted[i] = new Handle(Opcodes.H_INVOKESTATIC, SCREEN_FACTORIES, "configurationScreen",
 										h.getDesc().substring(0, h.getDesc().length() - 1) + "L" + CONFIGURATION_SCREEN + ";", false);
 								changed[0] = true;
@@ -168,21 +195,24 @@ final class PlatformRenames {
 						super.visitInvokeDynamicInsn(name, desc, bootstrap, adapted);
 					}
 
-					/** Calls NeoForge's constructor with the mod's container in place of its id (two or three arguments). */
-					private boolean withContainer(String desc, String owner, boolean itf) {
+					/**
+					 * Calls NeoForge's constructor with the mod's container in place of its id, or its Fabric container
+					 * ({@code identity} is the type of either), two or three arguments.
+					 */
+					private boolean withContainer(String desc, String identity, String owner, boolean itf) {
 						int args = org.objectweb.asm.Type.getArgumentTypes(desc).length;
-						String converted = "(" + CONTAINER + desc.substring("(Ljava/lang/String;".length());
+						String converted = "(" + CONTAINER + desc.substring(("(" + identity).length());
 						if (args == 2) {
 							// id, parent -> parent, id -> parent, container -> container, parent
 							super.visitInsn(Opcodes.SWAP);
-							convert();
+							convert(identity);
 							super.visitInsn(Opcodes.SWAP);
 						} else if (args == 3) {
 							// id, parent, x -> x, id, parent -> x, parent, id -> x, parent, container -> x, container, parent
 							super.visitInsn(Opcodes.DUP_X2);
 							super.visitInsn(Opcodes.POP);
 							super.visitInsn(Opcodes.SWAP);
-							convert();
+							convert(identity);
 							super.visitInsn(Opcodes.SWAP);
 							// -> container, parent, x
 							super.visitInsn(Opcodes.DUP2_X1);
@@ -194,13 +224,21 @@ final class PlatformRenames {
 						return true;
 					}
 
-					private void convert() {
-						super.visitMethodInsn(Opcodes.INVOKESTATIC, CONTAINER_OF_OWNER, "modContainer", "(Ljava/lang/String;)" + CONTAINER, false);
+					private void convert(String identity) {
+						super.visitMethodInsn(Opcodes.INVOKESTATIC, CONTAINER_OF_OWNER, "modContainer", "(" + identity + ")" + CONTAINER, false);
 					}
 				};
 			}
 		};
-		reader.accept(!renames ? adapter : new ClassRemapper(adapter, new Remapper() {
+		reader.accept(!renames && !ported ? adapter : new ClassRemapper(adapter, new Remapper() {
+			@Override
+			public String map(String internalName) {
+				String to = ported ? portClass(internalName) : null;
+				if (to == null) return internalName;
+				changed[0] = true;
+				return to;
+			}
+
 			@Override
 			public String mapFieldName(String owner, String name, String descriptor) {
 				String to = active.getOrDefault(owner, Map.of()).get(name);
@@ -210,6 +248,18 @@ final class PlatformRenames {
 			}
 		}), 0);
 		return changed[0] ? writer.toByteArray() : null;
+	}
+
+	/** The class of the platform or the game a version 6 copy of one is renamed to, or null: not one, or it has no such class. */
+	private String portClass(String name) {
+		if (!name.startsWith("fuzs/")) return null;
+		String to = portClasses.computeIfAbsent(name, n -> {
+			String target = PORT_CLASSES.get(n);
+			if (target == null && n.startsWith(PORT_SCREEN + "$")) target = CONFIGURATION_SCREEN + n.substring(PORT_SCREEN.length());
+			// FML's classes are the platform's libraries', NeoForge's own (the screen) the game's.
+			return target != null && (platform.readNode(target, ClassReader.SKIP_CODE) != null || game.get(target) != null) ? target : "";
+		});
+		return to.isEmpty() ? null : to;
 	}
 
 	private static boolean hasField(ClassNode node, String name) {

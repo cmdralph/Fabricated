@@ -20,7 +20,7 @@ import io.github.cmdralph.fabricated.core.translate.PlatformDescriptor;
  * Forge's does for everything it doesn't change, the methods added to the descriptor later among them (PLAT-6,
  * CORPUS-98). Forge 43 and 47 build each mod's pack with vanilla's {@code Pack.readMetaAndCreate} (their
  * {@code ServerLifecycleHooks}), which gives no pack for metadata without a {@code pack_format}, the field 1.19.2 and
- * 1.20.1 require where Forge 61 to 66's versions read {@code min_format} and {@code max_format}. Minecraft 1.19.2's
+ * 1.20.1 require where Forge 61 to 67's versions read {@code min_format} and {@code max_format}. Minecraft 1.19.2's
  * resource packs have a format of their own, which Forge 43 reads from {@code forge:resource_pack_format}
  * ({@code ForgeHooks.readTypedPackFormats}).
  */
@@ -127,7 +127,7 @@ final class ForgeDescriptor extends PlatformDescriptor.Forge {
 	 * 1.20.1 copies Forge 47's own config system, classes and packages included, so its copies were left out for Forge's
 	 * and its registry, which makes configs with constructors only its copy has, failed to link (CORPUS-81). The in-game
 	 * mod provides its Fabric API on Forge's config system, as NeoForge's does on NeoForge's. (The port's versions for
-	 * Forge 61 to 66's Minecraft copy NeoForge's config system, which Forge lacks, and load there: PLAT-6.)
+	 * Forge 61 to 67's Minecraft copy NeoForge's config system, which Forge lacks, and load there: PLAT-6.)
 	 */
 	@Override
 	public Map<String, String> replacedMods() {

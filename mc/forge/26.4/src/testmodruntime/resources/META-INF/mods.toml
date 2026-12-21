@@ -1,0 +1,22 @@
+# Fabricated's stand-in for mc-runtime-test, CI's client driver (mc/shared/26.4+/src/testmodruntime): never in the
+# released jar. Adapted from upstream's mods.toml (MIT, see NOTICE). Forge reads its mixin config from the jar's manifest.
+modLoader="javafml"
+loaderVersion="[1,)"
+issueTrackerURL="https://github.com/headlesshq/mc-runtime-test"
+license="MIT"
+
+[[mods]]
+modId="mc_runtime_test"
+version="${version}"
+displayName="MC-Runtime-Test (Fabricated's stand-in)"
+authors="3arthqu4ke"
+description='''
+Creates a singleplayer world, waits until the player has ticked 100 times with its chunk loaded, and quits the game.
+'''
+
+[[dependencies.mc_runtime_test]]
+modId="minecraft"
+mandatory=true
+versionRange="${minecraft_version_range}"
+ordering="NONE"
+side="BOTH"

@@ -1,5 +1,5 @@
 {
-  "fabricApiVersion": "0.164.0+26.3",
+  "fabricApiVersion": "0.169.4+26.3",
   "modules": {
     "fabric-api-base": [
       "net/fabricmc/fabric/api/event",

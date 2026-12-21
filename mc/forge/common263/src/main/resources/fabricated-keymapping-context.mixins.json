@@ -1,0 +1,22 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "net.fabricmc.fabric.mixin.client.keymapping",
+  "compatibilityLevel": "JAVA_21",
+  "mixinextras": {
+    "minVersion": "0.5.0"
+  },
+  "client": [
+    "KeyMappingCategoryMixin",
+    "KeyMappingMixin",
+    "KeyMappingLookupMixin",
+    "KeyMappingAccessor",
+    "KeyboardHandlerMixin",
+    "MouseHandlerMixin",
+    "OptionsMixin",
+    "ToggleKeyMappingMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

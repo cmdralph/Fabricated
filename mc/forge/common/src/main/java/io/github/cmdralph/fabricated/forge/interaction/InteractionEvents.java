@@ -23,7 +23,7 @@ import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.listener.Priority;
 
 /**
- * Fabric API's interaction callbacks (fabric-events-interaction-v0, passed through) at Forge 61 to 66's own hook points,
+ * Fabric API's interaction callbacks (fabric-events-interaction-v0, passed through) at Forge 61 to 67's own hook points,
  * on the logical server. Forge posts its interaction events from code of its own, which its mods call too (a fake
  * player's left click, its entity interaction), and runs a server-side {@code ItemStack.useOn} through
  * {@code ForgeHooks.onPlaceItemIntoWorld}, where upstream's hooks look for vanilla's code:

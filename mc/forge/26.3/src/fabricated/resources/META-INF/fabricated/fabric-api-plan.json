@@ -1,5 +1,5 @@
 {
-  "fabricApiVersion": "0.164.0+26.3",
+  "fabricApiVersion": "0.169.4+26.3",
   "modules": {
     "fabric-advancement-api-v1": {
       "plan": "passthrough",
@@ -8,7 +8,7 @@
     },
     "fabric-api-base": {
       "plan": "native",
-      "version": "2.0.6",
+      "version": "2.1.1",
       "reason": "Shipped by Fabricated (vendored from upstream); every Fabric API module builds on it."
     },
     "fabric-block-api-v1": {
@@ -43,12 +43,12 @@
     },
     "fabric-key-mapping-api-v1": {
       "plan": "native",
-      "version": "2.0.8",
-      "reason": "Shipped by Fabricated: upstream's API, its key mappings registered on Forge's key mapping event, where Forge mods register theirs. Upstream refuses a key mapping once the game's options exist, and Forge 66 creates them before it loads mods, the Fabric client entrypoints among them, so passed through, the module failed every client entrypoint that registers one (KEYMAP-3). Forge loads the keys from the options file again once mods have loaded, which gives each key mapping the key the player saved. As upstream, a key mapping registered twice is refused, and so is one registered once Forge's event has added them; its category is sorted into the controls screen's order by upstream's mixin; KeyMappingHelper.getBoundKeyOf reads Forge's getKey, where upstream's accessor mixin reads the field."
+      "version": "2.1.2",
+      "reason": "Shipped by Fabricated: upstream's API, its key mappings registered on Forge's key mapping event, where Forge mods register theirs. Upstream refuses a key mapping once the game's options exist, and Forge creates them before it loads mods, the Fabric client entrypoints among them, so passed through, the module failed every client entrypoint that registers one (KEYMAP-3). Forge loads the keys from the options file again once mods have loaded, which gives each key mapping the key the player saved. As upstream, a key mapping registered twice is refused, and so is one registered once Forge's event has added them; its category is sorted into the controls screen's order by upstream's mixin. Key mapping contexts are upstream's (a press reaches only the key mappings whose context is active, one without a context is always active, a release reaches all of them, and the controls screen's conflicts follow the contexts), applied where Forge picks the key mappings of a key: KeyMappingLookup.getAll asks each mapping's context, where upstream's hooks on forAllKeyMappings would drop a mapping after Forge's pick, which takes the mappings with an active modifier alone when any is. A press in a screen reaches the mappings with a context from Forge's screen key and mouse events (upstream's listens to fabric-screen-api-v1's, which is not needed here). Forge's own conflict contexts and modifiers apply to every key mapping as before (its lookup also gives a release only to the mappings whose Forge context is active, as it always did), and its ToggleKeyMapping, which overrides isDown, answers the context too. Upstream's call of process as the options load is left out: Forge's event adds the key mappings after the game's. KeyMappingHelper.getBoundKeyOf reads Forge's getKey, where upstream's class tweaker lets it read the field."
     },
     "fabric-loot-api-v3": {
       "plan": "native",
-      "version": "4.0.9",
+      "version": "4.0.12",
       "reason": "Shipped by Fabricated: upstream's builder and drop mixins as they are, its loading hook replaced by one on Forge 66's registry loading task, which decodes loot tables as Optional<LootTable> (its conditional loot tables) and drops what Forge's LootTableLoadEvent returns."
     },
     "fabric-object-builder-api-v1": {

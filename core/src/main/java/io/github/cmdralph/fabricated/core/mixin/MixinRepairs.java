@@ -1152,15 +1152,15 @@ final class MixinRepairs extends PreflightPart {
 	 * {@code create} factories to append to its values array, which it finds as the enum's first field of its array type
 	 * that is private, static, final and synthetic, and then makes non-final itself; without one, it stops the class
 	 * loading ("Enum has create method but we could not find $VALUES", read in the fmlloader of Forge 47, 52 and 61 to
-	 * 66). Mixin makes a field non-final for a {@code @Mutable} shadow or accessor ({@code MixinApplicatorStandard},
+	 * 67). Mixin makes a field non-final for a {@code @Mutable} shadow or accessor ({@code MixinApplicatorStandard},
 	 * {@code AccessorGeneratorFieldSetter}), so a mixin adding constants as on Fabric, with a constructor invoker and a
 	 * {@code @Shadow @Final @Mutable $VALUES} it appends them to (FrozenLib's {@code MobCategoryMixin}), stopped the Forge
 	 * 61 servers with FrozenLib as {@code MobCategory} loaded. Without {@code @Mutable}, Mixin leaves the field final and
 	 * the extender makes it writable before the class is defined, so the mixin's writes still work; without
 	 * {@code @Final}, Mixin doesn't log them as writes to a final field. Every game enum implementing Forge's marker is
 	 * one its extender rewrites: Forge 47's and 52's take every class outside Forge's and Mojang's packages, Forge 61 to
-	 * 66's those in {@code net/minecraft/world} and {@code net/minecraft/client/model}, where all of theirs are (read in
-	 * Forge 61.2.4's and 66.1.0's game). NeoForge's enums don't implement it: nothing changes there.
+	 * 67's those in {@code net/minecraft/world} and {@code net/minecraft/client/model}, where all of theirs are (read in
+	 * Forge 61.2.4's, 66.1.0's and 67.0.4's game). NeoForge's enums don't implement it: nothing changes there.
 	 */
 	static List<String> extensibleValuesRepair(ClassNode mixin, List<ClassNode> targets, Context ctx) {
 		List<String> changed = new ArrayList<>();

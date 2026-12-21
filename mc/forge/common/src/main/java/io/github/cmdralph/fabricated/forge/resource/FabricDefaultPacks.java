@@ -13,7 +13,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 
 /**
- * Fabric mods' built-in resource packs that are enabled by default, on Forge 61 to 66 (CORPUS-104). Upstream's
+ * Fabric mods' built-in resource packs that are enabled by default, on Forge 61 to 67 (CORPUS-104). Upstream's
  * {@code fabric-resource-loader-v1} enables such a pack the first time the game sees it, and remembers the packs it
  * enabled so that the player's choice holds after. It does so from its hook at the return of the options' load
  * ({@code OptionsMixin.onLoad}, through {@code DefaultResourcePackStorage.process}). On Fabric the options load after the

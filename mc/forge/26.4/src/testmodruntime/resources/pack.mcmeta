@@ -1,0 +1,7 @@
+{
+  "pack": {
+    "description": "mc_runtime_test",
+    "min_format": 82,
+    "max_format": 2048
+  }
+}
