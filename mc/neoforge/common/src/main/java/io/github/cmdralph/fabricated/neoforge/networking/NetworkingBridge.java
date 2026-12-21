@@ -11,6 +11,7 @@ import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import io.github.cmdralph.fabricated.core.runtime.AnnouncedChannels;
 import io.github.cmdralph.fabricated.neoforge.mixin.NetworkRegistryAccessor;
 import net.fabricmc.fabric.api.networking.v1.EntityTrackingEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerConfigurationConnectionEvents;
@@ -111,7 +112,8 @@ public final class NetworkingBridge {
 	public static void receiveRegistration(Connection connection, boolean register, Set<Identifier> channels) {
 		if (!register && channels.contains(MinecraftRegisterPayload.ID)) return;
 		PacketListener listener = connection.getPacketListener();
-		List<Identifier> ids = List.copyOf(channels);
+		// A name too long for Fabric API is not taken, so no event names it either.
+		List<Identifier> ids = channels.stream().filter(AnnouncedChannels::fits).toList();
 		// The client's class only where the connection is a client's.
 		if (connection.getReceiving() == PacketFlow.CLIENTBOUND) {
 			ClientNetworkingImpl.receiveRegistration(listener, register, ids);

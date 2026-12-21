@@ -55,6 +55,8 @@ public final class ChannelAnnouncementTest implements ModInitializer {
 	private static final Identifier LATE = TestMod.id("channel/late");
 	private static final Identifier NEVER = TestMod.id("channel/never");
 	private static final Identifier DECODED = TestMod.id("channel/decoded");
+	/** Longer than the 128 characters Fabric API takes. */
+	private static final Identifier TOO_LONG = TestMod.id("channel/" + "long".repeat(32));
 
 	private final List<String> failed = new ArrayList<>();
 	private final List<String> events = new ArrayList<>();
@@ -135,11 +137,12 @@ public final class ChannelAnnouncementTest implements ModInitializer {
 			expect("canSend of the channel withdrawn since", ServerPlayNetworking.canSend(this.play.player, LATE), false);
 			expect("canSend of the configuration's announced channel", ServerConfigurationNetworking.canSend(this.configuration, EARLY), true);
 			expect("getSendable of the configuration has it", ServerConfigurationNetworking.getSendable(this.configuration).contains(EARLY), true);
-			fromNetwork(() -> deliverBytes(this.play, "Not An Id\0" + DECODED + "\0"));
+			fromNetwork(() -> deliverBytes(this.play, "Not An Id\0" + TOO_LONG + "\0" + DECODED + "\0"));
 		}
 		case 4 -> {
-			expectEvents("after a packet with a name that is no id", List.of("+" + names(DECODED)));
-			expect("canSend of the channel beside it", ServerPlayNetworking.canSend(this.play.player, DECODED), true);
+			expectEvents("after a packet with a name that is no id and one too long", List.of("+" + names(DECODED)));
+			expect("canSend of the channel beside them", ServerPlayNetworking.canSend(this.play.player, DECODED), true);
+			expect("canSend of the name too long", ServerPlayNetworking.canSend(this.play.player, TOO_LONG), false);
 			// As NeoForge drops a phase's channels as the phase ends, which a client receives already in play.
 			fromNetwork(() -> {
 				deliver(this.play, false, MinecraftRegisterPayload.ID, this.negotiated);

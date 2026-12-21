@@ -15,6 +15,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.resources.ResourceLocation;
 
+import io.github.cmdralph.fabricated.core.runtime.AnnouncedChannels;
 import net.fabricmc.fabric.api.networking.v1.PacketSender;
 
 /**
@@ -29,7 +30,7 @@ public abstract class ChanneledNetworkAddon<H> implements PacketSender {
 	protected final GlobalReceiverRegistry<H> globalReceivers;
 	protected final Connection connection;
 	private final Map<ResourceLocation, H> receivers = new ConcurrentHashMap<>();
-	private final AnnouncedChannels announced;
+	private final AnnouncedChannels<ResourceLocation> announced;
 
 	protected ChanneledNetworkAddon(GlobalReceiverRegistry<H> globalReceivers, Connection connection) {
 		this(globalReceivers, connection, true);
@@ -39,7 +40,7 @@ public abstract class ChanneledNetworkAddon<H> implements PacketSender {
 	protected ChanneledNetworkAddon(GlobalReceiverRegistry<H> globalReceivers, Connection connection, boolean events) {
 		this.globalReceivers = globalReceivers;
 		this.connection = connection;
-		this.announced = new AnnouncedChannels(events);
+		this.announced = new AnnouncedChannels<>(events);
 	}
 
 	public boolean registerChannel(ResourceLocation channelName, H handler) {
@@ -76,7 +77,7 @@ public abstract class ChanneledNetworkAddon<H> implements PacketSender {
 
 	/** Takes a register or unregister packet of the other side's; returns whether its channel event is to fire. */
 	protected boolean changeChannels(boolean register, List<ResourceLocation> channels) {
-		return this.announced.change(register, channels);
+		return this.announced.change(register, channels, register ? Set.of() : negotiatedChannels());
 	}
 
 	/** The sendable channels, for the join's announcement: each register packet after it fires an event of its own. */
