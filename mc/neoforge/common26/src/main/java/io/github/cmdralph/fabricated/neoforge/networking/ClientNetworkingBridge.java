@@ -43,7 +43,7 @@ public final class ClientNetworkingBridge {
 			// The server learns which Fabric payloads in the minecraft namespace the client receives (NET-4).
 			Set<Identifier> vanilla = NetworkingBridge.vanillaNamespaceIds(FabricPayloads.CLIENTBOUND_PLAY);
 			if (!vanilla.isEmpty()) listener.send(new ServerboundCustomPayloadPacket(new MinecraftRegisterPayload(vanilla)));
-			List<Identifier> channels = List.copyOf(addon.getSendableChannels());
+			List<Identifier> channels = addon.announceSendable();
 			if (!channels.isEmpty()) ServerboundPlayChannelEvents.REGISTER.invoker().onChannelRegister(listener, addon, client, channels);
 		});
 		bus.addListener(ClientPlayerNetworkEvent.LoggingOut.class, e -> {

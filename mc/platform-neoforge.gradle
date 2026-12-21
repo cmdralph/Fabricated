@@ -31,8 +31,8 @@ if (([projectDir] + sharedSources.collect { rootProject.file(it) }).any { new Fi
 }
 
 // The platform's half's checks of a command registered with Fabric API, whose command module only runs with its jar, of
-// the tasks before the game's configuration, and of the register packet a mod builds itself.
-testmodDescriptor.testmod << [entrypoints: [main: ['FabricCommandTest', 'EarlyConfigurationTest', 'RegistrationPayloadTest'].collect {
+// the tasks before the game's configuration, of the register packet a mod builds itself, and of those after the join.
+testmodDescriptor.testmod << [entrypoints: [main: ['FabricCommandTest', 'EarlyConfigurationTest', 'RegistrationPayloadTest', 'ChannelAnnouncementTest'].collect {
     "io.github.cmdralph.fabricated.testmod.${it}".toString()
 }]]
 
