@@ -139,15 +139,20 @@ final class LambdaRepairs extends PreflightPart {
 	 */
 	private MethodNode lambdaInVanillasPlace(ClassNode target, MemberRef ref) {
 		ClassNode original = vanillaClass(target.name);
-		if (original == null) return null;
+		MethodNode lambda = original == null ? null : vanillasLambda(original, ref);
+		if (lambda == null) return null;
+		return lambdaPlace(original, target, lambda, !MixinNames.LAMBDA.matcher(ref.name()).matches(), 0);
+	}
+
+	/** The one method of {@code original} that {@code ref} names, where it is a lambda's body; null otherwise. */
+	private static MethodNode vanillasLambda(ClassNode original, MemberRef ref) {
 		MethodNode lambda = null;
 		for (MethodNode m : original.methods) {
 			if (!m.name.equals(ref.name()) || ref.desc() != null && !m.desc.equals(ref.desc())) continue;
 			if (lambda != null) return null;
 			lambda = m;
 		}
-		if (lambda == null || !isLambdaBody(lambda)) return null;
-		return lambdaPlace(original, target, lambda, !MixinNames.LAMBDA.matcher(ref.name()).matches(), 0);
+		return lambda != null && isLambdaBody(lambda) ? lambda : null;
 	}
 
 	/**
@@ -157,26 +162,11 @@ final class LambdaRepairs extends PreflightPart {
 	 * vanilla's name in vanilla's place (LAMBDA-8).
 	 */
 	private MethodNode lambdaPlace(ClassNode original, ClassNode target, MethodNode lambda, boolean renamed, int depth) {
-		MethodNode creator = null;
-		for (MethodNode m : original.methods) {
-			if (!createsLambda(m, lambda)) continue;
-			if (creator != null) return null;
-			creator = m;
-		}
+		MethodNode creator = creatorOf(original, lambda);
 		if (creator == null) return null;
 		MethodNode patched = null;
 		if (!isLambdaBody(creator)) {
-			for (MethodNode m : target.methods) {
-				if (m.name.equals(creator.name) && m.desc.equals(creator.desc)) patched = m;
-			}
-			// The creating method the patch gave other parameters, and its lambda with them: the one method of its name in
-			// both classes (NeoForge 26.2's LevelRenderer.addMainPass, which also takes the model view matrix; LAMBDA-9),
-			// or the one the method with vanilla's descriptor only calls, creating no lambda itself (as NeoForge keeps one).
-			if (patched == null && onlyNamed(original, creator.name) == creator) patched = onlyNamed(target, creator.name);
-			if (patched != null && createdLambdas(target, patched).isEmpty()) {
-				MethodNode overload = OverloadRepairs.calledOverload(patched, target);
-				if (overload != null && !createdLambdas(target, overload).isEmpty()) patched = overload;
-			}
+			patched = patchedCreator(original, target, creator);
 		} else if (renamed && depth < 3) {
 			patched = lambdaPlace(original, target, creator, true, depth + 1);
 		}
@@ -201,6 +191,91 @@ final class LambdaRepairs extends PreflightPart {
 		if (sameFaces) return games.get(index).body();
 		CreatedLambda only = onlyOfInterface(games, vanillas.get(index).face());
 		return onlyOfInterface(vanillas, vanillas.get(index).face()) != null && only != null ? only.body() : null;
+	}
+
+	/** The one method of {@code owner} that creates {@code lambda}, or null when none or several do. */
+	private static MethodNode creatorOf(ClassNode owner, MethodNode lambda) {
+		MethodNode creator = null;
+		for (MethodNode m : owner.methods) {
+			if (!createsLambda(m, lambda)) continue;
+			if (creator != null) return null;
+			creator = m;
+		}
+		return creator;
+	}
+
+	/** The method of {@code target} that is vanilla's {@code creator} of {@code original}, or null. */
+	private static MethodNode patchedCreator(ClassNode original, ClassNode target, MethodNode creator) {
+		MethodNode patched = null;
+		for (MethodNode m : target.methods) {
+			if (m.name.equals(creator.name) && m.desc.equals(creator.desc)) patched = m;
+		}
+		// The creating method the patch gave other parameters, and its lambda with them: the one method of its name in
+		// both classes (NeoForge 26.2's LevelRenderer.addMainPass, which also takes the model view matrix; LAMBDA-9),
+		// or the one the method with vanilla's descriptor only calls, creating no lambda itself (as NeoForge keeps one).
+		if (patched == null && onlyNamed(original, creator.name) == creator) patched = onlyNamed(target, creator.name);
+		if (patched != null && createdLambdas(target, patched).isEmpty()) {
+			MethodNode overload = OverloadRepairs.calledOverload(patched, target);
+			if (overload != null && !createdLambdas(target, overload).isEmpty()) patched = overload;
+		}
+		return patched;
+	}
+
+	/**
+	 * The lambda of {@code target} that vanilla's {@code lambda} became, where the patch changed its code, so that no
+	 * alignment places it, and gave the lambda another number (LAMBDA-15): of the lambdas the same creating method makes
+	 * that the alignment leaves without a partner, on each side the one of its interface method and parameters, where
+	 * there is only one on each, and this build's makes all of vanilla's calls, in vanilla's order. Null otherwise.
+	 */
+	private static MethodNode changedLambda(ClassNode original, ClassNode target, MethodNode lambda) {
+		MethodNode creator = creatorOf(original, lambda);
+		MethodNode patched = creator == null || isLambdaBody(creator) ? null : patchedCreator(original, target, creator);
+		if (patched == null) return null;
+		List<CreatedLambda> vanillas = createdLambdas(original, creator);
+		List<CreatedLambda> games = createdLambdas(target, patched);
+		int[] places = PatchAlignment.places(vanillas.stream().map(CreatedLambda::shape).toArray(String[]::new),
+				games.stream().map(CreatedLambda::shape).toArray(String[]::new));
+		if (places == null) return null;
+		Set<Integer> aligned = new HashSet<>();
+		CreatedLambda wanted = null;
+		for (int i = 0; i < places.length; i++) {
+			if (places[i] >= 0) aligned.add(places[i]);
+			else if (vanillas.get(i).body() == lambda) wanted = vanillas.get(i);
+		}
+		if (wanted == null) return null;
+		for (int i = 0; i < places.length; i++) {
+			if (places[i] < 0 && vanillas.get(i).body() != lambda && alike(vanillas.get(i), wanted)) return null;
+		}
+		MethodNode only = null;
+		for (int j = 0; j < games.size(); j++) {
+			if (aligned.contains(j) || !alike(games.get(j), wanted)) continue;
+			if (only != null) return null;
+			only = games.get(j).body();
+		}
+		return only != null && keepsCalls(lambda, only) ? only : null;
+	}
+
+	/** Whether two lambdas implement the same interface method and take the same parameters, a receiver aside. */
+	private static boolean alike(CreatedLambda one, CreatedLambda other) {
+		return one.body().desc.equals(other.body().desc) && one.face().replaceFirst("^static ", "").equals(other.face().replaceFirst("^static ", ""));
+	}
+
+	/** Whether {@code here} makes every call {@code vanilla} makes, in vanilla's order (with others among them or not). */
+	private static boolean keepsCalls(MethodNode vanilla, MethodNode here) {
+		List<String> wanted = calls(vanilla);
+		int next = 0;
+		for (String call : calls(here)) {
+			if (next < wanted.size() && wanted.get(next).equals(call)) next++;
+		}
+		return next == wanted.size();
+	}
+
+	private static List<String> calls(MethodNode method) {
+		List<String> calls = new ArrayList<>();
+		for (AbstractInsnNode insn : method.instructions) {
+			if (insn instanceof MethodInsnNode call) calls.add(call.owner + "." + call.name + call.desc);
+		}
+		return calls;
 	}
 
 	/** The one method of {@code owner} named {@code name}, or null when it has none or several. */
@@ -652,9 +727,11 @@ final class LambdaRepairs extends PreflightPart {
 		return false;
 	}
 
+	private static final String MODIFY_ARG = "Lorg/spongepowered/asm/mixin/injection/ModifyArg;";
+
 	/** The injectors at a call or field access whose handler takes only what that instruction takes and gives. */
 	private static final Set<String> CALL_SITE_INJECTORS = Set.of(MixinNames.WRAP_OPERATION, MixinNames.MODIFY_EXPRESSION_VALUE, MixinNames.REDIRECT,
-			"Lorg/spongepowered/asm/mixin/injection/ModifyArg;", "Lorg/spongepowered/asm/mixin/injection/ModifyArgs;",
+			MODIFY_ARG, "Lorg/spongepowered/asm/mixin/injection/ModifyArgs;",
 			"Lcom/llamalad7/mixinextras/injector/v2/WrapWithCondition;", "Lcom/llamalad7/mixinextras/injector/WrapWithCondition;");
 
 	/**
@@ -668,6 +745,13 @@ final class LambdaRepairs extends PreflightPart {
 	 * the method, moves only where that is the return vanilla's code makes there ({@link #cancelsAsVanilla}: Apoli's
 	 * sleep hook in {@code ServerPlayer.startSleepInBed}, whose checks NeoForge 21.1 runs in a lambda whose result its
 	 * sleep event gets; LAMBDA-13). Returns a description of each lambda added.
+	 * <p>
+	 * An injector naming a lambda of vanilla's whose name this build gives to another, which lacks the call, is pointed
+	 * instead at the lambda vanilla's became ({@link #changedLambda}): JEI's wrapper of the {@code setKey} call of
+	 * {@code KeyBindsList}'s reset button, to which NeoForge 26.2 and later add a lambda of their own before it
+	 * (LAMBDA-15). Its one selector moves where its point is a call without an ordinal, a slice or sugar, both lambdas
+	 * have it equally often, and Mixin takes the handler there: it must not be an instance handler on a static lambda, nor,
+	 * for {@code @ModifyArg}, which Mixin holds to the target's modifier, a static one on a lambda that takes {@code this}.
 	 */
 	List<String> lambdaCallRepairs(AnnotationNode injector, MethodNode handler, ClassNode target, Context ctx) {
 		List<AnnotationNode> ats = Annotations.list(Annotations.value(injector, "at"));
@@ -680,6 +764,10 @@ final class LambdaRepairs extends PreflightPart {
 				|| !(Annotations.value(at, "target") instanceof String raw)) return List.of();
 		String resolved = ctx.resolve(raw);
 		int opcode = InjectionPoints.opcodeOf(at);
+		if (point.equals("INVOKE") && cancellable == -1) {
+			List<String> moved = changedLambdaRepairs(injector, handler, target, resolved, opcode, ctx);
+			if (!moved.isEmpty()) return moved;
+		}
 		List<String> added = new ArrayList<>();
 		for (MethodNode method : PreflightAsm.selectedMethods(injector, target, ctx)) {
 			if (InjectionPoints.count(point, resolved, -1, opcode, Range.ALL, method) != 0) continue;
@@ -704,6 +792,29 @@ final class LambdaRepairs extends PreflightPart {
 					+ "; the lambda is added to its methods");
 		}
 		return added;
+	}
+
+	/** {@link #lambdaCallRepairs}' pointing of a selector at the lambda vanilla's became (LAMBDA-15). */
+	private List<String> changedLambdaRepairs(AnnotationNode injector, MethodNode handler, ClassNode target, String call, int opcode, Context ctx) {
+		@SuppressWarnings("unchecked")
+		List<Object> selectors = (List<Object>) Annotations.value(injector, "method");
+		if (selectors.size() != 1 || !(selectors.get(0) instanceof String raw)) return List.of();
+		MemberRef ref = MemberRef.parse(ctx.resolve(raw));
+		if (ref.fuzzy() || ref.name() == null || !MixinNames.LAMBDA.matcher(ref.name()).matches()
+				|| PreflightAsm.selectedMethods(injector, target, ctx).stream()
+						.anyMatch(m -> InjectionPoints.count("INVOKE", call, -1, opcode, Range.ALL, m) != 0)) return List.of();
+		ClassNode original = vanillaClass(target.name);
+		MethodNode lambda = original == null ? null : vanillasLambda(original, ref);
+		MethodNode here = lambda == null ? null : changedLambda(original, target, lambda);
+		if (here == null) return List.of();
+		int vanillas = InjectionPoints.count("INVOKE", call, -1, opcode, Range.ALL, lambda);
+		if (vanillas <= 0 || InjectionPoints.count("INVOKE", call, -1, opcode, Range.ALL, here) != vanillas) return List.of();
+		boolean handlerStatic = (handler.access & Opcodes.ACC_STATIC) != 0;
+		if (handlerStatic != ((here.access & Opcodes.ACC_STATIC) != 0) && (!handlerStatic || injector.desc.equals(MODIFY_ARG))) return List.of();
+		selectors.set(0, here.name + here.desc);
+		return List.of("to " + MemberRef.parse(call).name() + " in vanilla's " + lambda.name + ", which this game build numbers " + here.name
+				+ " and changed, giving the name to another lambda or none: it is the one lambda of its kind there that keeps vanilla's calls,"
+				+ " and the injector is pointed at it");
 	}
 
 	/** Whether {@code method} creates {@code lambda} (its {@code invokedynamic} names the lambda's body). */
