@@ -322,6 +322,8 @@ public final class MixinPreflight extends PreflightPart {
 			if (restrictsInitialisers) checkInitialiser(code != null ? code : modClasses.readNode(internal, ClassReader.SKIP_FRAMES), ctx);
 			checkMixin(node, ctx);
 			ctx.leaveOutStateGroups(from);
+			if (PhaseHooks.leaveOut(ctx, from, config.mixinsFor(clientSide).stream().map(config::internalName).toList(), () -> code != null ? code
+					: modClasses.readNode(internal, ClassReader.SKIP_FRAMES), n -> modClass(n, modClassCache))) ctx.leaveOutStateGroups(from);
 			leaveOutSharers(out, from, configName, ctx.mixinDotted(), shares(node));
 			checked.addAll(sharers(configName, internal, node, refmap));
 			ctx.leaveOutThreadLocalSharers(from, node, () -> threadLocalShares(code != null ? code : modClasses.readNode(internal, ClassReader.SKIP_FRAMES),
