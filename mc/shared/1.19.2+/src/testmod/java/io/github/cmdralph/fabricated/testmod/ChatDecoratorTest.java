@@ -3,11 +3,11 @@ package io.github.cmdralph.fabricated.testmod;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicReference;
 
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.fabricmc.fabric.api.message.v1.ServerMessageDecoratorEvent;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -20,11 +20,11 @@ import net.minecraft.server.level.ServerPlayer;
  * server has started, a player's chat message goes through the platform's decorator as its chat handling asks for it,
  * in the three cases a chat event gives: it passes the message, it changes it, it cancels it. The platform's event must
  * run once for each, with the message the player sent and none of the decoration; a Fabric decorator must run once, as
- * the last step, on the player's message as the platform's event left it, and not at all for a message the event
- * cancelled (the result is null, as the platform's chat handling drops it). The server's own decorator, which
- * {@code /say} and {@code /msg} ask for, must decorate once and run no chat event. Without the module (Fabricated alone,
- * where nothing decorates) the same cases check that the platform's behaviour is as it was, and the decoration is
- * SKIPPED.
+ * the last step, on the player's message as the platform's event left it, on the server's thread as on Fabric, and not
+ * at all for a message the event cancelled (the result is null, as the platform's chat handling drops it). The server's
+ * own decorator, which {@code /say} and {@code /msg} ask for, must decorate once and run no chat event. Without the
+ * module (Fabricated alone, where nothing decorates) the same cases check that the platform's behaviour is as it was,
+ * and the decoration is SKIPPED.
  */
 public final class ChatDecoratorTest implements ModInitializer {
 	private static final String MODULE = "fabric-message-api-v1";
@@ -42,6 +42,8 @@ public final class ChatDecoratorTest implements ModInitializer {
 	private static final List<String> EVENTS = new ArrayList<>();
 	private static final List<ServerPlayer> DECORATED_FOR = new ArrayList<>();
 	private static final List<String> DECORATED = new ArrayList<>();
+	/** The threads other than the server's that a Fabric decorator ran on, in any of the cases. */
+	private static final List<String> OTHER_THREADS = new CopyOnWriteArrayList<>();
 
 	@Override
 	public void onInitialize() {
@@ -59,7 +61,7 @@ public final class ChatDecoratorTest implements ModInitializer {
 	private static void check(MinecraftServer server) {
 		boolean decorating = FabricLoader.getInstance().isModLoaded(MODULE);
 		try {
-			if (decorating) Decorating.register();
+			if (decorating) ChatTestCompat.Event.register((sender, message) -> decorate(server, sender, message));
 			List<String> platform = new ArrayList<>();
 			List<String> decorated = new ArrayList<>();
 			ServerPlayer player = TestPlatform.chatPlayer(server.overworld());
@@ -90,10 +92,11 @@ public final class ChatDecoratorTest implements ModInitializer {
 			EVENTS.clear();
 			DECORATED_FOR.clear();
 			DECORATED.clear();
-			Component said = server.getChatDecorator().decorate(player, Component.literal(SENT));
+			Component said = ChatTestCompat.decorate(server, player, Component.literal(SENT));
 			if (!EVENTS.isEmpty()) platform.add("the server's own decorator ran the platform's chat event " + EVENTS.size() + " times");
 			if (!said.getString().equals(SENT + after)) (decorating ? decorated : platform).add("the server's own decorator gave '" + said.getString() + "', not '" + SENT + after + "'");
 			if (decorating && !DECORATED.equals(List.of(SENT))) decorated.add("the server's own decorator ran a Fabric decorator for " + DECORATED + ", not once");
+			if (!OTHER_THREADS.isEmpty()) decorated.add("a Fabric decorator ran off the server's thread: " + OTHER_THREADS);
 			TestMod.report("chat platform path", platform, MODULE, Map.of());
 			if (decorating) {
 				TestMod.report("chat decorator", decorated, MODULE, Map.of());
@@ -107,14 +110,10 @@ public final class ChatDecoratorTest implements ModInitializer {
 		}
 	}
 
-	/** The event, apart: only this class names Fabric API's. */
-	private static final class Decorating {
-		static void register() {
-			ServerMessageDecoratorEvent.EVENT.register(ServerMessageDecoratorEvent.CONTENT_PHASE, (sender, message) -> {
-				DECORATED_FOR.add(sender);
-				DECORATED.add(message.getString());
-				return message.copy().append(DECORATION);
-			});
-		}
+	private static Component decorate(MinecraftServer server, ServerPlayer sender, Component message) {
+		if (!server.isSameThread()) OTHER_THREADS.add(Thread.currentThread().getName());
+		DECORATED_FOR.add(sender);
+		DECORATED.add(message.getString());
+		return message.copy().append(DECORATION);
 	}
 }

@@ -302,6 +302,11 @@ python3 -I "$root/ci/check-log.py" "$1" "$2" "${SMOKE_RUN:-server}" "$4" --loade
 """
 
 
+# NeoForge's adapter, which finds its newest build: the platform branches have their own platform's alone.
+NEOFORGE = HERE / "neoforge" / "platform.sh"
+needs_neoforge = unittest.skipUnless(NEOFORGE.is_file(), "NeoForge's adapter, which this checks, isn't on this branch")
+
+
 class SmokeShTest(unittest.TestCase):
     """ci/smoke.sh itself, in a repository of its own with a harness that only records its launches: the runs' environment and
     mods columns may be empty, and server-oldest's loader is the oldest build the jar accepts."""
@@ -320,7 +325,7 @@ class SmokeShTest(unittest.TestCase):
         for name in ("smoke.sh", "smoke-lib.sh", "plan.py", "check-log.py", "corpus-summary.sh", "corpus-causes.sh", "corpus-lib.sh", "log-digest.py"):
             (self.repo / "ci" / name).write_text((HERE / name).read_text())
             (self.repo / "ci" / name).chmod(0o755)
-        (self.repo / "ci" / "neoforge" / "platform.sh").write_text((HERE / "neoforge" / "platform.sh").read_text())
+        (self.repo / "ci" / "neoforge" / "platform.sh").write_text(NEOFORGE.read_text() if NEOFORGE.is_file() else "")
         (self.repo / "ci" / "runs.tsv").write_text(self.RUNS)
         (self.repo / "ci" / "checks.tsv").write_text(self.CHECKS)
         harness = self.repo / "ci" / "smoke-server.sh"
@@ -385,17 +390,20 @@ class SmokeShTest(unittest.TestCase):
         self.assertEqual([(e["run"], e["result"]) for e in summary], [("server-oldest", "error")])
         self.assertIn("couldn't be fetched", summary[0]["detail"])
 
+    @needs_neoforge
     def test_the_newest_run_launches_the_newest_build_of_the_pinned_ones_line(self):
         status, output, launches, summary = self.smoke("server-newest", builds=("21.1.265", "21.1.299", "21.1.300", "21.2.0"))
         self.assertEqual((status, launches), (0, ["server-newest|21.1.300|newest"]), output)
         self.assertEqual([(e["run"], e["result"]) for e in summary], [("server-newest", "pass")])
 
+    @needs_neoforge
     def test_a_newest_build_that_is_the_pinned_one_leaves_nothing_to_run(self):
         status, output, launches, summary = self.smoke("server-newest", builds=("21.1.200", "21.1.265"))
         self.assertEqual((status, launches), (0, []), output)
         self.assertEqual([(e["run"], e["result"], e["detail"]) for e in summary],
                          [("server-newest", "skipped", "the pinned build is the newest: nothing to run without it")])
 
+    @needs_neoforge
     def test_no_newest_build_fails_the_run_and_says_so_instead_of_calling_the_pinned_one_the_newest(self):
         for kwargs in ({"builds": ("21.2.0",)}, {"fail": True}):
             status, output, launches, summary = self.smoke("server-newest", **kwargs)

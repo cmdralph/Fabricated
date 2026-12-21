@@ -2018,8 +2018,14 @@ Versions: 1.21.11, 26.1.2, 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabri
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
 | mixins | MobBucketItemAccessor | mc/forge-shared/1.19.2-1.21.11 (1.21.11,26.1.2,26.2,26.3,26.4) | n.m.world.item.MobBucketItem | @Accessor → fabricatedtest$type | "field_7991" remap=false |  | — | default |
-| client | HudHooksMixin | 1.21.11 (1.21.11,26.1.2,26.2,26.3,26.4) | n.m.client.gui.Gui | @Inject → fabricatedForgeTest$atTheEnd | "render" | TAIL | — | default |
-| client | HudHooksMixin | 1.21.11 (1.21.11,26.1.2,26.2,26.3,26.4) | n.m.client.gui.Gui | @Inject → fabricatedForgeTest$atTheCrosshair | "render" | INVOKE `L…/Gui;renderCrosshair(L…/GuiGraphics;L…/DeltaTracker;)V` | — | default |
+| client | HudHooksMixin | 1.21.11 (1.21.11) | n.m.client.gui.Gui | @Inject → fabricatedForgeTest$atTheEnd | "render" | TAIL | — | default |
+| client | HudHooksMixin | 1.21.11 (1.21.11) | n.m.client.gui.Gui | @Inject → fabricatedForgeTest$atTheCrosshair | "render" | INVOKE `L…/Gui;renderCrosshair(L…/GuiGraphics;L…/DeltaTracker;)V` | — | default |
+| client | HudHooksMixin | 26.1.2 (26.1.2) | n.m.client.gui.Gui | @Inject → fabricatedForgeTest$atTheEnd | "extractRenderState" | TAIL | — | default |
+| client | HudHooksMixin | 26.1.2 (26.1.2) | n.m.client.gui.Gui | @Inject → fabricatedForgeTest$atTheCrosshair | "extractRenderState" | INVOKE `L…/Gui;extractCrosshair(L…/GuiGraphicsExtractor;L…/DeltaTracker;)V` | — | default |
+| client | HudHooksMixin | common26lateto263 (26.2,26.3) | n.m.client.gui.Hud | @Inject → fabricatedForgeTest$atTheEnd | "extractRenderState" | TAIL | — | default |
+| client | HudHooksMixin | common26lateto263 (26.2,26.3) | n.m.client.gui.Hud | @Inject → fabricatedForgeTest$atTheCrosshair | "extractRenderState" | INVOKE `L…/Hud;extractCrosshair(L…/GuiGraphicsExtractor;L…/DeltaTracker;)V` | — | default |
+| client | HudHooksMixin | 26.4 (26.4) | n.m.client.gui.Hud | @Inject → fabricatedForgeTest$atTheEnd | "extractRenderState" | TAIL | — | default |
+| client | HudHooksMixin | 26.4 (26.4) | n.m.client.gui.Hud | @Inject → fabricatedForgeTest$atTheCrosshair | "extractRenderState" | INVOKE `L…/Hud;extractCrosshair(L…/GuiGraphicsExtractor;)V` | — | default |
 
 ### `mc/forge/common26to263/src/main/resources/fabricated-forge-frapi.mixins.json`
 
@@ -2124,7 +2130,7 @@ Versions: 26.1.2, 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabricated.tes
 | client | OverlayProbeMixin | common26 (26.1.2,26.2,26.3,26.4) | n.m.client.renderer.extract.LevelExtractor (`targets`) (@Pseudo) | @Inject → fabricatedTest$overlayFound | "getOverlayBlock" | RETURN | — | require=0 |
 | client | ScreenClickWrapperMixin | common26 (26.1.2,26.2,26.3,26.4) | n.m.client.MouseHandler | @WrapOperation → fabricatedTest$clicked, fabricatedTest$released (wrappers of the screen's mouseClicked and mouseReleased, as Architectury's; pre-flight points them at Forge's ForgeEventFactoryClient hooks, which take the mouse's position too, through bridges putting it back, LAMBDA-14) | "onButton" | INVOKE `L…/Screen;mouseClicked(L…/MouseButtonEvent;Z)Z`, `L…/Screen;mouseReleased(L…/MouseButtonEvent;)Z` | — | default |
 
-## Forge 43 and 47 (`forge-legacy`): 161 mixins in 21 configs
+## Forge 43 and 47 (`forge-legacy`): 164 mixins in 21 configs
 
 | Config file | Package | Versions | Sections | defaultRequire | overwrites.requireAnnotations | plugin |
 |---|---|---|---|---|---|---|
@@ -2139,8 +2145,8 @@ Versions: 26.1.2, 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabricated.tes
 | `mc/forge-legacy/common/src/main/resources/fabricated-forge-item.mixins.json` | `io.github.cmdralph.fabricated.forge.item.mixin` | 1.19.2, 1.20.1 | mixins 2 | 1 | — | none |
 | `mc/forge-legacy/common/src/testmod/resources/fabricated-forge-testmod.mixins.json` | `io.github.cmdralph.fabricated.forgetest.mixin` | 1.19.2, 1.20.1 | mixins 12, client 5 | 1 | — | none |
 | `mc/forge-legacy/1.19.2/src/testmod/resources/fabricated-forge-testmod-registries.mixins.json` | `io.github.cmdralph.fabricated.forgetest.mixin` | 1.19.2 | mixins 2 | 1 | — | none |
-| `mc/forge-legacy/1.19.2/src/main/resources/fabricated-forge.mixins.json` | `io.github.cmdralph.fabricated.forge.mixin` | 1.19.2 | mixins 35, client 8 | 1 | — | `FabricatedMixinPlugin` |
-| `mc/forge-legacy/1.20.1/src/main/resources/fabricated-forge.mixins.json` | `io.github.cmdralph.fabricated.forge.mixin` | 1.20.1 | mixins 32, client 4 | 1 | — | `FabricatedMixinPlugin` |
+| `mc/forge-legacy/1.19.2/src/main/resources/fabricated-forge.mixins.json` | `io.github.cmdralph.fabricated.forge.mixin` | 1.19.2 | mixins 36, client 8 | 1 | — | `FabricatedMixinPlugin` |
+| `mc/forge-legacy/1.20.1/src/main/resources/fabricated-forge.mixins.json` | `io.github.cmdralph.fabricated.forge.mixin` | 1.20.1 | mixins 34, client 4 | 1 | — | `FabricatedMixinPlugin` |
 | `mc/forge-legacy/common/src/main/resources/fabricated-keybinding.mixins.json` | `net.fabricmc.fabric.mixin.client.keybinding` | 1.19.2, 1.20.1 | client 1 | 1 | — | none |
 | `mc/forge-legacy/1.19.2/src/main/resources/fabricated-loot.mixins.json` | `net.fabricmc.fabric.mixin.loot` | 1.19.2 | mixins 7 | 1 | — | none |
 | `mc/forge-legacy/1.20.1/src/main/resources/fabricated-loot.mixins.json` | `net.fabricmc.fabric.mixin.loot` | 1.20.1 | mixins 7 | 1 | — | none |
@@ -2333,6 +2339,8 @@ Versions: 1.19.2 · package `io.github.cmdralph.fabricated.forge.mixin` · requi
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
 | mixins | FluidTypeMixin | mc/forge-legacy/common (1.19.2) | n.m.world.level.material.Fluid | @WrapOperation → fabricated$fabricFluidType | "getFluidType" | INVOKE `L…/ForgeHooks;getVanillaFluidType(L…/Fluid;)L…/FluidType;` | — | default |
+| mixins | ForgeHooksChatDecoratorMixin | 1.19.2 (1.19.2) | n.mf.common.ForgeHooks | @ModifyReturnValue → fabricated$thenServerDecorator (the server's chat decorator, which Fabric API's `ServerMessageDecoratorEvent` runs from, follows Forge's decorator for ordinary chat, CHAT-1) | "getServerChatSubmittedDecorator" | RETURN | — | default |
+| mixins | ForgeHooksChatDecoratorMixin | 1.19.2 (1.19.2) | n.mf.common.ForgeHooks | @ModifyReturnValue → fabricated$previewServerDecorator (the same for the chat preview) | "getServerChatPreviewDecorator" | RETURN | — | default |
 | mixins | LivingEntityDropCaptureMixin | 1.19.2 (1.19.2) | n.m.world.entity.LivingEntity prio=Integer.MAX_VALUE | @Inject → fabricated$captureAfterForgesEvent | "dropAllDeathLoot" | INVOKE `L…/ForgeHooks;onLivingDrops(L…/LivingEntity;L…/DamageSource;L…/Collection;IZ)Z` shift=AFTER remap=false | — | default |
 | mixins | LivingEntityDropCaptureMixin | 1.19.2 (1.19.2) | n.m.world.entity.LivingEntity prio=Integer.MAX_VALUE | @WrapWithCondition → fabricated$keepDropsCaptured | "dropAllDeathLoot" | INVOKE `L…/Collection;forEach(L…/Consumer;)V` remap=false | — | default |
 | mixins | LivingEntityDropCaptureMixin | 1.19.2 (1.19.2) | n.m.world.entity.LivingEntity prio=Integer.MAX_VALUE | @Inject → fabricated$addCapturedDrops | "dropAllDeathLoot" | RETURN | — | default |
@@ -2395,6 +2403,7 @@ Versions: 1.20.1 · package `io.github.cmdralph.fabricated.forge.mixin` · requi
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
 | mixins | FluidTypeMixin | mc/forge-legacy/common (1.20.1) | n.m.world.level.material.Fluid | @WrapOperation → fabricated$fabricFluidType | "getFluidType" | INVOKE `L…/ForgeHooks;getVanillaFluidType(L…/Fluid;)L…/FluidType;` | — | default |
+| mixins | ForgeHooksChatDecoratorMixin | 1.20.1 (1.20.1) | n.mf.common.ForgeHooks | @ModifyReturnValue → fabricated$thenServerDecorator (the server's chat decorator, which Fabric API's `ServerMessageDecoratorEvent` runs from, follows Forge's decorator for ordinary chat, CHAT-1) | "getServerChatSubmittedDecorator" | RETURN | — | default |
 | mixins | LivingEntityDropCaptureMixin | mc/forge-shared/1.20.1-1.21.1 (1.20.1) | n.m.world.entity.LivingEntity prio=Integer.MAX_VALUE | @Inject → fabricated$captureAfterForgesEvent (Forge 47's or Forge 52's event, whichever the method asks) | "dropAllDeathLoot" | INVOKE `L…/ForgeHooks;onLivingDrops(L…/LivingEntity;L…/DamageSource;L…/Collection;IZ)Z` shift=AFTER remap=false, INVOKE `L…/ForgeEventFactory;onLivingDrops(L…/LivingEntity;L…/DamageSource;L…/Collection;Z)Z` shift=AFTER remap=false | — | default |
 | mixins | LivingEntityDropCaptureMixin | mc/forge-shared/1.20.1-1.21.1 (1.20.1) | n.m.world.entity.LivingEntity prio=Integer.MAX_VALUE | @WrapWithCondition → fabricated$keepDropsCaptured | "dropAllDeathLoot" | INVOKE `L…/Collection;forEach(L…/Consumer;)V` remap=false | — | default |
 | mixins | LivingEntityDropCaptureMixin | mc/forge-shared/1.20.1-1.21.1 (1.20.1) | n.m.world.entity.LivingEntity prio=Integer.MAX_VALUE | @Inject → fabricated$addCapturedDrops | "dropAllDeathLoot" | RETURN | — | default |
@@ -2406,6 +2415,7 @@ Versions: 1.20.1 · package `io.github.cmdralph.fabricated.forge.mixin` · requi
 | mixins | FabricRegistryBuilderRootMixin | 1.20.1 (1.20.1) | fapi.api.event.registry.FabricRegistryBuilder (`targets`) (@Pseudo) | @Inject → fabricated$joinRoot (the registry built joins the root registry, PROVIDER-20) | "buildAndRegister" remap=false | RETURN | — | default |
 | mixins | NamespacedWrapperPendingHoldersMixin | 1.20.1 (1.20.1) | forge.registries.NamespacedWrapper (`targets`) | @Inject → fabricated$beforeFreeze | "m_203521_" | HEAD | — | default |
 | mixins | NamespacedWrapperPendingHoldersMixin | 1.20.1 (1.20.1) | forge.registries.NamespacedWrapper (`targets`) | @Inject → fabricated$afterFreeze | "m_203521_" | RETURN | — | default |
+| mixins | NamespacedWrapperEarlyWriteMixin | 1.20.1 (1.20.1) | forge.registries.NamespacedWrapper (`targets`) | @WrapMethod → fabricated$openForEarlyWrite (a registry Forge manages, written to before the main entrypoints, is opened for the write, REG-15); @Shadow locked, delegate | "m_203704_(ILnet/minecraft/resources/ResourceKey;Ljava/lang/Object;Lcom/mojang/serialization/Lifecycle;)Lnet/minecraft/core/Holder$Reference;" |  | — | default |
 | mixins | NamespacedWrapperAliasMixin | 1.20.1 (1.20.1) | forge.registries.NamespacedWrapper (`targets`) | @Inject → fabricated$refuseAliasName; adds methods addAlias; @Shadow delegate; @Unique fields FABRICATED$LOGGER, fabricated$aliases | "m_255290_(Lnet/minecraft/resources/ResourceKey;Ljava/lang/Object;Lcom/mojang/serialization/Lifecycle;)Lnet/minecraft/core/Holder$Reference;" | HEAD | — | default |
 | mixins | NamespacedWrapperAliasMixin | 1.20.1 (1.20.1) | forge.registries.NamespacedWrapper (`targets`) | @ModifyVariable → fabricated$aliasedName | "m_7745_(Lnet/minecraft/resources/ResourceLocation;)Ljava/lang/Object;", "m_6612_(Lnet/minecraft/resources/ResourceLocation;)Ljava/util/Optional;", "m_7804_(Lnet/minecraft/resources/ResourceLocation;)Z" | HEAD | — | default |
 | mixins | NamespacedWrapperAliasMixin | 1.20.1 (1.20.1) | forge.registries.NamespacedWrapper (`targets`) | @ModifyVariable → fabricated$aliasedKey | "m_6246_(Lnet/minecraft/resources/ResourceKey;)Ljava/lang/Object;", "m_142003_(Lnet/minecraft/resources/ResourceKey;)Z", "m_203636_(Lnet/minecraft/resources/ResourceKey;)Ljava/util/Optional;", "getOrCreateHolderOrThrow(Lnet/minecraft/resources/ResourceKey;)Lnet/minecraft/core/Holder$Reference;", "m_245420_(Lnet/minecraft/resources/ResourceKey;)Lnet/minecraft/core/Holder$Reference;" | HEAD | — | default |
