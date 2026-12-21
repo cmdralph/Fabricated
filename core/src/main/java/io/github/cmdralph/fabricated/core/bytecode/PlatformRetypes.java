@@ -3,7 +3,7 @@ package io.github.cmdralph.fabricated.core.bytecode;
 import java.util.List;
 
 /**
- * Game fields a platform types as a subtype of vanilla's type (CORPUS-33): Forge 61 to 66 make
+ * Game fields a platform types as a subtype of vanilla's type (CORPUS-33): Forge 61 to 67 make
  * {@code ChunkGenerator.featuresPerStep}, vanilla's {@code Supplier}, a {@code ClearableLazy}, which Forge reads and
  * invalidates. Each comes with the static method on the platform's type ({@code wrapOwner}, an interface) that makes the
  * platform's type from vanilla's, as the platform makes its own value.

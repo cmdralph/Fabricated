@@ -323,6 +323,35 @@ class SeamConflictsTest {
 	}
 
 	/**
+	 * SEAM-9 on NeoForge 26.4: a native mixin of what putting vanilla's eye check back makes or bypasses keeps the class as the
+	 * platform has it: Entity's {@code isEyeInFluid} of a tag, the extension's {@code isEyeInFluidMatching} the platform's call
+	 * is, and the fluid interaction's {@code isEyeInFluid} and {@code isEyeInFluidMatching}. One of another of Entity's methods
+	 * doesn't, nor one of the fluid interaction's other methods; the hud's own place is named as well as the player's.
+	 */
+	@Test
+	void aNativeMixinOfWhatPuttingTheEyeCheckBackChangesKeepsTheClassOn264(@TempDir Path dir) throws Exception {
+		String player = "net/minecraft/world/entity/player/Player";
+		SeamConflicts.Conflict expected = new SeamConflicts.Conflict("breaker", "com/moon/NativeBreak", true);
+		String head = " @Inject(method = \"%s\", at = @At(\"HEAD\")) private void head(CallbackInfo ci) { }";
+		Map<String, String> neoForge = EyesInWaterTest.sources(EyesInWaterTest.Form.BY_HOLDER);
+		String interaction = "net.minecraft.world.entity.EntityFluidInteraction";
+		assertEquals(expected, conflict(dir.resolve("entity"), neoForge, head.formatted("isEyeInFluid"), "net.minecraft.world.entity.Entity", player));
+		assertEquals(expected, conflict(dir.resolve("extension"), neoForge, head.formatted("isEyeInFluidMatching"),
+				"net.neoforged.neoforge.common.extensions.IEntityExtension", player));
+		for (String method : List.of("isEyeInFluid", "isEyeInFluidMatching")) {
+			assertEquals(expected, conflict(dir.resolve(method), neoForge, head.formatted(method), interaction, player), method);
+		}
+		assertNull(conflict(dir.resolve("entity-other"), neoForge, head.formatted("getFluidInteraction"), "net.minecraft.world.entity.Entity", player));
+		assertNull(conflict(dir.resolve("interaction-other"), neoForge, head.formatted("touch"), interaction, player));
+		assertEquals(expected, conflict(dir.resolve("hud"), neoForge, head.formatted("isEyeInFluid"), "net.minecraft.world.entity.Entity", "net/minecraft/client/gui/Hud"));
+		// A native mixin hooking the platform's call itself, in the class's own method.
+		assertEquals("Player.getDestroySpeed", found(dir.resolve("own-named"), neoForge, " @Inject(method = \"getDestroySpeed\", at = @At(value = \"INVOKE\","
+				+ " target = \"Lnet/minecraft/world/entity/player/Player;isEyeInFluidMatching(Lnet/minecraft/world/entity/Entity;"
+				+ "Lnet/neoforged/neoforge/fluids/InFluidPredicate;)Z\")) private void call(CallbackInfo ci) { }", "net.minecraft.world.entity.player.Player",
+				player, null).hooked());
+	}
+
+	/**
 	 * The report's line names the method of the class a native mixin hooks: of an injector's selectors, those picking a
 	 * method holding the calls the put-back changes, never MixinExtras' {@code @Definition} (whose {@code method} names
 	 * the call it matches) or {@code @Expression}; and the class's own method before another class's it hooks too.

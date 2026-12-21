@@ -31,8 +31,9 @@ import net.minecraftforge.registries.RegistryManager;
  * CI test for Fabric mods' fluids on Forge, which asks every fluid for a fluid type and throws for a mod's fluid without
  * one ("Mod fluids must override getFluidType"). Two fluids, one of them tagged {@code minecraft:water} by the test
  * mod's data: each family has one registered type, the in-game mod's, read from the fluid's block (lava's light, its
- * name), water to entities only for the tagged one. Placing the other in the world asks Forge about it as its
- * neighbours update, and a pig falls through a column of it as through air.
+ * name), water to entities only for the tagged one (whether they swim in it is {@link FluidTypeChecks#checkSwimming}'s). Placing the other in the world asks Forge about it as its
+ * neighbours update, and a pig falls through a column of it ({@link FluidTypeChecks#checkFall}). What the version's own
+ * fluids add is in {@link FluidTypeChecks}.
  */
 public final class FluidTest implements ModInitializer {
 	private static final TagKey<Fluid> DRY_TAG = TagKey.create(Registries.FLUID, Identifier.fromNamespaceAndPath("fabricated_testmod", "dry"));
@@ -45,6 +46,7 @@ public final class FluidTest implements ModInitializer {
 		// Lava's block properties: its light (15) is the fluid's, by Fabric's default attributes.
 		dry = new Family("dry_fluid", Blocks.LAVA);
 		wet = new Family("wet_fluid", Blocks.WATER);
+		FluidTypeChecks.register();
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
 			List<String> failed = new ArrayList<>();
 			try {
@@ -70,9 +72,8 @@ public final class FluidTest implements ModInitializer {
 		if (!type.getDescription().getString().equals(dry.block.getName().getString())) failed.add("name " + type.getDescription().getString());
 		// Made before the fluid was registered: the fluid itself.
 		if (dry.bucket.getFluid() != dry.source) failed.add("the bucket holds " + dry.bucket.getFluid());
-		boolean dryWater = type.canSwim(null);
-		boolean wetWater = wet.source.getFluidType().canSwim(null);
-		if (dryWater || !wetWater) failed.add("water to entities: untagged " + dryWater + ", tagged " + wetWater);
+		FluidTypeChecks.checkSwimming(type, wet.source.getFluidType(), failed);
+		FluidTypeChecks.check(dry, wet, level, failed);
 
 		// Placing liquid blocks updates their neighbours, which asks Forge's fluid interactions about them (their type).
 		BlockPos bottom = ForgeTestMod.testSite(level, 4, 4);
@@ -92,8 +93,7 @@ public final class FluidTest implements ModInitializer {
 		double fell = start - pig.getY();
 		pig.discard();
 		for (int i = 0; i < 8; i++) level.setBlockAndUpdate(bottom.above(i), Blocks.AIR.defaultBlockState());
-		// About 4 blocks through air in 10 ticks; far less where Forge moves it as in lava.
-		if (fell < 2.0) failed.add("a pig fell " + fell + " blocks through the fluid in 10 ticks");
+		FluidTypeChecks.checkFall(fell, failed);
 	}
 
 	/**
@@ -110,15 +110,14 @@ public final class FluidTest implements ModInitializer {
 
 		Family(String name, Block properties) {
 			id = Identifier.fromNamespaceAndPath("fabricated_testmod", name);
-			source = new TestFluid.Source(this);
-			flowing = new TestFluid.Flowing(this);
+			source = TestFluid.source(this);
+			flowing = TestFluid.flowing(this, source);
 			ResourceKey<Block> key = ResourceKey.create(Registries.BLOCK, id);
 			block = new LiquidBlock(source, TestCompat.withId(BlockBehaviour.Properties.ofFullCopy(properties), key)) {
 			};
 			ResourceKey<Item> bucketKey = ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("fabricated_testmod", name + "_bucket"));
 			bucket = new BucketItem(source, TestCompat.withId(new Item.Properties(), bucketKey));
-			Registry.register(BuiltInRegistries.FLUID, id, source);
-			Registry.register(BuiltInRegistries.FLUID, Identifier.fromNamespaceAndPath("fabricated_testmod", name + "_flowing"), flowing);
+			TestFluid.register(this, source, flowing, name);
 			Registry.register(BuiltInRegistries.BLOCK, key, block);
 			Registry.register(BuiltInRegistries.ITEM, bucketKey, bucket);
 		}

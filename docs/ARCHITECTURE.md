@@ -1,6 +1,6 @@
 # Fabricated — Architecture (Phase 1 proposal)
 
-> Status: **approved in Phase 1 and implemented**; the current version is 0.6.0-beta.4 (`fabricated_version` in
+> Status: **approved in Phase 1 and implemented**; the current version is 0.6.0-beta.5 (`fabricated_version` in
 > `gradle.properties`). §6.2 gives each Fabric API module's plan as the version plans hold it today; the measured
 > state for each version is in [`COMPATIBILITY.md`](COMPATIBILITY.md). Facts referenced here are verified in [`RESEARCH.md`](RESEARCH.md).
 > Items marked **[verify-in-build]** were confirmed in loader source code. They still get an automated test in Phase 2 before being relied on.
@@ -8,8 +8,8 @@
 ## 0. Goals and non-goals
 
 **Goals**
-* Load as many Fabric mods and libraries as possible on NeoForge **1.21.1, 1.21.11, 26.1.2, 26.2 and 26.3** from one
-  codebase, and on Forge 43, 47, 52 and 61 to 66 from their own branches ([`PORTING.md`](PORTING.md)), every platform held
+* Load as many Fabric mods and libraries as possible on NeoForge **1.21.1, 1.21.11, 26.1.2, 26.2, 26.3 and 26.4** from one
+  codebase, and on Forge 43, 47, 52 and 61 to 67 from their own branches ([`PORTING.md`](PORTING.md)), every platform held
   to the same stability bar ([`CONTRIBUTING.md`](../CONTRIBUTING.md#releasing), *Releasing*).
 * Run the Fabric builds Sinytra Connector couldn't: renderer replacements and shader pipelines (Sodium, Iris), mods
   that load other mods (Essential), Fabric-only interface stacks (OneConfig, PolyPlus), with generic capabilities, and
@@ -101,7 +101,7 @@ Fabricated/
 │                            in two variants: src/fml for FML 10 to 12
 │                            (1.21.11, 26.x), src/modlauncher for NeoForge 21.1's FML 4 on ModLauncher (1.21.1),
 │                            each behind its own Fml facade; forge-shared/ (both Forge platforms' discovery
-│                            services, which the Forge branches build: src/modern for Forge 52 and 61 to 66,
+│                            services, which the Forge branches build: src/modern for Forge 52 and 61 to 67,
 │                            src/fml47 for Forge 43 and 47)
 ├── api/                     Fabricated's own small public API for NeoForge mods (see API.md)
 ├── mc/
@@ -118,16 +118,19 @@ Fabricated/
 │   │   │                    whose targets differ on NeoForge 21.1)
 │   │   ├── common26/        Code all 26.x versions compile (renderer API terrain bridge, 26.x mixins)
 │   │   ├── common26early/   Code 26.1.2 and 26.2 compile
-│   │   ├── common26late/    Code 26.2 and 26.3 compile
+│   │   ├── common26late/    Code 26.2 and later compile
+│   │   ├── common263/       Code 26.3 and later compile
+│   │   ├── commonto263/     Code 1.21.1 to 26.3 compile (what NeoForge 26.4 replaced: fluid types, the registry
+│   │   │                    freeze); likewise common12111to263 and common26to263
 │   │   ├── 1.21.1/          What only 1.21.1 has (Java 21): vendored native Fabric API modules (src/fabricapi),
 │   │   │                    fabric-api-plan.json, version-specific bridges; likewise 1.21.11 (Java 21),
-│   │   └── ...              26.1.2, 26.2 and 26.3 (Java 25)
+│   │   └── ...              26.1.2, 26.2, 26.3 and 26.4 (Java 25)
 ├── ci/                      Server, client and mod-corpus smoke tests run by GitHub Actions
 └── docs/                    claude.md (start here), roadmap.md, RESEARCH, ARCHITECTURE, COMPATIBILITY, MIXINS, API
 ```
 
 * **Output:** one jar per MC version, `fabricated-neoforge-<version>+mc<mc>.jar` (`fabricated-forge-` on the Forge branches). `core`, `loader`, `fabric-loader-api` and `api` are shaded in, all under the Fabricated-owned package `io.github.cmdralph.fabricated.*`, so they can't clash with anything. The `fabric-loader-api` types keep their original `net.fabricmc.*` package names because Fabric mods link against them.
-* **No preprocessor** (no Stonecutter/Manifold). Version differences live in each `mc/neoforge/<version>` directory; code shared by every version lives once in `mc/neoforge/common`, by 1.21.1 and 1.21.11 in `mc/neoforge/common121`, by 1.21.11 and all 26.x in `mc/neoforge/common12111`, by all 26.x versions in `mc/neoforge/common26`, by 26.1.2 and 26.2 in `mc/neoforge/common26early`, and by 26.2 and 26.3 in `mc/neoforge/common26late` (see `sharedSources` in `mc/mc.gradle`).
+* **No preprocessor** (no Stonecutter/Manifold). Version differences live in each `mc/neoforge/<version>` directory; code shared by every version lives once in `mc/neoforge/common`, by 1.21.1 and 1.21.11 in `mc/neoforge/common121`, by 1.21.11 and all 26.x in `mc/neoforge/common12111`, by all 26.x versions in `mc/neoforge/common26`, by 26.1.2 and 26.2 in `mc/neoforge/common26early`, by 26.2 and later in `mc/neoforge/common26late`, by 26.3 and later in `mc/neoforge/common263`, and what 26.4 doesn't compile in `mc/neoforge/commonto263`, `common12111to263` and `common26to263` (see `sharedSources` in `mc/mc.gradle`).
 * `core`, `api` and `fabric-loader-api` target Java 17 bytecode so the *same* compiled classes run on every line, and on Minecraft 1.19.2 and 1.20.1 (`RESEARCH.md` §8, D2).
 
 ---
@@ -250,7 +253,7 @@ Each mod's entrypoints run inside a guard that records mod id, entrypoint key, c
    `finalize_spawn_targets.json` lists is a call of `EventHooks.finalizeMobSpawn`, and the fields its
    field-to-getter coremod covers are read through their getters. From 21.11 on, FML runs the same coremods after
    Mixin, so Mixin sees those classes as the patched jar has them, and none are described (CORPUS-67). Forge 61 to
-   66 run theirs as ModLauncher transformers, so before Mixin (`PlatformCoremods.forge`, CORPUS-78): the call is
+   67 run theirs as ModLauncher transformers, so before Mixin (`PlatformCoremods.forge`, CORPUS-78): the call is
    pointed at `ForgeEventFactory.onFinalizeSpawn` only in the methods each Minecraft version's own
    `finalize_spawn_targets.json` names (shipped in core, copied from Forge's sources) and in the listed classes'
    synthetic methods, and the fields are read through their getters in every method but the getter. Forge 47's JavaScript coremods are described on
@@ -386,8 +389,10 @@ than one of them losing out (`neoforge/transfer`):
 * **Fluid types** (`neoforge/fluid/FabricFluidType`): NeoForge asks every fluid for a fluid type and throws for a
   mod's fluid without one. `FluidTypeMixin` answers for Fabric fluids where NeoForge would look up vanilla's types,
   with one registered type per fluid family that reads Fabric's attributes and the fluid's tags when asked.
-  `LivingEntityFluidTravelMixin` keeps a fluid that isn't water to entities from moving them, as on Fabric. On
-  1.21.11 the type's client extensions come from the Fabric render handler (`FabricFluidClientExtensions`).
+  `LivingEntityFluidTravelMixin` keeps a fluid that isn't water to entities from moving them, as on Fabric, and
+  `EntityFabricWaterMixin` has the game's checks of the water tag count one that is, where NeoForge asks for its own
+  water type (FLUID-7). On 1.21.11 the type's client extensions come from the Fabric render handler
+  (`FabricFluidClientExtensions`).
 
 **Scope honesty:** the native modules are the ones marked above. Where one falls short of upstream, its plan's `reason` says how (login queries in networking, elytra and most sleep events in entity events, …). Every gap ends up in `docs/COMPATIBILITY.md`.
 
@@ -414,7 +419,8 @@ Loader*):
   own, reads any jar but a Fabricated build that has `net/fabricmc/loader/` or `net/fabricmc/api/` without them and
   without the service files naming their classes (`FabricLoaderApiCopies`). On FML 4 the jar's contents are filtered;
   FML 10 and later load plugin libraries with a plain class loader, which can't filter, so they get a copy of the jar
-  without those files under `.fabricated/loader-api/<sha-256>/`, of the same type.
+  without those files, of the same type, which the translation cache keeps (`libs/<sha-256>/<file name>`, §11: its
+  module's name may come from the file name).
 
 ---
 
@@ -470,12 +476,19 @@ There is no adapter interface: each version is its own Gradle project (`mc/neofo
 versions is decided at compile time by which source folders it compiles, plus two data files.
 
 * **Code.** `sharedSources` in `mc/mc.gradle` adds `mc/neoforge/common` to every version, `mc/neoforge/common12111` to
-  1.21.11 and 26.x, `mc/neoforge/common26` to all 26.x versions, and `mc/neoforge/common26early` / `mc/neoforge/common26late` to the pairs that share an API. A version's own folder holds
+  1.21.11 and 26.x, `mc/neoforge/common26` to all 26.x versions, `mc/neoforge/common26early`, `mc/neoforge/common26late` and
+  `mc/neoforge/common263` to the 26.x versions that share an API, and
+  `mc/neoforge/commonto263`, `common12111to263` and `common26to263` to those before 26.4. A version's own folder holds
   only what differs (renamed Minecraft or NeoForge classes). Shared code calls the game by 1.21.11's names; a version
-  whose names are older lists the renames in its `renamed_classes` property (1.21.1: `Identifier=ResourceLocation`), and
+  whose names are others lists the renames in its `renamed_classes` property (1.21.1: `Identifier=ResourceLocation`), and
   the build compiles a renamed copy of the shared folders for it. Small per-version helpers (`GameCompat`, the test
   mod's `TestCompat`) hold the calls whose signatures changed. The vendored native Fabric API modules are per version
   (`mc/neoforge/<version>/src/fabricapi`), because upstream's sources differ per version.
+  The Forge branches' `mc/forge/<version>` projects are built the same way, from the folders their `shared_sources`
+  property lists: `mc/forge-shared` (by Minecraft version groups, such as `1.20.1-26.3` and `26.4+`) and `mc/forge`'s
+  `common`, `common26`, `common26early`, `common26late` and `common263`, with `commonto263` and `common26to263` for the
+  versions to 26.3. Forge 67 (26.4) compiles none of the last two: what they hold, fluids, the registry freeze, model data
+  and the screen draw events, changed there, so 26.4 has its own half.
 * **Data.** `META-INF/fabricated/fabric-api-plan.json` (per version: which Fabric API modules are native,
   pass-through or unsupported, and which upstream mixins to skip) and the generated `version.properties` (Minecraft
   version, mapping namespace, Mixin versions, Fabricated's version and build digest). Core reads the plan and `loader`'s `FabricatedInfo` the properties, each validated when parsed. Facts about other
@@ -531,7 +544,8 @@ versions is decided at compile time by which source folders it compiles, plus tw
 * **Entry:** `entries/<modid>-<first 40 hex of the key>/` holds `<modid>-overlay.jar` (the generated files of step 5e, with rewritten mixin classes and configs), `<modid>.jar` (the remapped jar, on 1.21.1 and 1.21.11; 26.x uses the original jar + overlay with no copy; named after the mod, as FML's logs name a mod file by its first jar) and `entry.json` (each file's SHA-256, the input hash, versions, side, timings, AT lines, pre-flight findings, notes, and the installed classes pre-flight read, with their fingerprints). Nested jars are stored once as `nested/<sha256>.jar`. Fabricated's in-game mod is an entry too, `entries/fabricated-<first 40 hex of its SHA-256>/fabricated.jar`, so NeoForge's lists (a crash report's mod list) name it. Derived data (1.21.11's composed mapping table, linkage results) goes to `blobs/`, each file starting with its content's SHA-256.
 * **Integrity:** with `cache.verifyIntegrity` (on by default) each file of an entry is checked against `entry.json` before use, and a blob against its leading hash. A mismatch means it is deleted and rebuilt, and the report notes it. An entry is written to `tmp/` and moved into place atomically.
 * **Skip work:** an unchanged mod costs a lookup and hash checks. File hashes are memoised in `index.json` by path, with the size, modification time and, where the file system has them, change time and file key, and re-hashed when any changes. An entry is translated again when an installed class its pre-flight read has changed.
-* **GC:** entries, nested jars and blobs unused for `cache.maxUnusedLaunches` launches (default 5) are deleted; `index.json` records each one's last use.
+* **Libraries:** `libs/<sha-256>/<file name>` holds the copies of jars left without Fabric Loader's API (§6). FML reads those jars before the pipeline has its cache, so `TranslationCache.storeLibrary` is static, with the same checks for links in the path, and the launch tells its cache which copies it used before cleanup (CACHE-5).
+* **GC:** entries, nested jars, blobs and libraries unused for `cache.maxUnusedLaunches` launches (default 5) are deleted; `index.json` records each one's last use. One that can't be deleted (a jar in use on Windows) is tried again next launch.
 
 ## 12. Configuration (`config/fabricated.json`)
 

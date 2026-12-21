@@ -10,7 +10,7 @@ import java.util.List;
  * <p>
  * CORPUS-82: pre-flight knew only {@code net.minecraft} and Blaze3D, so it took 26.3's {@code GlCommandEncoder} for
  * another mod's class and judged no mixin of it: ImmediatelyFast's hook there, which takes an argument by its name, kept
- * that name where Forge 66's Mixin doesn't know it (PRE-18), and the client stopped.
+ * that name where Forge 66's and 67's Mixin doesn't know it (PRE-18), and the client stopped.
  */
 public final class GamePackages {
 	private static final List<String> GAME = List.of("net/minecraft/", "com/mojang/blaze3d/", "com/mojang/math/", "com/mojang/realmsclient/",

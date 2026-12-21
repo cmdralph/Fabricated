@@ -1,8 +1,6 @@
 package io.github.cmdralph.fabricated.forge.transfer;
 
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
-import net.minecraft.world.level.material.FlowingFluid;
-import net.minecraft.world.level.material.Fluid;
 import net.minecraftforge.fluids.FluidStack;
 
 /**
@@ -24,9 +22,7 @@ final class FluidUnits {
 	/** The stack's fluid as a variant: its source fluid, as Fabric's variants never hold a flowing one; not its tag. */
 	static FluidVariant variant(FluidStack stack) {
 		if (stack.isEmpty()) return FluidVariant.blank();
-		Fluid fluid = stack.getFluid();
-		if (fluid instanceof FlowingFluid flowing && !fluid.isSource(fluid.defaultFluidState())) fluid = flowing.getSource();
-		return FluidVariant.of(fluid);
+		return FluidVariant.of(FluidCompat.still(stack.getFluid()));
 	}
 
 	/** The variant's fluid as a stack; not its components. */

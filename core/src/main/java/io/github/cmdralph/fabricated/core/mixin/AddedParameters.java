@@ -29,7 +29,7 @@ import org.objectweb.asm.tree.VarInsnNode;
  * does; what Fabricated adds is the value, and it proves that the value changes nothing for whatever keeps the platform's
  * defaults: the platform's method only passes the parameter on to methods of the platform's own code whose code ignores it.
  * Vanilla's private {@code FireBlock.checkBurnOut(level, pos, chance, random, age)}, through which Supplementaries' lit
- * lumisene sets the blocks around it alight, takes the side the fire comes from too on NeoForge and Forge 52 to 66, and is
+ * lumisene sets the blocks around it alight, takes the side the fire comes from too on NeoForge and Forge 52 to 67, and is
  * replaced by {@code tryCatchFire} taking it on Forge 43 and 47 (STRUCT-2): they pass it to the block state's
  * {@code getFlammability} and {@code onCaughtFire}, whose defaults pass it to the block's, which ignore it. A block
  * overriding those gets the platform's answer for the value passed. Proven from the classes, or there is no bridge

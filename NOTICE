@@ -28,12 +28,23 @@ This product includes third-party material:
    916868752f6935dda70c4490404641a701335d81, 1.21.1 at commit 2f69d5496ad149fcbd63cab81bd0e3b33297734c; each
    version's intermediary_commit property).
 
-4. The target lists of Forge's spawn event transformer, for pre-flight to read the game as Forge 61 to 66 leave it:
+4. The target lists of Forge's spawn event transformer, for pre-flight to read the game as Forge 61 to 67 leave it:
    core/src/main/resources/io/github/cmdralph/fabricated/core/mixin/forge-finalize-spawn-targets-*.json, each
    Forge's forge-transformers/src/main/resources/coremods/finalize_spawn_targets.json unchanged.
    Copyright Forge Development LLC and contributors. Licensed under the GNU Lesser General Public License, version 2.1
    (LGPL-2.1-only), whose section 3 lets them be used under the GNU General Public License, as they are here.
-   Source: https://github.com/MinecraftForge/MinecraftForge, branches 1.21.11, 26.1.2, 26.2 and 26.3 (read 2026-11-03).
+   Source: https://github.com/MinecraftForge/MinecraftForge, branches 1.21.11, 26.1.2, 26.2 and 26.3 (read 2026-11-03)
+   and 26.4 (read 2026-12-14).
+
+5. A stand-in for mc-runtime-test, the client driver of CI's game runs, for the Minecraft versions upstream has no build
+   for (26.4 and later), in mc/shared/26.4+/src/testmodruntime/ and the NeoForge and Forge halves in each version's
+   src/testmodruntime (me.earth.mc_runtime_test.*): upstream's McRuntimeTest, mixins, mod classes and mod descriptors for
+   26.3, reformatted, with the game test runner left out (each file's header says what changed). It is built only for
+   CI (build/testmods/mc-runtime-test.jar) and is never in a Fabricated jar.
+   Copyright (c) 2024 3arthqu4ke. Licensed under the MIT License, whose text is in the stand-in's jar
+   (META-INF/LICENSE_mc-runtime-test) and in mc/shared/26.4+/src/testmodruntime/resources/META-INF/.
+   Source: https://github.com/headlesshq/mc-runtime-test-mod, commit 2f977a54cdc75bd1c61932e38959b235517a0451
+   (versions/26_3 and api, read 2026-12-17).
 
 For interoperability, com.terraformersmc.modmenu.api.ModMenuApi and ConfigScreenFactory are clean-room interfaces
 with the names and method signatures of Mod Menu's API (https://github.com/TerraformersMC/ModMenu, MIT); no Mod Menu

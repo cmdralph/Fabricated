@@ -21,12 +21,15 @@ Usage:
                                               files, as gh lists them, CALLED_REF: called by another workflow), to
                                               $GITHUB_OUTPUT
   plan.py target <platform> <minecraft>       a version's pins, as shell assignments
+  plan.py oldest <platform> <minecraft>       the oldest build of the platform's maven metadata (from its input) that the
+                                              version's accepted range takes, as the run server-oldest launches it
   plan.py runs <platform> <minecraft> <part> [--extended] [<run>...]
                                               the part's runs (all, or the named ones), one per line: run, side,
                                               gates, needs, mods, env and why it is skipped without what it needs,
                                               separated by the unit separator (0x1f: a shell's read keeps empty
                                               fields), the version's pins filled in, comma-separated
 """
+import functools
 import hashlib
 import json
 import os
@@ -39,6 +42,8 @@ PLATFORMS = ("neoforge", "forge", "forge-legacy")
 BASE = {"neoforge": "main", "forge": "forge", "forge-legacy": "forge-legacy"}
 BASE_REFS = tuple(f"refs/heads/{branch}" for branch in BASE.values())
 LOADER_PROPERTY = {"neoforge": "neoforge_version", "forge": "forge_version", "forge-legacy": "forge_version"}
+# The property holding the loader builds a version's jar accepts (the range its mods.toml names), where a platform has one.
+LOADER_RANGE_PROPERTY = {"neoforge": "neoforge_version_range"}
 FORGE_SHARED = ("mc/forge-shared/", "loader/forge-shared/", "ci/forge-shared/", "mc/forge-mixinextras.gradle")
 NO_TARGET = re.compile(r"^(docs/|.*\.md$|\.github/workflows/release\.yml$|ci/curseforge)")
 FABRIC_API_PLAN = "src/fabricated/resources/META-INF/fabricated/fabric-api-plan.json"
@@ -118,6 +123,202 @@ def target(root, platform, version):
     pins = "|".join(result[k] for k in ("fabric_api", "plugin_hosts", "renderers", "fabric_renderers"))
     result["pins"] = hashlib.sha256(pins.encode()).hexdigest()[:16]
     return result
+
+
+@functools.total_ordering
+class Version:
+    """A version as Maven orders it, which is how FML reads a mod's loader range (ComparableVersion of maven-artifact 3.9):
+    its numbers one by one with trailing zeros of no weight (26.2 is 26.2.0), a qualifier before the release it follows
+    (26.4.0.32-beta is older than 26.4.0.32 and than 26.4.1), a build number or a longer version after it."""
+
+    QUALIFIERS = ("alpha", "beta", "milestone", "rc", "snapshot", "", "sp")
+    ALIASES = {"ga": "", "final": "", "release": "", "cr": "rc"}
+    SHORT = {"a": "alpha", "b": "beta", "m": "milestone"}
+
+    def __init__(self, text):
+        self.text = text
+        self.items = self.parse(text.lower())
+
+    @classmethod
+    def item(cls, digits, token, before_digit=False):
+        """One number (an int) or qualifier (a str, in its canonical spelling)."""
+        if digits:
+            return int(token)
+        if before_digit and token in cls.SHORT:
+            token = cls.SHORT[token]
+        return cls.ALIASES.get(token, token)
+
+    @classmethod
+    def parse(cls, text):
+        """The version as nested lists: a "-" (or a switch between digits and letters) starts a list of its own."""
+        root = current = []
+        stack = [root]
+        digits, start = False, 0
+
+        def sublist():
+            nonlocal current
+            fresh = []
+            current.append(fresh)
+            current = fresh
+            stack.append(current)
+
+        for i, c in enumerate(text):
+            if c in ".-":
+                current.append(0 if i == start else cls.item(digits, text[start:i]))
+                start = i + 1
+                if c == "-":
+                    sublist()
+            elif c.isdigit():
+                if not digits and i > start:
+                    # 1.0.0.X1 < 1.0.0-X2: a qualifier before a number is one after a "-".
+                    if current:
+                        sublist()
+                    current.append(cls.item(False, text[start:i], True))
+                    start = i
+                    sublist()
+                digits = True
+            else:
+                if digits and i > start:
+                    current.append(cls.item(True, text[start:i]))
+                    start = i
+                    sublist()
+                digits = False
+        if len(text) > start:
+            if not digits and current:
+                sublist()
+            current.append(cls.item(digits, text[start:]))
+        for done in reversed(stack):
+            cls.normalize(done)
+        return root
+
+    @staticmethod
+    def normalize(items):
+        """Drops the zeros and the release qualifiers a list ends with, which weigh nothing."""
+        while items:
+            last = items[-1]
+            if last == 0 or last == "":
+                items.pop()
+            elif isinstance(last, list) and not last:
+                items.pop()
+            else:
+                break
+
+    @classmethod
+    def qualifier(cls, name):
+        """A qualifier's rank among the known ones, else after them by name."""
+        return str(cls.QUALIFIERS.index(name)) if name in cls.QUALIFIERS else f"{len(cls.QUALIFIERS)}-{name}"
+
+    @classmethod
+    def compare_items(cls, a, b):
+        """-1, 0 or 1 for two items, either of which may be missing (None)."""
+        if a is None and b is None:
+            return 0
+        if a is None:
+            return -cls.compare_items(b, None)
+        if b is None:
+            if isinstance(a, int):
+                return 0 if a == 0 else 1
+            if isinstance(a, str):
+                return (cls.qualifier(a) > cls.qualifier("")) - (cls.qualifier(a) < cls.qualifier(""))
+            return next((result for result in (cls.compare_items(item, None) for item in a) if result), 0)
+        if isinstance(a, int):
+            return ((a > b) - (a < b)) if isinstance(b, int) else 1
+        if isinstance(a, str):
+            if isinstance(b, int):
+                return -1
+            if isinstance(b, str):
+                return (cls.qualifier(a) > cls.qualifier(b)) - (cls.qualifier(a) < cls.qualifier(b))
+            return -1
+        if isinstance(b, int):
+            return -1
+        if isinstance(b, str):
+            return 1
+        for i in range(max(len(a), len(b))):
+            result = cls.compare_items(a[i] if i < len(a) else None, b[i] if i < len(b) else None)
+            if result:
+                return result
+        return 0
+
+    def __eq__(self, other):
+        return self.compare_items(self.items, other.items) == 0
+
+    def __lt__(self, other):
+        return self.compare_items(self.items, other.items) < 0
+
+    def __hash__(self):
+        return hash(self.text)
+
+    def __repr__(self):
+        return f"Version({self.text!r})"
+
+
+INTERVAL = re.compile(r"([\[(])([^\[\]()]*)([\])])")
+
+
+def intervals(spec):
+    """A version range's intervals as (lower, lower inclusive, upper, upper inclusive), a missing bound None: "[a,b)",
+    "(a,]", "[a]" and unions of them ("[a,b),[c,)"). Anything else, a plain version included, gives no intervals."""
+    found, rest = [], spec.strip()
+    while rest:
+        m = INTERVAL.match(rest)
+        if not m:
+            return []
+        opening, body, closing = m.groups()
+        if "," in body:
+            low, _, high = body.partition(",")
+            if "," in high:
+                return []
+        elif (opening, closing) == ("[", "]") and body.strip():
+            low = high = body
+        else:
+            return []
+        low, high = low.strip(), high.strip()
+        found.append((Version(low) if low else None, opening == "[", Version(high) if high else None, closing == "]"))
+        rest = rest[m.end():].lstrip()
+        if rest.startswith(","):
+            rest = rest[1:].lstrip()
+            if not rest:
+                return []
+        elif rest:
+            return []
+    return found
+
+
+def accepts(spec, version):
+    """Whether the range takes the version (a Version), as FML's does."""
+    for low, low_in, high, high_in in intervals(spec):
+        if low is not None and (version < low or (version == low and not low_in)):
+            continue
+        if high is not None and (high < version or (version == high and not high_in)):
+            continue
+        return True
+    return False
+
+
+def oldest(root, platform, version, metadata):
+    """The oldest build in the maven metadata's text that the version's accepted loader range takes (the run
+    server-oldest). Nothing is guessed: a range that can't be read, or that takes no listed build, stops with the reason."""
+    folder = root / "mc" / platform / version
+    prop = LOADER_RANGE_PROPERTY.get(platform)
+    if prop is None:
+        raise SystemExit(f"{platform}: no version range the jars accept is known, so no oldest build")
+    path = folder / "gradle.properties"
+    if not path.is_file():
+        raise SystemExit(f"mc/{platform}/{version}: no such version in this tree")
+    spec = properties(path).get(prop)
+    if spec is None:
+        raise SystemExit(f"mc/{platform}/{version}/gradle.properties has no {prop}")
+    found = intervals(spec)
+    if not found or any(low is not None and high is not None and (high < low or (high == low and not (lo_in and hi_in)))
+                        for low, lo_in, high, hi_in in found):
+        raise SystemExit(f"mc/{platform}/{version}/gradle.properties: {prop} {spec!r} is not a version range with a build in it")
+    builds = re.findall(r"<version>\s*([^<\s]+)\s*</version>", metadata)
+    if not builds:
+        raise SystemExit(f"the maven metadata lists no builds, so no oldest build of {spec} can be named")
+    taken = [b for b in builds if accepts(spec, Version(b))]
+    if not taken:
+        raise SystemExit(f"mc/{platform}/{version}: {prop} {spec} accepts none of the {len(builds)} builds the maven metadata lists")
+    return min(taken, key=Version)
 
 
 def targets(root, paths, quick=False):
@@ -307,6 +508,8 @@ def main(args):
     elif args[:1] == ["target"] and len(args) == 3:
         for key, value in target(root, args[1], args[2]).items():
             print(f"{key}='{value}'")
+    elif args[:1] == ["oldest"] and len(args) == 3:
+        print(oldest(root, args[1], args[2], sys.stdin.read()))
     elif args[:1] == ["runs"] and len(args) >= 4:
         extended = "--extended" in args
         names = [a for a in args[4:] if a != "--extended"]

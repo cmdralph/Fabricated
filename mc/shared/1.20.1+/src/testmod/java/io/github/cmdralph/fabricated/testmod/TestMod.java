@@ -34,6 +34,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
+import net.minecraft.core.Holder;
 import net.minecraft.core.MappedRegistry;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -45,6 +46,8 @@ import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 
 /**
  * Fabric test mod of Fabricated's CI game runs, on servers and clients (ci/runs.tsv). Every check logs a
@@ -64,6 +67,9 @@ public final class TestMod implements ModInitializer, DedicatedServerModInitiali
 	/** Set once the dedicated server entrypoint has run, which a hook after Fabric Loader's server hook follows (HOOK-4). */
 	public static volatile boolean serverEntrypointRan;
 	private static Item testItem;
+	/** What {@link #earlyRegistryWrites} built and registered, once it did (REG-15). */
+	private static volatile Block earlyBlock;
+	private static volatile Item earlyItem;
 
 	/** An id in the test mod's namespace, for its parts outside this package, which can't reach {@code TestCompat}. */
 	public static Identifier id(String path) {
@@ -86,6 +92,56 @@ public final class TestMod implements ModInitializer, DedicatedServerModInitiali
 			if (addRegistry("early")) LOGGER.info("FABRICATED-TEST early registry writes OK");
 		} catch (RuntimeException e) {
 			LOGGER.error("FABRICATED-TEST early registry writes FAILED", e);
+		}
+		if (TestPlatform.EARLY_CONTENT) earlyContent();
+	}
+
+	/**
+	 * REG-15: a block and an item built and registered where Wover's terrain marker block is (a class initializer run from
+	 * {@code RegistryDataLoader}'s). Their constructors take intrusive holders from the frozen registries
+	 * ({@code createIntrusiveHolder}), which fails the game with "Registry is already frozen" unless the registry is opened
+	 * for it as for a write. The holders must come out bound to the entries; {@link #earlyContentKept} checks the rest.
+	 */
+	private static void earlyContent() {
+		Identifier id = TestCompat.id("fabricated_testmod", "early_content");
+		try {
+			ResourceKey<Block> blockKey = ResourceKey.create(Registries.BLOCK, id);
+			ResourceKey<Item> itemKey = ResourceKey.create(Registries.ITEM, id);
+			Block block = new Block(TestCompat.withId(BlockBehaviour.Properties.of(), blockKey));
+			Item item = new Item(TestCompat.withId(new Item.Properties(), itemKey));
+			Registry.register(BuiltInRegistries.BLOCK, id, block);
+			Registry.register(BuiltInRegistries.ITEM, id, item);
+			Holder.Reference<Block> blockHolder = TestCompat.holder(BuiltInRegistries.BLOCK, blockKey).orElse(null);
+			Holder.Reference<Item> itemHolder = TestCompat.holder(BuiltInRegistries.ITEM, itemKey).orElse(null);
+			if (blockHolder == null || !blockHolder.isBound() || blockHolder.value() != block) {
+				LOGGER.error("FABRICATED-TEST early content FAILED: the block's holder is {}", blockHolder);
+			} else if (itemHolder == null || !itemHolder.isBound() || itemHolder.value() != item) {
+				LOGGER.error("FABRICATED-TEST early content FAILED: the item's holder is {}", itemHolder);
+			} else {
+				earlyBlock = block;
+				earlyItem = item;
+			}
+		} catch (RuntimeException e) {
+			LOGGER.error("FABRICATED-TEST early content FAILED", e);
+		}
+	}
+
+	/**
+	 * At the end of the server's first tick: the early block and item are still their ids' entries in the frozen registries,
+	 * with ids, and the block's states have theirs, which NeoForge gives them as it freezes the registry. Logs nothing where
+	 * the platform leaves the early content out ({@link TestPlatform#EARLY_CONTENT}) or it failed already.
+	 */
+	private static void earlyContentKept() {
+		if (earlyBlock == null || earlyItem == null) return;
+		Identifier id = TestCompat.id("fabricated_testmod", "early_content");
+		if (TestCompat.value(BuiltInRegistries.BLOCK, id) != earlyBlock || TestCompat.value(BuiltInRegistries.ITEM, id) != earlyItem) {
+			LOGGER.error("FABRICATED-TEST early content FAILED: the block or the item is no longer its id's entry");
+		} else if (BuiltInRegistries.BLOCK.getId(earlyBlock) < 0 || BuiltInRegistries.ITEM.getId(earlyItem) < 0) {
+			LOGGER.error("FABRICATED-TEST early content FAILED: the block or the item has no id");
+		} else if (Block.BLOCK_STATE_REGISTRY.getId(earlyBlock.defaultBlockState()) < 0) {
+			LOGGER.error("FABRICATED-TEST early content FAILED: the block's state has no id");
+		} else {
+			LOGGER.info("FABRICATED-TEST early content OK");
 		}
 	}
 
@@ -230,6 +286,7 @@ public final class TestMod implements ModInitializer, DedicatedServerModInitiali
 		});
 		event.register(() -> LOGGER.info("FABRICATED-TEST fabric api base event OK"));
 		event.invoker().run();
+		EventTestCompat.check();
 
 		// Native fabric-lifecycle-events-v1: these fire from NeoForge's server events.
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> LOGGER.info("FABRICATED-TEST lifecycle server started OK"));
@@ -318,6 +375,7 @@ public final class TestMod implements ModInitializer, DedicatedServerModInitiali
 	/** At the end of the server's first tick (MinecraftServerMixin): the test item is still its id's entry, the registry frozen. */
 	public static void registryEntryKept() {
 		if (testItem != null && TestCompat.value(BuiltInRegistries.ITEM, ITEM_ID) == testItem) LOGGER.info("FABRICATED-TEST registry entry kept OK");
+		earlyContentKept();
 	}
 
 	@Override

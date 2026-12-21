@@ -1,7 +1,5 @@
 package io.github.cmdralph.fabricated.testmod;
 
-import java.lang.reflect.Method;
-
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -16,7 +14,6 @@ import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.resources.ReloadableResourceManager;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.world.inventory.ChestMenu;
-import net.minecraft.world.inventory.MenuType;
 
 /**
  * Client part of the CI test mod (run by the client smoke test, which joins a singleplayer world): client
@@ -73,8 +70,7 @@ public final class ClientTestMod implements ClientModInitializer {
 		// The extended menu (MenuTest): a screen for it, made public by the test mod's access widener, and a request
 		// to open it once the player has been in the world for a moment.
 		try {
-			Method register = MenuScreens.class.getMethod("register", MenuType.class, MenuScreens.ScreenConstructor.class);
-			register.invoke(null, MenuTest.TYPE, (MenuScreens.ScreenConstructor<ChestMenu, ContainerScreen>) ContainerScreen::new);
+			MenuScreenTestCompat.register(MenuTest.TYPE, (MenuScreens.ScreenConstructor<ChestMenu, ContainerScreen>) ContainerScreen::new);
 		} catch (ReflectiveOperationException e) {
 			TestMod.LOGGER.error("FABRICATED-TEST could not register the test menu's screen", e);
 		}

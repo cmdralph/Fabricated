@@ -1425,7 +1425,7 @@ final class CallRepairs extends PreflightPart {
 	/**
 	 * Where {@code overload} takes one or two more parameters than {@code desc}, next to each other, with the same result:
 	 * their first index and their count, or null where it takes none or more, or where they can't be told (next to others
-	 * of their type). Forge 61 to 66's {@code ForgeEventFactoryClient.onScreenMouseClicked(screen, x, y, event, double)}
+	 * of their type). Forge 61 to 67's {@code ForgeEventFactoryClient.onScreenMouseClicked(screen, x, y, event, double)}
 	 * takes the mouse's position after the screen, for its events around the screen's {@code mouseClicked(event, double)}
 	 * (LAMBDA-14).
 	 */

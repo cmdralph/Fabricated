@@ -262,6 +262,79 @@ class ManifestTest(unittest.TestCase):
                 same.setdefault(r["same"], []).append(r["id"])
         self.assertEqual([k for k, v in same.items() if len(v) < 2], [])
 
+    def test_a_run_without_the_test_mods_has_gating_checks_of_its_own(self):
+        # Where the test mods are left out, the checks of "*" don't apply: a run whose own checks are missing would pass on nothing.
+        for run in self.runs:
+            if "-testmods" not in run["mods"].split():
+                continue
+            for platform in PLATFORMS:
+                for version in MATRIX[platform]:
+                    if not plan.applies(run, platform, version):
+                        continue
+                    own = [r["id"] for r in self.checks if r["side"] == run["side"] and run["run"] in r["runs"].split() and r["gate"] == "yes"
+                           and plan.applies(r, platform, version)]
+                    self.assertTrue(own, f"{run['run']} on {platform} {version} has no gating check of its own")
+
+    def test_the_runs_of_a_new_user_and_of_the_oldest_loader(self):
+        by_name = {r["run"]: r for r in self.runs}
+        alone, oldest = by_name["server-alone"], by_name["server-oldest"]
+        # Fabricated alone: every NeoForge version, in the part every push runs, nothing else in the game.
+        self.assertEqual((alone["part"], alone["extended"], alone["gates"], alone["mods"]), ("server", "no", "all", "-testmods"))
+        self.assertTrue(all(plan.applies(alone, "neoforge", v) for v in MATRIX["neoforge"]))
+        self.assertFalse(any(plan.applies(alone, p, v) for p in ("forge", "forge-legacy") for v in MATRIX[p]))
+        # The oldest build the jar accepts: informational and extended, as the newest is, and next to it.
+        self.assertEqual((oldest["part"], oldest["extended"], oldest["gates"], oldest["mods"], oldest["env"]),
+                         ("server", "yes", "none", "", "SMOKE_LOADER=oldest"))
+        self.assertTrue(all(plan.applies(oldest, "neoforge", v) for v in MATRIX["neoforge"]))
+        names = [r["run"] for r in self.runs]
+        self.assertEqual(names.index("server-oldest"), names.index("server-newest") + 1)
+
+
+class ServerAloneTest(unittest.TestCase):
+    """The checks of server-alone, read from a run's files as the harness leaves them: each one passes on a good run, and each
+    failure is one a user would meet."""
+
+    LOG = ("[main/INFO] [Fabricated/]: Fabricated found 0 Fabric mod jar(s) in mods\n"
+           "[main/INFO] [Fabricated/]: Fabricated discovery finished in 23 ms, 6 MB allocated\n")
+    REPORT = "== Summary ==\n  Loaded:              0\n  Provided natively:   19\n  Disabled:            0\n  Rejected jars:       0\n  Skipped:             0\n\n== Other ==\n"
+
+    def work(self, log=LOG, report=REPORT, mods="fabricated-neoforge-0.6.0+mc1.21.1.jar\n", status="started\n"):
+        work = Path(tempfile.mkdtemp())
+        (work / "logs").mkdir()
+        (work / "logs" / "latest.log").write_text(log)
+        (work / "logs" / "fabric-bridge-report.txt").write_text(report)
+        (work / "mods.txt").write_text(mods)
+        (work / "status.txt").write_text(status)
+        return work
+
+    def results(self, work, version="1.21.1"):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            failed, entry = check_log.check("neoforge", version, "server-alone", work, testmods=False)
+        return failed, {c["id"]: c["result"] for c in entry["checks"]}
+
+    def test_a_good_run_passes_every_check_and_skips_none(self):
+        for version in MATRIX["neoforge"]:
+            failed, results = self.results(self.work(), version)
+            self.assertFalse(failed)
+            self.assertEqual(results, {"alone-started": "pass", "alone-only-mod": "pass", "alone-no-fabric-mods": "pass", "alone-report": "pass"})
+
+    def test_each_way_it_can_go_wrong_fails_its_check(self):
+        for what, work, check in [
+            ("a server that didn't start", self.work(status="crashed\n"), "alone-started"),
+            ("another jar beside Fabricated", self.work(mods="fabricated-neoforge-0.6.0+mc1.21.1.jar\nsome-mod.jar\n"), "alone-only-mod"),
+            ("no Fabricated jar", self.work(mods="some-mod.jar\n"), "alone-only-mod"),
+            ("discovery that never finished", self.work(log=self.LOG.split("\n")[0] + "\n"), "alone-no-fabric-mods"),
+            ("discovery that failed", self.work(log=self.LOG + "[main/ERROR] [Fabricated/]: Fabricated failed during discovery; Fabric mods will not be loaded\n"),
+             "alone-no-fabric-mods"),
+            ("a Fabric mod found", self.work(log=self.LOG.replace("found 0", "found 1")), "alone-no-fabric-mods"),
+            ("a mod loaded", self.work(report=self.REPORT.replace("Loaded:              0", "Loaded:              2")), "alone-report"),
+            ("no report", self.work(report=""), "alone-report"),
+        ]:
+            failed, results = self.results(work)
+            self.assertTrue(failed, what)
+            self.assertEqual(results[check], "fail", what)
+
 
 if __name__ == "__main__":
     unittest.main()

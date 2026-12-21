@@ -68,6 +68,12 @@ class PlatformRenamesTest {
 	private static final String CONFIG_SCREEN = "net/neoforged/neoforge/client/gui/ConfigurationScreen";
 	private static final String CONTAINER = "net/neoforged/fml/ModContainer";
 	private static final String FILTER = "net/neoforged/neoforge/client/gui/ConfigurationScreen$ConfigurationSectionScreen$Filter";
+	private static final String FABRIC_CONTAINER = "net/fabricmc/loader/api/ModContainer";
+	private static final String PORT = "fuzs/forgeconfigapiport/fabric/";
+	private static final String PORT_SCREEN = PORT + "neoforge/client/gui/ConfigurationScreen";
+	private static final String PORT_FILTER = PORT_SCREEN + "$ConfigurationSectionScreen$Filter";
+	private static final String BRIDGE = "io/github/cmdralph/fabricated/neoforge/config/ForgeConfigApiPortBridge";
+	private static final String SCREENS = "io/github/cmdralph/fabricated/neoforge/config/ForgeConfigApiPortScreens";
 
 	/** Stand-ins: NeoForge's constructors take (container, parent[, filter]) and store them; the container holds an id. */
 	private static Map<String, byte[]> platform() {
@@ -125,8 +131,44 @@ class PlatformRenamesTest {
 			c.visitMaxs(0, 0);
 			c.visitEnd();
 		}
+		// Version 6's: the Fabric mod's Fabric container, which holds the id the same way.
+		ClassWriter fabric = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+		fabric.visit(Opcodes.V21, Opcodes.ACC_PUBLIC, FABRIC_CONTAINER, null, "java/lang/Object", null);
+		fabric.visitField(Opcodes.ACC_PUBLIC, "id", "Ljava/lang/String;", null, null).visitEnd();
+		MethodVisitor fabricInit = fabric.visitMethod(Opcodes.ACC_PUBLIC, "<init>", "(Ljava/lang/String;)V", null, null);
+		fabricInit.visitCode();
+		fabricInit.visitVarInsn(Opcodes.ALOAD, 0);
+		fabricInit.visitMethodInsn(Opcodes.INVOKESPECIAL, "java/lang/Object", "<init>", "()V", false);
+		fabricInit.visitVarInsn(Opcodes.ALOAD, 0);
+		fabricInit.visitVarInsn(Opcodes.ALOAD, 1);
+		fabricInit.visitFieldInsn(Opcodes.PUTFIELD, FABRIC_CONTAINER, "id", "Ljava/lang/String;");
+		fabricInit.visitInsn(Opcodes.RETURN);
+		fabricInit.visitMaxs(0, 0);
+		fabricInit.visitEnd();
+		MethodVisitor ofFabric = bridge.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "modContainer", "(L" + FABRIC_CONTAINER + ";)L" + CONTAINER + ";", null, null);
+		ofFabric.visitCode();
+		ofFabric.visitTypeInsn(Opcodes.NEW, CONTAINER);
+		ofFabric.visitInsn(Opcodes.DUP);
+		ofFabric.visitVarInsn(Opcodes.ALOAD, 0);
+		ofFabric.visitFieldInsn(Opcodes.GETFIELD, FABRIC_CONTAINER, "id", "Ljava/lang/String;");
+		ofFabric.visitMethodInsn(Opcodes.INVOKESPECIAL, CONTAINER, "<init>", "(Ljava/lang/String;)V", false);
+		ofFabric.visitInsn(Opcodes.ARETURN);
+		ofFabric.visitMaxs(0, 0);
+		ofFabric.visitEnd();
 		ClassWriter screens = new ClassWriter(ClassWriter.COMPUTE_MAXS);
-		screens.visit(Opcodes.V21, Opcodes.ACC_PUBLIC, "io/github/cmdralph/fabricated/neoforge/config/ForgeConfigApiPortScreens", null, "java/lang/Object", null);
+		screens.visit(Opcodes.V21, Opcodes.ACC_PUBLIC, SCREENS, null, "java/lang/Object", null);
+		MethodVisitor factory6 = screens.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "configurationScreen",
+				"(L" + FABRIC_CONTAINER + ";L" + SCREEN + ";)L" + CONFIG_SCREEN + ";", null, null);
+		factory6.visitCode();
+		factory6.visitTypeInsn(Opcodes.NEW, CONFIG_SCREEN);
+		factory6.visitInsn(Opcodes.DUP);
+		factory6.visitVarInsn(Opcodes.ALOAD, 0);
+		factory6.visitMethodInsn(Opcodes.INVOKESTATIC, BRIDGE, "modContainer", "(L" + FABRIC_CONTAINER + ";)L" + CONTAINER + ";", false);
+		factory6.visitVarInsn(Opcodes.ALOAD, 1);
+		factory6.visitMethodInsn(Opcodes.INVOKESPECIAL, CONFIG_SCREEN, "<init>", "(L" + CONTAINER + ";L" + SCREEN + ";)V", false);
+		factory6.visitInsn(Opcodes.ARETURN);
+		factory6.visitMaxs(0, 0);
+		factory6.visitEnd();
 		MethodVisitor factory = screens.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "configurationScreen",
 				"(Ljava/lang/String;L" + SCREEN + ";)L" + CONFIG_SCREEN + ";", null, null);
 		factory.visitCode();
@@ -141,8 +183,7 @@ class PlatformRenamesTest {
 		factory.visitMaxs(0, 0);
 		factory.visitEnd();
 		return Map.of(SCREEN, screen.toByteArray(), FILTER, filter.toByteArray(), CONTAINER, container.toByteArray(),
-				"io/github/cmdralph/fabricated/neoforge/config/ForgeConfigApiPortBridge", bridge.toByteArray(), CONFIG_SCREEN, config.toByteArray(),
-				"io/github/cmdralph/fabricated/neoforge/config/ForgeConfigApiPortScreens", screens.toByteArray());
+				BRIDGE, bridge.toByteArray(), CONFIG_SCREEN, config.toByteArray(), SCREENS, screens.toByteArray(), FABRIC_CONTAINER, fabric.toByteArray());
 	}
 
 	private static void constructor(ClassWriter cw, String superName, String desc) {
@@ -228,6 +269,164 @@ class PlatformRenamesTest {
 			assertSame(parent, screen.getClass().getField("parent").get(screen));
 			if (method.equals("filtered")) assertSame(filter, screen.getClass().getField("filter").get(screen));
 		}
+	}
+
+	/**
+	 * A mod class opening version 6 of the port's screen: {@code new ConfigurationScreen(container, parent[, filter])}, the
+	 * same as a factory reference to the constructor, all with the Fabric mod's Fabric container.
+	 */
+	private static byte[] screenUser6() {
+		ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+		cw.visit(Opcodes.V21, Opcodes.ACC_PUBLIC, "com/example/Screens6", null, "java/lang/Object", null);
+		for (boolean withFilter : new boolean[] {false, true}) {
+			MethodVisitor mv = cw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, withFilter ? "filtered" : "plain",
+					"(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;", null, null);
+			mv.visitCode();
+			mv.visitTypeInsn(Opcodes.NEW, PORT_SCREEN);
+			mv.visitInsn(Opcodes.DUP);
+			mv.visitVarInsn(Opcodes.ALOAD, 0);
+			mv.visitTypeInsn(Opcodes.CHECKCAST, FABRIC_CONTAINER);
+			mv.visitVarInsn(Opcodes.ALOAD, 1);
+			mv.visitTypeInsn(Opcodes.CHECKCAST, SCREEN);
+			if (withFilter) {
+				mv.visitVarInsn(Opcodes.ALOAD, 2);
+				mv.visitTypeInsn(Opcodes.CHECKCAST, PORT_FILTER);
+			}
+			mv.visitMethodInsn(Opcodes.INVOKESPECIAL, PORT_SCREEN, "<init>",
+					"(L" + FABRIC_CONTAINER + ";L" + SCREEN + ";" + (withFilter ? "L" + PORT_FILTER + ";" : "") + ")V", false);
+			mv.visitInsn(Opcodes.ARETURN);
+			mv.visitMaxs(0, 0);
+			mv.visitEnd();
+		}
+		// ConfigurationScreen::new as the port's (container, parent) factory, applied
+		MethodVisitor ref = cw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "referenced",
+				"(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;", null, null);
+		ref.visitCode();
+		ref.visitInvokeDynamicInsn("apply", "()Ljava/util/function/BiFunction;", new org.objectweb.asm.Handle(Opcodes.H_INVOKESTATIC,
+				"java/lang/invoke/LambdaMetafactory", "metafactory",
+				"(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodHandle;Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/CallSite;", false),
+				org.objectweb.asm.Type.getType("(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;"),
+				new org.objectweb.asm.Handle(Opcodes.H_NEWINVOKESPECIAL, PORT_SCREEN, "<init>", "(L" + FABRIC_CONTAINER + ";L" + SCREEN + ";)V", false),
+				org.objectweb.asm.Type.getType("(L" + FABRIC_CONTAINER + ";L" + SCREEN + ";)L" + SCREEN + ";"));
+		ref.visitVarInsn(Opcodes.ALOAD, 0);
+		ref.visitVarInsn(Opcodes.ALOAD, 1);
+		ref.visitMethodInsn(Opcodes.INVOKEINTERFACE, "java/util/function/BiFunction", "apply",
+				"(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;", true);
+		ref.visitInsn(Opcodes.ARETURN);
+		ref.visitMaxs(0, 0);
+		ref.visitEnd();
+		cw.visitEnd();
+		return cw.toByteArray();
+	}
+
+	/**
+	 * Version 6 of the port's screen takes the Fabric container (Minecraft 26.4's): its references are NeoForge's screen,
+	 * made with the NeoForge container Fabricated finds for the Fabric one, by the constructor and a reference to it.
+	 */
+	@Test
+	void forgeConfigApiPortScreensOfVersion6GetTheModsNeoForgeContainer() throws Exception {
+		Map<String, byte[]> classes = new java.util.HashMap<>(platform());
+		byte[] adapted = PlatformRenames.of(classes::get, NO_GAME, true).apply(screenUser6(), new HashSet<>());
+		assertNotNull(adapted);
+		classes.put("com/example/Screens6", adapted);
+		ClassLoader loader = new ClassLoader(null) {
+			@Override
+			protected Class<?> findClass(String name) throws ClassNotFoundException {
+				byte[] data = classes.get(name.replace('.', '/'));
+				if (data == null) throw new ClassNotFoundException(name);
+				return defineClass(name, data, 0, data.length);
+			}
+		};
+		Class<?> screens = loader.loadClass("com.example.Screens6");
+		Object fabric = loader.loadClass(FABRIC_CONTAINER.replace('/', '.')).getConstructor(String.class).newInstance("mod_id");
+		Object parent = loader.loadClass(SCREEN.replace('/', '.')).getConstructor().newInstance();
+		Object filter = java.lang.reflect.Proxy.newProxyInstance(loader, new Class<?>[] {loader.loadClass(FILTER.replace('/', '.'))}, (p, m, a) -> null);
+		for (String method : new String[] {"plain", "filtered", "referenced"}) {
+			Object screen = screens.getMethod(method, Object.class, Object.class, Object.class).invoke(null, fabric, parent, filter);
+			assertEquals(CONFIG_SCREEN.replace('/', '.'), screen.getClass().getName());
+			Object container = screen.getClass().getField("container").get(screen);
+			assertEquals(CONTAINER.replace('/', '.'), container.getClass().getName());
+			assertEquals("mod_id", container.getClass().getField("id").get(container));
+			assertSame(parent, screen.getClass().getField("parent").get(screen));
+			if (method.equals("filtered")) assertSame(filter, screen.getClass().getField("filter").get(screen));
+		}
+	}
+
+	/** NeoForge's screen is in the game's classes, FML's config classes the platform's libraries': either is found. */
+	@Test
+	void versionSixScreensAreNeoForgesWhereTheGameHasIt() {
+		ClassNode node = new ClassNode();
+		new ClassReader(PlatformRenames.of(Map.<String, byte[]>of()::get, new ClassIndex(platform()::get), true).apply(screenUser6(), new HashSet<>())).accept(node, 0);
+		assertTrue(node.methods.stream().flatMap(m -> java.util.stream.StreamSupport.stream(m.instructions.spliterator(), false))
+				.anyMatch(i -> i instanceof org.objectweb.asm.tree.MethodInsnNode call && call.owner.equals(CONFIG_SCREEN)));
+	}
+
+	/** Without the platform's screen (Forge's), version 6's constructor is left as it is, naming the port's own class. */
+	@Test
+	void forgeConfigApiPortScreensOfVersion6AreLeftAloneWhereThePlatformHasNone() {
+		assertNull(PlatformRenames.of(Map.<String, byte[]>of()::get, NO_GAME, true).apply(screenUser6(), new HashSet<>()));
+		assertNull(PlatformRenames.of(platform()::get, NO_GAME, false).apply(screenUser6(), new HashSet<>()));
+	}
+
+	private static final String CONFIG = "net/neoforged/fml/config/";
+	private static final String PORT_CONFIG = PORT + "fml/config/";
+
+	/** A mod class using version 6's config types: {@code ModConfig.Type.LOCAL}, a config's type and {@code ModConfigs}, and the tracker. */
+	private static byte[] configUser() {
+		ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+		cw.visit(Opcodes.V21, Opcodes.ACC_PUBLIC, "com/example/Configs", null, "java/lang/Object", null);
+		MethodVisitor mv = cw.visitMethod(Opcodes.ACC_STATIC, "use", "(L" + PORT_CONFIG + "ModConfig;)Ljava/lang/Object;", null, null);
+		mv.visitCode();
+		mv.visitFieldInsn(Opcodes.GETSTATIC, PORT_CONFIG + "ModConfig$Type", "LOCAL", "L" + PORT_CONFIG + "ModConfig$Type;");
+		mv.visitInsn(Opcodes.POP);
+		mv.visitVarInsn(Opcodes.ALOAD, 0);
+		mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, PORT_CONFIG + "ModConfig", "getType", "()L" + PORT_CONFIG + "ModConfig$Type;", false);
+		mv.visitMethodInsn(Opcodes.INVOKESTATIC, PORT_CONFIG + "ModConfigs", "getConfigSet", "(L" + PORT_CONFIG + "ModConfig$Type;)Ljava/util/Set;", false);
+		mv.visitInsn(Opcodes.POP);
+		mv.visitFieldInsn(Opcodes.GETSTATIC, PORT_CONFIG + "ConfigTracker", "INSTANCE", "L" + PORT_CONFIG + "ConfigTracker;");
+		mv.visitInsn(Opcodes.ARETURN);
+		mv.visitMaxs(0, 0);
+		mv.visitEnd();
+		cw.visitEnd();
+		return cw.toByteArray();
+	}
+
+	private static byte[] empty(String name) {
+		ClassWriter cw = new ClassWriter(0);
+		cw.visit(Opcodes.V21, Opcodes.ACC_PUBLIC, name, null, "java/lang/Object", null);
+		return cw.toByteArray();
+	}
+
+	/**
+	 * Version 6's copies of FML's config classes are the platform's where it has them; the port's internal tracker, which
+	 * NeoForge's has no members of, and a class the platform lacks stay as they are.
+	 */
+	@Test
+	void versionSixConfigClassesAreTheOnesNeoForgeHas() {
+		Map<String, byte[]> classes = Map.of(CONFIG + "ModConfig", empty(CONFIG + "ModConfig"), CONFIG + "ModConfig$Type", empty(CONFIG + "ModConfig$Type"),
+				CONFIG + "ConfigTracker", empty(CONFIG + "ConfigTracker"));
+		ClassNode node = new ClassNode();
+		new ClassReader(PlatformRenames.of(classes::get, NO_GAME, true).apply(configUser(), new HashSet<>())).accept(node, 0);
+		var instructions = node.methods.getFirst().instructions;
+		assertEquals(CONFIG + "ModConfig$Type", ((FieldInsnNode) instructions.getFirst()).owner);
+		assertEquals("L" + CONFIG + "ModConfig$Type;", ((FieldInsnNode) instructions.getFirst()).desc);
+		assertEquals("(L" + CONFIG + "ModConfig;)Ljava/lang/Object;", node.methods.getFirst().desc);
+		var calls = java.util.stream.StreamSupport.stream(instructions.spliterator(), false)
+				.filter(i -> i instanceof org.objectweb.asm.tree.MethodInsnNode).map(i -> (org.objectweb.asm.tree.MethodInsnNode) i).toList();
+		assertEquals(CONFIG + "ModConfig", calls.get(0).owner);
+		assertEquals("(L" + CONFIG + "ModConfig$Type;)Ljava/util/Set;", calls.get(1).desc);
+		assertEquals(PORT_CONFIG + "ModConfigs", calls.get(1).owner, "the platform has no ModConfigs here");
+		var tracker = (FieldInsnNode) java.util.stream.StreamSupport.stream(instructions.spliterator(), false)
+				.filter(i -> i instanceof FieldInsnNode f && f.name.equals("INSTANCE")).findFirst().orElseThrow();
+		assertEquals(PORT_CONFIG + "ConfigTracker", tracker.owner);
+	}
+
+	/** Where the platform doesn't provide the port (Forge's own jar loads), its copies stay the mod's. */
+	@Test
+	void versionSixConfigClassesAreLeftAloneWhereThePlatformDoesNotProvideThePort() {
+		Map<String, byte[]> classes = Map.of(CONFIG + "ModConfig", empty(CONFIG + "ModConfig"), CONFIG + "ModConfig$Type", empty(CONFIG + "ModConfig$Type"));
+		assertNull(PlatformRenames.of(classes::get, NO_GAME, false).apply(configUser(), new HashSet<>()));
+		assertNull(PlatformRenames.of(Map.<String, byte[]>of()::get, NO_GAME, true).apply(configUser(), new HashSet<>()));
 	}
 
 	private static final String TAB = "net/minecraft/world/item/CreativeModeTab";

@@ -26,7 +26,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.regex.Pattern;
 
@@ -48,7 +50,8 @@ import io.github.cmdralph.fabricated.core.json.JsonException;
  *   <li><b>Atomic:</b> entries are written to a temporary directory and moved into place. Launches sharing one
  *       game directory keep each other's entries: one already there that is the same stays, and the index is
  *       merged under a lock (FC-6).</li>
- *   <li><b>Self-cleaning:</b> entries unused for a configurable number of launches are deleted.</li>
+ *   <li><b>Self-cleaning:</b> entries, nested jars, blobs and libraries unused for a configurable number of launches are
+ *       deleted; an item that can't be deleted (a jar in use on Windows) is tried again the next launch.</li>
  * </ul>
  */
 public final class TranslationCache {
@@ -64,6 +67,8 @@ public final class TranslationCache {
 	/** How many times a store tries again when another launch is storing the same entry. */
 	private static final int STORE_ATTEMPTS = 3;
 	private static final int BLOB_HASH_LENGTH = 32;
+	/** Where libraries FML loads under their own file names are kept ({@link #storeLibrary}). */
+	private static final String LIBRARIES = "libs";
 
 	private final Path root;
 	private final boolean reuse;
@@ -72,6 +77,8 @@ public final class TranslationCache {
 	private final Map<String, Memo> hashMemo = new ConcurrentSkipListMap<>();
 	/** {@code <parent jar sha>!/<entry>} → the nested jar extracted from it, so unchanged parents aren't re-read. */
 	private final Map<String, NestedRef> nestedIndex = new ConcurrentSkipListMap<>();
+	/** The items cleanup could not delete this launch (in use on Windows): kept in the index, tried again next launch. */
+	private final Set<String> stuck = ConcurrentHashMap.newKeySet();
 	private final List<String> notes = Collections.synchronizedList(new ArrayList<>());
 	private final long launch;
 
@@ -87,18 +94,23 @@ public final class TranslationCache {
 		if (!candidate.startsWith(realGame)) {
 			throw new IOException("Cache directory escapes the game directory: " + candidate);
 		}
-		Path p = realGame;
-		for (Path part : realGame.relativize(candidate)) {
-			p = p.resolve(part);
-			createRealDirectory(p);
-		}
+		createRealDirectories(realGame, candidate);
 		this.root = candidate;
 		this.reuse = reuse;
 		this.verify = verify;
 		// Cleanup deletes inside these, so they must not lead out of the game directory either.
-		for (String dir : new String[] {"entries", "nested", "tmp", "blobs"}) createRealDirectory(root.resolve(dir));
+		for (String dir : new String[] {"entries", "nested", "tmp", "blobs", LIBRARIES}) createRealDirectory(root.resolve(dir));
 		this.launch = readIndex(false) + 1;
 		cleanTmp();
+	}
+
+	/** Creates each directory from {@code realBase} (a real path) down to {@code dir}, refusing a link of any kind among them. */
+	private static void createRealDirectories(Path realBase, Path dir) throws IOException {
+		Path p = realBase;
+		for (Path part : realBase.relativize(dir)) {
+			p = p.resolve(part);
+			createRealDirectory(p);
+		}
 	}
 
 	/** Creates {@code p}, whose parent is a real directory, refusing it where it is a link of any kind. */
@@ -403,6 +415,67 @@ public final class TranslationCache {
 	}
 
 	/**
+	 * Stores a library under its own file name, which FML takes its module's name from (CACHE-5): at
+	 * {@code libs/<sha-256 of its content>/<fileName>} of the cache under {@code gameDir}, unless an intact copy is there
+	 * already. For a jar FML must read before the pipeline has a cache, so it is static: it makes the cache's directories
+	 * as the constructor does, refusing a link of any kind in the path, and the launch that uses the copy tells its cache
+	 * ({@link #keepLibrary}) so that cleanup deletes only the copies no launch uses anymore.
+	 *
+	 * @param fileName a plain file name, no path
+	 * @return the copy's path
+	 */
+	public static Path storeLibrary(Path gameDir, String fileName, byte[] data) throws IOException {
+		if (fileName.isEmpty() || fileName.equals(".") || fileName.equals("..") || fileName.indexOf('/') >= 0
+				|| fileName.indexOf('\\') >= 0 || fileName.indexOf('\0') >= 0) {
+			throw new IllegalArgumentException("Unsafe library file name " + fileName);
+		}
+		Path game = gameDir.toAbsolutePath().normalize();
+		Files.createDirectories(game);
+		Path realGame = game.toRealPath();
+		String sha = Hashing.sha256(data);
+		Path dir = realGame.resolve(".fabricated").resolve("cache").resolve(LAYOUT_VERSION).resolve(LIBRARIES).resolve(sha);
+		createRealDirectories(realGame, dir);
+		Path target = dir.resolve(fileName);
+		if (!Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS) || !Hashing.sha256(target).equals(sha)) {
+			AtomicFiles.writeAtomically(target, data, dir);
+		}
+		return target;
+	}
+
+	/**
+	 * Keeps a library {@link #storeLibrary} stored through this launch's cleanup, as using it does for the cache's other
+	 * items: the launch that has FML load it calls this once discovery is done, before {@link #finish}.
+	 */
+	public void keepLibrary(Path library) {
+		Path dir = library.toAbsolutePath().normalize().getParent();
+		Path libraries = dir == null ? null : dir.getParent();
+		if (libraries == null || !libraries.equals(root.resolve(LIBRARIES)) || !SHA256.matcher(dir.getFileName().toString()).matches()) {
+			throw new IllegalArgumentException("Not a library of this cache: " + library);
+		}
+		lastUsed.put(LIBRARIES + "/" + dir.getFileName(), launch);
+	}
+
+	/**
+	 * Deletes a folder of {@code gameDir} an older layout left, best effort (CACHE-5). Nothing is deleted when a link is
+	 * on the way to it or is the folder itself, and a link inside it is deleted, never what it leads to (FC-7).
+	 *
+	 * @param parts the folder's path below the game directory, one name each
+	 */
+	public static void deleteFolder(Path gameDir, String... parts) {
+		try {
+			Path p = gameDir.toAbsolutePath().normalize().toRealPath();
+			for (String part : parts) {
+				p = p.resolve(part);
+				if (!Files.exists(p, LinkOption.NOFOLLOW_LINKS)) return;
+				if (Files.isSymbolicLink(p) || !Files.isDirectory(p, LinkOption.NOFOLLOW_LINKS) || leavesItsParent(p)) return;
+			}
+			deleteQuietly(p);
+		} catch (IOException e) {
+			// Best effort: tried again next launch.
+		}
+	}
+
+	/**
 	 * Stores a blob derived from known inputs (e.g. a mapping table) under {@code blobs/}. Its name says which inputs
 	 * it came from, not what it holds, so the file starts with the SHA-256 of its content for {@link #readBlob}.
 	 */
@@ -554,8 +627,10 @@ public final class TranslationCache {
 		gcDirectory(root.resolve("entries"), "", maxUnusedLaunches);
 		gcDirectory(root.resolve("nested"), "nested/", maxUnusedLaunches);
 		gcDirectory(root.resolve("blobs"), "blobs/", maxUnusedLaunches);
+		gcDirectory(root.resolve(LIBRARIES), LIBRARIES + "/", maxUnusedLaunches);
 		// What is left that long unused has no file to clean: a name looked up but never stored (a failed translation).
-		lastUsed.values().removeIf(used -> launch - used > maxUnusedLaunches);
+		// An item cleanup could not delete stays, to be tried again.
+		lastUsed.entrySet().removeIf(e -> launch - e.getValue() > maxUnusedLaunches && !stuck.contains(e.getKey()));
 		hashMemo.values().removeIf(m -> launch - m.launch() > maxUnusedLaunches);
 		nestedIndex.values().removeIf(n -> launch - n.launch() > maxUnusedLaunches);
 		try {
@@ -587,6 +662,12 @@ public final class TranslationCache {
 				}
 				if (launch - used > maxUnused) {
 					deleteQuietly(p);
+					if (Files.exists(p, LinkOption.NOFOLLOW_LINKS)) {
+						// In use (a jar FML has open, on Windows): the item stays, as unused as before, for the next launch.
+						stuck.add(name);
+						notes.add("Could not remove unused cache item " + name + "; it is tried again next launch");
+						continue;
+					}
 					lastUsed.remove(name);
 					notes.add("Removed unused cache item " + name);
 				}

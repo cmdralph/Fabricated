@@ -79,6 +79,24 @@ download() {
 	fi
 }
 
+# install_runtime_test <mods dir> <version>: mc-runtime-test, which creates a singleplayer world and quits the game (the
+# client runs' driver): upstream's <version> build for the game, from its release. Upstream has no build for 26.4, so there
+# the build's own stand-in is used, the mc-runtime-test.jar the build left beside the test mods (mc/mc.gradle's
+# testmodRuntimeJar), wherever the build made one. Drop the stand-in and the build of it once upstream has a build for 26.4
+# and later.
+install_runtime_test() {
+	local standin="$testmods_dir/mc-runtime-test.jar" name="mc-runtime-test-$mc-$2-$mcrt_loader-release.jar"
+	if [ -f "$standin" ]; then
+		cp "$standin" "$1/"
+		echo "mc-runtime-test: the build's stand-in, $standin"
+		return
+	fi
+	download "https://github.com/headlesshq/mc-runtime-test/releases/download/$2/$name" "$1/$name" || {
+		echo "::error::$name couldn't be downloaded, and the build made no stand-in for Minecraft $mc ($standin): a version upstream has no build for needs it, which the testmods task builds"
+		return 1
+	}
+}
+
 # The Fabricated jar the build left for this version (the newest, should a local build have left several).
 fabricated_jar() {
 	local name found
@@ -180,6 +198,19 @@ kill_tree() {
 	kill -9 $pids 2>/dev/null || true
 }
 
+# oldest_loader: the oldest build of the platform's loader that the jars accept (the range in the version's gradle.properties,
+# read off the platform's maven metadata: ci/plan.py oldest), for the run server-oldest. Printed; where there is none, or
+# the metadata can't be fetched or read, nothing is, and the reason goes to stderr: no build is ever guessed.
+oldest_loader() {
+	local url metadata
+	case "$platform" in
+		neoforge) url=https://maven.neoforged.net/releases/net/neoforged/neoforge/maven-metadata.xml ;;
+		*) echo "$platform: no maven metadata is known to name its oldest build in" >&2; return 1 ;;
+	esac
+	metadata=$(retrying_curl "$url") || { echo "the maven metadata at $url couldn't be fetched" >&2; return 1; }
+	printf '%s' "$metadata" | (cd "$root" && python3 -I ci/plan.py oldest "$platform" "$mc")
+}
+
 # diagnose <game log> <console>: the first errors and Mixin's failures, for the log.
 diagnose() {
 	echo "::group::First errors in the game log"
@@ -229,7 +260,7 @@ bridge_guard() {
 	done
 	started=$(date +%s%N)
 	java -cp "$(fabricated_jar):$(IFS=:; echo "${asm[*]}")" io.github.cmdralph.fabricated.core.mixin.InvokerBridgeGuard "$loader_name" "$vanilla" \
-		"${mappings[@]}" "${game[@]}" > invoker-bridges.txt 2>&1 || true
+		${mappings[@]+"${mappings[@]}"} "${game[@]}" > invoker-bridges.txt 2>&1 || true
 	echo "Invoker bridge guard, the whole run: $(( ($(date +%s%N) - started) / 1000000 )) ms" >> invoker-bridges.txt
 	cat invoker-bridges.txt
 }

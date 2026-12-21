@@ -47,7 +47,7 @@ public final class MixinCompat {
 	private static final Version BEFORE_FIX_RELEASES = parse("0.5.3");
 	private static final Version LAST_FIX_RELEASE = parse("0.5.5");
 	/**
-	 * What SpongePowered's own Mixin releases take, from their sources (Forge 47 runs 0.8.5, Forge 61 to 66 run 0.8.7):
+	 * What SpongePowered's own Mixin releases take, from their sources (Forge 47 runs 0.8.5, Forge 61 to 67 run 0.8.7):
 	 * the last compatibility level ({@code JAVA_n}) of their CompatibilityLevel enums (LEVEL-1), whether they apply
 	 * injectors in interface mixins (INTERFACE-1), which came with 0.8.6, where they take an {@code @Inject} into a
 	 * constructor (CTOR-2: {@code Injector.checkTargetForNode}, with {@code InjectionPointData}'s {@code unsafe} from 0.8.6),
@@ -257,7 +257,7 @@ public final class MixinCompat {
 	/**
 	 * Whether the running Mixin gives a config a mod adds by its name alone ({@code Mixins.addConfiguration(String)}) no
 	 * environment, which stops the game as Mixin reads the config (LOADER-6): SpongePowered's 0.8.6 and 0.8.7, which
-	 * Forge 52 and 61 to 66 run. Its 0.8.5 and Fabric's Mixin give the default environment. False for a version not
+	 * Forge 52 and 61 to 67 run. Its 0.8.5 and Fabric's Mixin give the default environment. False for a version not
 	 * known here.
 	 */
 	public static boolean addedConfigsWithoutEnvironment(String runtimeMixinVersion) {
