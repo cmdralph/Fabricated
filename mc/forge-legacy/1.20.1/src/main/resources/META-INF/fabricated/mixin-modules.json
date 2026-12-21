@@ -22,7 +22,7 @@
     "FabricRegistryBuilderRootMixin": [],
     "FluidTypeMixin": [],
     "ForgeGuiHudSeamsMixin": [],
-    "ForgeHooksChatDecoratorMixin": [],
+    "ForgeHooksChatDecoratorMixin": ["fabric-message-api-v1"],
     "ForgeRegistryEntryAddedMixin": ["fabric-registry-sync-v0"],
     "ForgeRegistryRekeyMixin": [],
     "GameDataFreezeMixin": [],

@@ -32,6 +32,7 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.ServerChatEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.fml.ModList;
 
 /**
@@ -142,10 +143,11 @@ final class TestPlatform {
 
 	/**
 	 * Listens to the platform's chat event for ordinary chat: the handler gets the player and the message and answers the
-	 * message the platform goes on with, or null to cancel the event.
+	 * message the platform goes on with, or null to cancel the event. It listens first, so that the message is the one the
+	 * player sent with Forgified Fabric API too, which decorates it as a listener of the same event.
 	 */
 	static void onChat(BiFunction<ServerPlayer, Component, Component> handler) {
-		MinecraftForge.EVENT_BUS.addListener((ServerChatEvent event) -> {
+		MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (ServerChatEvent event) -> {
 			Component message = handler.apply(event.getPlayer(), event.getMessage());
 			if (message == null) {
 				event.setCanceled(true);

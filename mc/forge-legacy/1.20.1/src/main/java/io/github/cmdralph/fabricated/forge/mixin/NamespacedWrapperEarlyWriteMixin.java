@@ -22,6 +22,11 @@ import net.minecraftforge.registries.ForgeRegistry;
  * have run, a write to a locked registry opens it for that one write and leaves it as it was. Forge's own snapshot after
  * its registration events ({@code GameData.freezeData}) takes the entry with the rest.
  *
+ * <p>A block or an item takes an intrusive holder in its constructor, which the wrapper refuses once the registries are
+ * frozen, by a flag of its own beside the lock: the holder is let through the same way. Fabric API's registry sync holds
+ * the bootstrap's freeze back until the server or the client starts; without it, or with Forgified Fabric API's in its
+ * place, the registries are frozen from the bootstrap until Forge's registration.
+ *
  * <p>Forge's jar is in SRG's names at run time: the target is the SRG name of {@code registerMapping}, as in
  * {@link NamespacedWrapperEntryAddedMixin}, and nothing in this mixin is remapped.
  */
@@ -29,6 +34,9 @@ import net.minecraftforge.registries.ForgeRegistry;
 abstract class NamespacedWrapperEarlyWriteMixin<T> {
 	@Shadow
 	boolean locked;
+
+	@Shadow
+	private boolean frozen;
 
 	@Shadow
 	@Final
@@ -46,6 +54,17 @@ abstract class NamespacedWrapperEarlyWriteMixin<T> {
 		} finally {
 			if (frozen) delegate.freeze();
 			locked = true;
+		}
+	}
+
+	@WrapMethod(method = "m_203693_(Ljava/lang/Object;)Lnet/minecraft/core/Holder$Reference;")
+	private Holder.Reference<T> fabricated$openForEarlyHolder(T value, Operation<Holder.Reference<T>> createIntrusiveHolder) {
+		if (!frozen || !MainEntrypoints.pending()) return createIntrusiveHolder.call(value);
+		frozen = false;
+		try {
+			return createIntrusiveHolder.call(value);
+		} finally {
+			frozen = true;
 		}
 	}
 }
