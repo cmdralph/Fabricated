@@ -97,13 +97,13 @@ install_runtime_test() {
 	}
 }
 
-# client_jvm_args: the game's own options on a client, for HeadlessMC's --jvm. The double quotes are part of the argument:
-# HeadlessMC joins its arguments with spaces and splits the result itself, so without them only the first option reached the
-# game. SMOKE_CLOSE_SCREENS=1 (ci/runs.tsv's corpus clients) has mc-runtime-test close whatever screen is open once the
-# player is in the world, where it otherwise waits until none is: a mod's screen asking the player to choose (Origins'
-# ChooseOriginScreen) never closes, and the run ended at its time limit saying nothing of what loaded (CORPUS-66). It still
-# waits for the player's chunk and ticks. A client that never has a player in a world, as a disconnected one, has nothing
-# closed, and vanilla's error screen still stops the game.
+# client_jvm_args: the game's own options on a client, for HeadlessMC's --jvm. The double quotes are part of the
+# argument: HeadlessMC joins its arguments with spaces and splits the result itself, so without them only the first
+# option reached the game. SMOKE_CLOSE_SCREENS=1 (ci/runs.tsv's corpus clients) has mc-runtime-test close whatever
+# screen is open once the player is in the world, where it otherwise waits until none is: a mod's screen asking the
+# player to choose (Origins' ChooseOriginScreen) never closes, and the run ended at its time limit saying nothing of
+# what loaded (CORPUS-66). It still waits for the player's chunk and ticks. A client that never has a player in a world,
+# as a disconnected one, has nothing closed, and vanilla's error screen still stops the game.
 client_jvm_args() {
 	echo "\"-Djava.awt.headless=true -DMcRuntimeGameTest=false${SMOKE_CLOSE_SCREENS:+ -DMcRuntimeGameTestCloseAnyScreen=true}\""
 }
@@ -352,12 +352,11 @@ dump_java_threads() {
 }
 
 # outside_view <pid> <file>: what can be seen of a Java process without its JVM's help, added to <file>: its state, its
-# signal masks and each thread's from /proc, then the stacks jhsdb reads out of its memory, native frames included (plain
-# jstack where that fails), with the jhsdb of the JDK it runs on. Each step is bounded, all by dump_java_threads's
-# dump_deadline. As root where sudo asks for no password: Yama lets only an ancestor trace a process or read its threads'
+# signal masks and each thread's from /proc, then the stacks jhsdb reads out of its memory, the Java frames and then the
+# native ones, with the jhsdb of the JDK it runs on. Each step is bounded, all by dump_java_threads's dump_deadline. As root where sudo asks for no password: Yama lets only an ancestor trace a process or read its threads'
 # system calls.
 outside_view() {
-	local pid="$1" file="$2" proc="${PROC_ROOT:-/proc}" sudo_ok='' jhsdb seen
+	local pid="$1" file="$2" proc="${PROC_ROOT:-/proc}" sudo_ok='' jhsdb
 	echo "Java process $pid printed no thread dump of its own after SIGQUIT; it is looked at from outside" | tee -a "$file"
 	if timeout -s KILL 2 sudo -n true > /dev/null 2>&1; then sudo_ok=1; fi
 	look "$file" "/proc/$pid: its state and signals, then each thread's id, name, state, wchan and system call" 5 \
@@ -368,12 +367,10 @@ outside_view() {
 		echo "-- no jhsdb beside the java process $pid runs ($jhsdb)" >> "$file"
 		return
 	fi
-	# --mixed marks each thread it prints with a line of dashes, and can end well having printed none.
-	seen=$(grep -c '^--------' "$file" || true)
-	if ! look "$file" "jhsdb jstack --mixed --pid $pid" 15 "$jhsdb" jstack --mixed --pid "$pid" ||
-		[ "$(grep -c '^--------' "$file" || true)" = "$seen" ]; then
-		look "$file" "jhsdb jstack --pid $pid" 8 "$jhsdb" jstack --pid "$pid" || true
-	fi
+	# The Java stacks first: with --mixed jhsdb adds the native frames, but loses most Java ones where it can't unwind a
+	# library without symbols, as an Ubuntu runner's libc.
+	look "$file" "jhsdb jstack --pid $pid" 15 "$jhsdb" jstack --pid "$pid" || true
+	look "$file" "jhsdb jstack --mixed --pid $pid" 15 "$jhsdb" jstack --mixed --pid "$pid" || true
 }
 
 # look <file> <title> <seconds> <command...>: the command's output under its title, added to <file>; stopped after that

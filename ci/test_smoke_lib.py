@@ -662,9 +662,10 @@ class ThreadDumpTest(unittest.TestCase):
             self.assertIn(line, outside)
         self.assertNotIn("VmRSS", outside)
         self.assertLess(outside.index("SigCgt"), outside.index("native frames"), "what the kernel says comes first")
-        self.assertEqual(self.read("jdk/bin/calls").splitlines(), [f"jstack --mixed --pid {GAME}"])
+        self.assertEqual(self.read("jdk/bin/calls").splitlines(), [f"jstack --pid {GAME}", f"jstack --mixed --pid {GAME}"],
+                         "--mixed loses Java frames, so it only adds to the plain stacks")
         # As root, with a limit of its own.
-        self.assertIn(f"timeout -s KILL 15 {self.dir / 'jdk' / 'bin' / 'jhsdb'} jstack --mixed", self.read("bin/sudo-calls"))
+        self.assertIn(f"timeout -s KILL 15 {self.dir / 'jdk' / 'bin' / 'jhsdb'} jstack --pid", self.read("bin/sudo-calls"))
 
     def test_without_a_sudo_that_asks_for_no_password_the_tools_run_as_they_are(self):
         self.command("sudo", NO_SUDO)
@@ -679,15 +680,13 @@ class ThreadDumpTest(unittest.TestCase):
         self.dump()
         self.assertIn("VM Thread | D (disk sleep) | futex_wait_queue | ?", self.read("thread-dump-outside.txt"))
 
-    def test_plain_jstack_follows_a_mixed_one_that_fails(self):
+    def test_the_native_frames_are_read_even_where_the_java_ones_fail(self):
         self.client()
-        for mixed in ('exit 1', 'echo "Error attaching"; exit 0'):
-            (self.dir / "jdk" / "bin" / "calls").unlink(missing_ok=True)
-            self.jhsdb(f'#!/usr/bin/env bash\necho "$*" >> "$(dirname "$0")/calls"\n'
-                       f'if [ "$2" = --mixed ]; then {mixed}; fi\necho "plain stacks"\n')
-            self.dump()
-            self.assertEqual(self.read("jdk/bin/calls").splitlines(), [f"jstack --mixed --pid {GAME}", f"jstack --pid {GAME}"], mixed)
-            self.assertIn("plain stacks", self.read("thread-dump-outside.txt"))
+        self.jhsdb('#!/usr/bin/env bash\nif [ "$2" != --mixed ]; then exit 1; fi\necho "native frames of the game"\n')
+        self.dump()
+        outside = self.read("thread-dump-outside.txt")
+        self.assertRegex(outside, rf"jhsdb jstack --pid {GAME}: failed or stopped")
+        self.assertIn("native frames of the game", outside)
 
     def test_a_tool_that_hangs_is_cut_off(self):
         self.client()
@@ -695,8 +694,8 @@ class ThreadDumpTest(unittest.TestCase):
         self.dump("DUMP_SECONDS=5")
         self.assertLess(self.seconds, 20)
         outside = self.read("thread-dump-outside.txt")
-        self.assertRegex(outside, rf"jhsdb jstack --mixed --pid {GAME}: failed or stopped after at most \d s")
-        self.assertIn(f"jhsdb jstack --pid {GAME}: not run, no time left", outside)
+        self.assertRegex(outside, rf"jhsdb jstack --pid {GAME}: failed or stopped after at most \d s")
+        self.assertIn(f"jhsdb jstack --mixed --pid {GAME}: not run, no time left", outside)
 
     def test_a_proc_file_that_never_answers_leaves_time_for_the_stacks(self):
         task = self.client()
