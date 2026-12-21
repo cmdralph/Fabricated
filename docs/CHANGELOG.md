@@ -3,6 +3,36 @@
 What changed, and how it was verified, newest first. What is open and what comes next is in
 [`roadmap.md`](roadmap.md); this file is the history.
 
+## 2026-12-21: WorldWeaver on NeoForge, chat decorators, payload sizes, old library copies and older NeoForge builds (REG-15, CHAT-1, NET-17, CACHE-5, CI-20, MIXEXT-5, LOOT-6, LOADER-8)
+
+- **REG-15** (P0 with WorldWeaver 26.302 on 26.3, so with BetterEnd and BetterNether), fixed on every NeoForge version: a
+  Fabric mod that builds a block or an item before NeoForge's registration events no longer stops the game with
+  "Registry is already frozen". Fabricated opened a frozen registry for an early registration (REG-3), but not for the
+  holder a block takes in its constructor. Forge's half is open (`roadmap.md`).
+- **CHAT-1** (P2), fixed on every NeoForge version: Fabric API's `ServerMessageDecoratorEvent` runs for ordinary chat, as
+  on Fabric, and not for `/say`, `/msg` and the like alone. It runs after NeoForge's own chat event, on the message that
+  leaves, and not for a message the event cancelled. Forge's half is open.
+- **NET-17** (P3), fixed on NeoForge 1.21.11 to 26.4: the largest size a mod gives `PayloadTypeRegistry.registerLarge` is
+  enforced by Fabric's rule. A larger payload closes the connection before the mod's codec reads it, whole or in
+  NeoForge's parts, and a negative size is refused at registration. NeoForge still joins the parts up to its own limit
+  first.
+- **CACHE-5** (P3), fixed on NeoForge 1.21.11 and 26.x: the copy of a jar left without Fabric Loader's API (Forgified
+  Fabric API's nested loader, up to 64 MiB) is kept in the translation cache and deleted once no launch has used it for
+  `cache.maxUnusedLaunches` launches; nothing deleted it before. The older `.fabricated/loader-api` folder goes too.
+- **MIXEXT-5, LOOT-6** (P0), fixed: with a Fabric mod, the game stopped on NeoForge 26.1.2 before 26.1.2.114 and on 26.3
+  before 26.3.0.92, in v0.6.0-beta.4 too. One of Fabricated's hooks had a form older MixinExtras releases can't read, and
+  its loot bridge asked unnamed loot tables for their names.
+- **LOADER-8** (P1): the jars ask for NeoForge 26.1.2.95, 26.2.0.49-beta and 26.3.0.24-beta or later, the first builds the
+  test mods' server starts on. On an older one NeoForge now names the version to install, where the game stopped.
+- **CI-20** (CI only): `server-alone` starts Fabricated as the only mod on every NeoForge version, and `server-oldest`
+  (extended, informational) runs the test mods on the oldest NeoForge build the jar accepts. `ci/smoke.sh` runs on
+  macOS's bash 3.2. The first runs on old builds found the three above and **LOOT-5** (open): a Fabric mod using the loot
+  API stops NeoForge 21.1.1 to 21.1.185.
+- **Verified** (local runs, 2026-12-21): the runs `server`, `server-fapi`, `server-standins` and `server-alone` on all six
+  NeoForge versions, with no check failing; `server-oldest` on each, which passes but on 1.21.1 (LOOT-5); and the shared
+  modules' 954 unit tests. Not run: clients, Forge, and
+  WorldWeaver itself.
+
 ## 2026-12-18: the v0.6.0-beta.4 release notes cover what landed since 2026-11-19
 
 - `docs/releases/v0.6.0-beta.4.md` adds NeoForge 26.4 (beta), Fabric API 0.169.4 on NeoForge 26.3, and CORPUS-132,

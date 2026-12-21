@@ -419,7 +419,8 @@ Loader*):
   own, reads any jar but a Fabricated build that has `net/fabricmc/loader/` or `net/fabricmc/api/` without them and
   without the service files naming their classes (`FabricLoaderApiCopies`). On FML 4 the jar's contents are filtered;
   FML 10 and later load plugin libraries with a plain class loader, which can't filter, so they get a copy of the jar
-  without those files under `.fabricated/loader-api/<sha-256>/`, of the same type.
+  without those files, of the same type, which the translation cache keeps (`libs/<sha-256>/<file name>`, §11: its
+  module's name may come from the file name).
 
 ---
 
@@ -543,7 +544,8 @@ versions is decided at compile time by which source folders it compiles, plus tw
 * **Entry:** `entries/<modid>-<first 40 hex of the key>/` holds `<modid>-overlay.jar` (the generated files of step 5e, with rewritten mixin classes and configs), `<modid>.jar` (the remapped jar, on 1.21.1 and 1.21.11; 26.x uses the original jar + overlay with no copy; named after the mod, as FML's logs name a mod file by its first jar) and `entry.json` (each file's SHA-256, the input hash, versions, side, timings, AT lines, pre-flight findings, notes, and the installed classes pre-flight read, with their fingerprints). Nested jars are stored once as `nested/<sha256>.jar`. Fabricated's in-game mod is an entry too, `entries/fabricated-<first 40 hex of its SHA-256>/fabricated.jar`, so NeoForge's lists (a crash report's mod list) name it. Derived data (1.21.11's composed mapping table, linkage results) goes to `blobs/`, each file starting with its content's SHA-256.
 * **Integrity:** with `cache.verifyIntegrity` (on by default) each file of an entry is checked against `entry.json` before use, and a blob against its leading hash. A mismatch means it is deleted and rebuilt, and the report notes it. An entry is written to `tmp/` and moved into place atomically.
 * **Skip work:** an unchanged mod costs a lookup and hash checks. File hashes are memoised in `index.json` by path, with the size, modification time and, where the file system has them, change time and file key, and re-hashed when any changes. An entry is translated again when an installed class its pre-flight read has changed.
-* **GC:** entries, nested jars and blobs unused for `cache.maxUnusedLaunches` launches (default 5) are deleted; `index.json` records each one's last use.
+* **Libraries:** `libs/<sha-256>/<file name>` holds the copies of jars left without Fabric Loader's API (§6). FML reads those jars before the pipeline has its cache, so `TranslationCache.storeLibrary` is static, with the same checks for links in the path, and the launch tells its cache which copies it used before cleanup (CACHE-5).
+* **GC:** entries, nested jars, blobs and libraries unused for `cache.maxUnusedLaunches` launches (default 5) are deleted; `index.json` records each one's last use. One that can't be deleted (a jar in use on Windows) is tried again next launch.
 
 ## 12. Configuration (`config/fabricated.json`)
 
