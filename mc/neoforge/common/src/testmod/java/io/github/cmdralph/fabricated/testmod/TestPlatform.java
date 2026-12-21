@@ -40,9 +40,15 @@ import net.neoforged.neoforge.registries.RegistryBuilder;
 final class TestPlatform {
 	/**
 	 * Whether the early registry writes ({@link TestMod#earlyRegistryWrites}) also build and register a block and an item
-	 * (REG-15). The Forge platforms leave it out until their half is shown to hold them.
+	 * (REG-15). Forge 43 and 47 leave it out: their half isn't shown to hold them yet.
 	 */
 	static final boolean EARLY_CONTENT = true;
+
+	/**
+	 * Whether a payload over its type's size ({@code registerLarge}) is refused however it arrives (NET-17): yes, as
+	 * Fabricated's own networking module checks every payload it decodes. Fabric API's checks those it joins from parts.
+	 */
+	static final boolean REFUSES_WHOLE_OVER_SIZE = true;
 
 	private TestPlatform() {
 	}

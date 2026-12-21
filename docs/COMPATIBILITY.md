@@ -16,7 +16,7 @@ run.
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Loader build CI pins | 21.1.265 | 21.11.45 | 26.1.2.116 | 26.2.0.90 | 26.3.0.95 | 26.4.0.34-beta 25 | 43.5.2 | 47.4.28 | 52.1.21 | 61.2.4 | 64.1.5 | 65.1.5 | 66.1.0 | 67.0.6 28 |
 | Fabric API CI pins | 0.116.17 | 0.141.6 | 0.155.3 | 0.161.0 | 0.169.4 | 0.169.4 | 0.77.0 | 0.92.12 | 0.116.17 | 0.141.6 | 0.155.3 | 0.161.0 | 0.169.4 28 | 0.169.4 |
-| Loader versions the jar requires (its `mods.toml`) | `[21.1,21.2)` | `[21.11,21.12)` | `[26.1.2.95,26.1.3)` | `[26.2.0.49-beta,26.3)` | `[26.3.0.24-beta,26.4)` | `[26.4.0.32-beta,26.5)` | `[43,)` | `[47,)` | `[52,)` | `[61,)` | `[64,)` | `[65,)` | `[66,)` | `[67.0.3,)` |
+| Loader versions the jar requires (its `mods.toml`) | `[21.1.186,21.2)` | `[21.11,21.12)` | `[26.1.2.95,26.1.3)` | `[26.2.0.49-beta,26.3)` | `[26.3.0.24-beta,26.4)` | `[26.4.0.32-beta,26.5)` | `[43,)` | `[47,)` | `[52,)` | `[61,)` | `[64,)` | `[65,)` | `[66,)` | `[67.0.3,)` |
 | Minecraft versions the jar requires | `[1.21.1,1.21.2)` | `[1.21.11,1.21.12)` | `[26.1,26.2)` | `[26.2,26.3)` | `[26.3,26.4)` | `[26.4,26.5)` | `[1.19.2,1.19.3)` | `[1.20.1,1.20.2)` | `[1.21.1,1.21.2)` | `[1.21.11,1.21.12)` | `[26.1,26.2)` | `[26.2,26.3)` | `[26.3,26.4)` | `[26.4,26.5)` |
 | Fabric mods' names | Intermediary, remapped | Intermediary, remapped | Mojang | Mojang | Mojang | Mojang | Intermediary, remapped to SRG | Intermediary, remapped to SRG | Intermediary, remapped | Intermediary, remapped | Mojang | Mojang | Mojang | Mojang |
 | **Loading** | | | | | | | | | | | | | | |
@@ -2774,9 +2774,8 @@ instead.
 
 - **Item API.** On Forge 61 to 67, `allowContinuingBlockBreaking` as the stack changes while mining (client), where
   Forge asks its own hook.
-- **Message API.** `ServerMessageDecoratorEvent` doesn't run for ordinary chat, only for `/say`, `/msg` and the like
-  (Forge 52 to 67, and the same on Forge 43 and 47): Forge asks its own hook in the server's chat decorator's place
-  (CHAT-1).
+- **Message API.** On Forge 43 and 47, `ServerMessageDecoratorEvent` doesn't run for ordinary chat, only for `/say`,
+  `/msg` and the like: Forge asks its own hook in the server's chat decorator's place (CHAT-1).
 - **Content registries.** On Forge 64 to 66, an `EntityFluidInteractionRegistry` behaviour: entities swim, travel,
   sprint and float a boat in a fluid as its Forge fluid type lets them, which for a Fabric fluid is Fabricated's,
   treating it as water when it is tagged `minecraft:water` and as air otherwise. Forge 67's differ (*Minecraft 26.4 on

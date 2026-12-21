@@ -23,7 +23,7 @@
 </p>
 
 > [!WARNING]
-> **Beta (v0.6.0-beta.4).** Nearly every Fabric API module loads, and every platform and version is held to the same
+> **Beta (v0.6.0-beta.5).** Nearly every Fabric API module loads, and every platform and version is held to the same
 > bar in CI, but Fabric mods that patch code NeoForge changed can still lose that hook, or be disabled before they run.
 > Back up your worlds, and read [What works today](#what-works-today) before relying on it.
 
@@ -449,7 +449,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). In short:
 
 ```bash
 ./gradlew -Pfabricated.coreOnly=true build          # unit tests, no Minecraft needed
-./gradlew :mc:neoforge-26.2:fabricatedJar :mc:neoforge-26.2:testmods   # build/libs/fabricated-neoforge-0.6.0-beta.4+mc26.2.jar
+./gradlew :mc:neoforge-26.2:fabricatedJar :mc:neoforge-26.2:testmods   # build/libs/fabricated-neoforge-0.6.0-beta.5+mc26.2.jar
 ```
 
 ### Documentation
