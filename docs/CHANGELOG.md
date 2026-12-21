@@ -3,6 +3,25 @@
 What changed, and how it was verified, newest first. What is open and what comes next is in
 [`roadmap.md`](roadmap.md); this file is the history.
 
+## 2026-12-21: chat decorators and early registration on Forge 1.19.2 and 1.20.1 (CHAT-1, REG-15)
+
+- **CHAT-1** (P2), fixed on Forge 43 and 47, so on every version: Fabric API's `ServerMessageDecoratorEvent` runs for
+  ordinary chat, after Forge's own chat event and on the message it leaves, and not for a message the event cancelled.
+- **REG-15** (P0), fixed on Forge 47 for a Fabric mod that registers a block or an item from `RegistryDataLoader`'s class
+  initializer, as WorldWeaver does on 26.3: "Can not register to a locked registry" stopped the game. Forge 52 to 67
+  need no fix there. What is open on Forge is in `roadmap.md`.
+- **Forge 43** reports a stop only for the resource reload failure the client stops on (`MinecraftReloadFailureMixin`,
+  CORPUS-129), not for one the game recovers from. Read in Forge's code; it hasn't run on a client.
+- **FLUID-7's check** of a fish in a water-tagged Fabric fluid, and of the game's own water checks, runs on Forge 43 and 47
+  too, and `chat-decorator` checks that a Fabric decorator runs on the server's thread.
+- **HANG-2**, seen once in CI on NeoForge 1.21.1, is in `roadmap.md`: a client that never finished leaving its world.
+- **CI's script tests** run on the platform branches again: those of `ci/smoke.sh` needed NeoForge's adapter, which only
+  `main` has, and stopped there. The three that check the adapter itself are left out where it isn't.
+- **Verified** (local runs, 2026-12-21): the runs `server` and `server-standins` on Forge 1.19.2 and 1.20.1, and `server`
+  and `server-fapi`, whose Fabric API the decorator needs, on NeoForge 1.21.1 and 26.4, with no check failing. Without
+  the fixes `chat-decorator` failed on both Forge versions and `early-content` on 1.20.1; with FLUID-7's mixin taken out,
+  `fluid-types` fails there too. Not run: clients, 1.19.2's chat preview.
+
 ## 2026-12-21: chat decorators on Forge 52 to 67 (CHAT-1)
 
 - **CHAT-1** (P2), fixed on Forge 52 to 67 as on NeoForge: Fabric API's `ServerMessageDecoratorEvent` runs for ordinary
