@@ -9,6 +9,7 @@
     "ServerCommonPacketListenerDisconnectMixin",
     "MinecraftServerMixin",
     "PlayerListViewMixin",
+    "ServerChatDecoratorMixin",
     "ReloadableServerResourcesTagsLoadedMixin",
     "ChunkGeneratorFeaturesMixin",
     "CrashReportMixin",

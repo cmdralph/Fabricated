@@ -82,6 +82,7 @@
     "ResourceManagerRegistryLoadTaskMixin": ["fabric-item-api-v1"],
     "ResourceMixin": ["fabric-resource-loader-v1", "fabric-resource-loader-v0"],
     "ResourcePackLoaderMixin": [],
+    "ServerChatDecoratorMixin": [],
     "ServerCommonPacketListenerDisconnectMixin": ["fabric-networking-api-v1"],
     "ServerCommonPacketListenerImplMixin": ["fabric-networking-api-v1"],
     "ServerConfigurationPacketListenerImplMixin": ["fabric-networking-api-v1"],
