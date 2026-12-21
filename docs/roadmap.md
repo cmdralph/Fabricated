@@ -66,6 +66,9 @@ In this order:
    - the documents checked against the branch layout and Minecraft 1.19.2.
 5. **v0.6.0-beta.4**, the release of 2 to 4, with Minecraft 1.19.2's first jar. What it contains is in its
    [release notes](releases/v0.6.0-beta.4.md) and in [`CHANGELOG.md`](CHANGELOG.md).
+6. **v0.6.0-beta.5**, fixes for v0.6.0-beta.4 (crashes on older NeoForge builds and with blocks built early, chat
+   decorators) and the first jar for Minecraft 26.4 on Forge. What it contains is in its
+   [release notes](releases/v0.6.0-beta.5.md) and in [`CHANGELOG.md`](CHANGELOG.md).
 
 What a beta release must hold, and how a release is cut, is in
 [`CONTRIBUTING.md`](../CONTRIBUTING.md#releasing).
