@@ -3,6 +3,20 @@
 What changed, and how it was verified, newest first. What is open and what comes next is in
 [`roadmap.md`](roadmap.md); this file is the history.
 
+## 2026-12-21: PolyPlus 2.7.11 joins a world on NeoForge (NET-18)
+
+- **NET-18** (P0), fixed on every NeoForge version: PolyPlus 2.7.11, released the same day, stopped the game as it
+  joined a world. It sends Fabric API's own `RegistrationPayload` to announce its channels, a class Fabricated's
+  networking module didn't have. It has it now, and sends it as NeoForge's register packet.
+- **PROVIDER-24** (tests): both checks of payload sizes (NET-17) know that Forgified Fabric API keeps a size and never
+  reads it, so `client-ffapi` no longer fails on 26.1.2 and 26.2 for it.
+- **CORPUS-131** (tests, open): the advanced corpus run on Forge 1.19.2 no longer asks for vanilla's debug lines, which
+  never reached its log; the Forge test mod logs why a connection closes instead.
+- **NET-19** and **NET-20** opened: channels announced after the join, and a register packet a mod constructs itself.
+- **Found** by the v0.6.0-beta.5 release's dry run, whose `client-polyfrost` runs take the newest PolyPlus.
+- **Verified** (local runs, 2026-12-21): the servers on all six NeoForge versions; on 26.3 `registration-payload` fails
+  with the packet left as the mod made it. PolyPlus itself and Forgified Fabric API's client run in extended CI alone.
+
 ## 2026-12-21: chat and early blocks beside Forgified Fabric API on Forge 1.20.1 (CHAT-1, REG-15)
 
 CI's run with Forgified Fabric API found two faults in the entry below before it was merged into `forge-legacy`.

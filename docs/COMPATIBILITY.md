@@ -573,6 +573,7 @@ sync payloads' does, sent no data the second time; vanilla's encoder now writes 
 | Global and per-connection receivers, `PacketContext` (26.x API) | payload handlers, dispatched by connection |
 | `canSend` / `getSendable` | NeoForge's channel negotiation (`hasChannel`) |
 | `ServerPlayConnectionEvents`, channel `REGISTER` events | `PlayerLoggedIn/OutEvent` |
+| A register or unregister packet a mod sends itself (`RegistrationPayload`) | `MinecraftRegisterPayload`, `MinecraftUnregisterPayload` (NET-18) |
 | `ServerConfigurationConnectionEvents.BEFORE_CONFIGURE/CONFIGURE`, `addTask`, `completeTask` | `RegisterConfigurationTasksEvent`, `finishCurrentTask` |
 | `EntityTrackingEvents` | `PlayerEvent.StartTracking/StopTracking` |
 | `ServerPlayNetworking.reconfigure` | vanilla `switchToConfig()` |
@@ -585,7 +586,8 @@ configuration phase instead (Fabric's own recommendation since 1.20.2).
 **The largest size given to `registerLarge`** (1.21.11 and later) is enforced as a payload is decoded, by Fabric's rule:
 a larger one closes the connection before the mod's codec reads it. Unlike on Fabric, NeoForge has joined the payload's
 parts by then, up to its own limit (`splitPacketMaxSizeLimitMb`), and a payload a mod sends over its own size is sent. A
-type registered without a size has NeoForge's limit alone, where Fabric takes no more than one packet (NET-17).
+type registered without a size has NeoForge's limit alone, where Fabric takes no more than one packet (NET-17). With
+Forgified Fabric API installed its own networking module is used, which keeps the size and doesn't enforce it (PROVIDER-24).
 
 Configuration-phase `DISCONNECT` events
 fire when a connection closes during configuration, from the configuration listener's `onDisconnect` on the server or

@@ -410,7 +410,7 @@ public final class TestMod implements ModInitializer, DedicatedServerModInitiali
 			LOGGER.info("FABRICATED-TEST {} OK", check);
 		} else if (providedByAnotherMod(module) && providersAnswers.keySet().containsAll(failed)) {
 			LOGGER.info("FABRICATED-TEST {} SKIPPED: {} is another mod's, which answers {} as its source reads: {} (PROVIDER-8, PROVIDER-10)", check, module, failed,
-					failed.stream().map(providersAnswers::get).collect(Collectors.joining("; ")));
+					failed.stream().map(providersAnswers::get).distinct().collect(Collectors.joining("; ")));
 		} else {
 			LOGGER.error("FABRICATED-TEST {} FAILED: {}", check, failed);
 		}

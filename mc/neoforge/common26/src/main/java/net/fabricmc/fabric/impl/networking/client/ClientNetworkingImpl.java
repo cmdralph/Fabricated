@@ -17,6 +17,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientConfigurationNetworkin
 import net.fabricmc.fabric.api.client.networking.v1.ClientLoginNetworking;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.impl.networking.GlobalReceiverRegistry;
+import net.fabricmc.fabric.impl.networking.RegistrationPayload;
 
 /** Fabricated implementation of Fabric's client-side networking state, driven by NeoForge's payload system. */
 public final class ClientNetworkingImpl {
@@ -57,7 +58,7 @@ public final class ClientNetworkingImpl {
 	}
 
 	public static Packet<ServerCommonPacketListener> createServerboundPacket(CustomPacketPayload payload) {
-		return new ServerboundCustomPayloadPacket(payload);
+		return new ServerboundCustomPayloadPacket(RegistrationPayload.toPlatform(payload));
 	}
 
 	/** Called by Fabricated when a configuration phase starts and ends on the client. */
