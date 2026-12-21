@@ -175,7 +175,8 @@ public final class KnownLimits {
 							Pattern.DOTALL),
 					HOTBAR_LAYERS),
 			// Apoli's, GlitchCore's and Puzzles Lib's hooks in vanilla's renderPlayerHealth (extractPlayerHealth), whose parts
-			// NeoForge draws as layers of its own, and GlitchCore's hooks keeping state with one there.
+			// NeoForge draws as layers of its own, and GlitchCore's hooks keeping state with one there. A hook moves into its
+			// layer's method where that can be proved (SPLIT-2, HUD-9); these are the lines of those left out.
 			Limit.ofMod(Set.of("NeoForge"), union(mixins("apoli.mixins.json", "io.github.apace100.apoli.mixin", "InGameHudMixin"),
 							mixins("glitchcore.fabric.mixins.json", "glitchcore.fabric.mixin.client", "MixinGui", "MixinHud"),
 							mixins("puzzleslib.fabric.mixins.json", "fuzs.puzzleslib.fabric.mixin.client", "GuiFabricMixin")),

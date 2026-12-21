@@ -58,9 +58,12 @@ final class ReplacedMethods extends PreflightPart {
 	private ClassNode decidedMixin;
 	private String decidedTarget;
 	private Set<String> decided;
+	/** Vanilla's methods the platform split into several, rather than replaced with one (HUD-9). */
+	private final SplitMethods split;
 
 	ReplacedMethods(PreflightClasses classes) {
 		super(classes);
+		this.split = new SplitMethods(classes);
 	}
 
 	/**
@@ -190,11 +193,13 @@ final class ReplacedMethods extends PreflightPart {
 	 * Points an {@code @Inject} at the start or the end of a method the platform replaced ({@link #replaced}), or at a call
 	 * or field access in it that the platform's method has in its place, at the platform's method, which runs once where
 	 * vanilla's did, at each of vanilla's calls. A handler taking vanilla's parameters gets them from a bridge taking the
-	 * platform's ({@link #derive}). Returns a description of the move, or nothing.
+	 * platform's ({@link #derive}). Where the platform split the method into several instead, a hook at an instruction
+	 * moves into the one that has it ({@link SplitMethods}). Returns a description of the move, or nothing.
 	 */
 	List<String> methodRepairs(ClassNode mixin, MethodNode handler, AnnotationNode injector, ClassNode target, Context ctx, List<MethodNode> bridges) {
 		Replaced replaced = replacedTarget(mixin, handler, injector, target, ctx);
 		List<Derived> derived = replaced == null ? null : bridged(handler, replaced);
+		if (replaced == null) return split.repairs(mixin, handler, injector, target, ctx);
 		if (derived == null || !moving(mixin, target, ctx).contains(handler.name + handler.desc)) return List.of();
 		if (!derived.isEmpty()) {
 			bridges.add(bridge(mixin.name, handler, injector, replaced.method(), derived, trailingShares(handler),
@@ -420,7 +425,7 @@ final class ReplacedMethods extends PreflightPart {
 	 * Whether an injector selects vanilla's method, or may: by its name, alone or with its descriptor (vanilla's first of
 	 * that name where it has several, whichever that is), by a pattern, or by a {@code @Desc}, which aren't read here.
 	 */
-	private static boolean mayBeInto(AnnotationNode injector, MethodNode vanilla, Context ctx) {
+	static boolean mayBeInto(AnnotationNode injector, MethodNode vanilla, Context ctx) {
 		if (Annotations.value(injector, "target") != null || !(Annotations.value(injector, "method") instanceof List<?> selectors)) return true;
 		for (Object selector : selectors) {
 			MemberRef ref = selector instanceof String raw ? MemberRef.parse(ctx.resolve(raw)) : null;
@@ -430,7 +435,7 @@ final class ReplacedMethods extends PreflightPart {
 	}
 
 	/** Whether every method an injector selects has its points (and it selects one). */
-	private static boolean appliesWhereItIs(AnnotationNode injector, ClassNode target, Context ctx) {
+	static boolean appliesWhereItIs(AnnotationNode injector, ClassNode target, Context ctx) {
 		List<MethodNode> methods = PreflightAsm.selectedMethods(injector, target, ctx);
 		List<AnnotationNode> ats = Annotations.list(Annotations.value(injector, "at"));
 		List<AnnotationNode> slices = Annotations.list(Annotations.value(injector, "slice"));
