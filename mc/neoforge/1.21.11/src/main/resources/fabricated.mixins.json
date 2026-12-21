@@ -61,6 +61,7 @@
     "VanillaNamespacePayloadMixin",
     "PayloadDecodeSkipMixin",
     "GenericPacketSplitterMeasureMixin",
+    "GenericPacketSplitterLimitMixin",
     "PacketEncoderMeasuredMixin",
     "NetworkRegistryMixin",
     "MenuProviderMixin",

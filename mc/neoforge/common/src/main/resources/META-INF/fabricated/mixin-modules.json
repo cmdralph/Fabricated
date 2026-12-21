@@ -35,6 +35,7 @@
     "FluidTypeMixin": [],
     "GameDataFreezeMixin": [],
     "GenericPacketSplitterContextMixin": ["fabric-networking-api-v1"],
+    "GenericPacketSplitterLimitMixin": ["fabric-networking-api-v1"],
     "GenericPacketSplitterMeasureMixin": ["fabric-networking-api-v1"],
     "ItemDamageMixin": ["fabric-item-api-v1"],
     "ItemMixin": ["fabric-item-api-v1"],
