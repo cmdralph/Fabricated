@@ -188,14 +188,17 @@ public final class KnownLimits {
 					Pattern.compile("in render expects @At\\(\"INVOKE\", target=\"Lnet/minecraft/client/gui/(?:LayeredDraw;render|Gui;renderBossOverlay)\\("),
 					"NeoForge draws vanilla's HUD as layers of its own, in its own order, so hooks at vanilla's calls drawing it in Gui.render can't"
 							+ " apply; use the mod's NeoForge build (HUD-8)"),
-			// FancyMenu's condition on vanilla's drawing of the version string in TitleScreen.render, which NeoForge 21.1 draws
-			// as its branding lines, each through BrandingControl's callback.
-			Limit.ofMod(Set.of("NeoForge"), mixins("fancymenu.fabric.mixins.json", "de.keksuccino.fancymenu.mixin.mixins.fabric.client", "MixinFabricTitleScreen"),
-					Pattern.compile("^@WrapWithCondition in render expects @At\\(\"INVOKE\", target=\"Lnet/minecraft/client/gui/GuiGraphics;drawString\\("
-							+ "Lnet/minecraft/client/gui/Font;Ljava/lang/String;III\\)I\"\\)"),
-					"NeoForge 21.1 draws the title screen's version and branding lines itself, one at a time through its BrandingControl, where"
-							+ " vanilla draws one version string, so FancyMenu's condition on vanilla's drawing of it can't apply: the title screen"
-							+ " shows NeoForge's lines whatever FancyMenu's layout decides for vanilla's (SCREEN-3)"),
+			// FancyMenu's condition on vanilla's drawing of the version string in TitleScreen.render (26.x: extractRenderState,
+			// GuiGraphicsExtractor.text), which NeoForge and Forge draw as their branding lines, each through BrandingControl's
+			// callback; drawString answers an int up to 1.21.1. Forge 47's game names both methods by SRG's names.
+			Limit.ofMod(Set.of("NeoForge", "Forge"), mixins("fancymenu.fabric.mixins.json", "de.keksuccino.fancymenu.mixin.mixins.fabric.client",
+							"MixinFabricTitleScreen"),
+					Pattern.compile("^@WrapWithCondition in (?:render|m_88315_|extractRenderState) expects @At\\(\"INVOKE\", target=\"Lnet/minecraft/client/gui/"
+							+ "(?:GuiGraphics;(?:drawString|m_280488_)\\(Lnet/minecraft/client/gui/Font;Ljava/lang/String;III\\)[IV]"
+							+ "|GuiGraphicsExtractor;text\\(Lnet/minecraft/client/gui/Font;Ljava/lang/String;III\\)V)\"\\)"),
+					"NeoForge and Forge draw the title screen's version and branding lines themselves, one at a time through their BrandingControl,"
+							+ " where vanilla draws one version string, so FancyMenu's condition on vanilla's drawing of it can't apply: the title screen"
+							+ " shows the platform's lines whatever FancyMenu's layout decides for vanilla's (SCREEN-3)"),
 			// A hook of vanilla's playerWillDestroy call in the server's destroyBlock, which Forge makes from the block state's
 			// onDestroyedByPlayer once the tool is damaged, and Fabricated doesn't put back there: pre-flight's hint names the
 			// server's class (the client's method has the same name on Forge 52 on, and there the call goes back).
