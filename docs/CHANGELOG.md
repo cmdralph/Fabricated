@@ -3,6 +3,17 @@
 What changed, and how it was verified, newest first. What is open and what comes next is in
 [`roadmap.md`](roadmap.md); this file is the history.
 
+## 2026-12-21: Iris's particles on NeoForge 1.21.1, JEI's key binding reset on NeoForge 26.2 to 26.4 (IRIS-3, LAMBDA-15)
+
+- **IRIS-3** on NeoForge 1.21.1: where NeoForge leaves no place for Iris's translucent particle hook, its two other
+  particle phase hooks are left out with it, so particles are all drawn, once. Before, block breaking and translucent
+  particles would not have been drawn (read in the code, not seen in play). Iris loses its order of particles and its
+  translucent particle shader there.
+- **LAMBDA-15** on NeoForge 26.2 to 26.4: JEI's hook of the key binding screen's reset button applies. NeoForge adds a
+  lambda of its own before vanilla's, which it changes and gives the next number.
+- **Verified:** core's whole build; Iris-shaped and JEI-shaped mixins against the real classes of NeoForge 21.1.265 and
+  26.1.2 to 26.4 and vanilla's. No client has run with either yet.
+
 ## 2026-12-21: chat and early blocks beside Forgified Fabric API on Forge 1.20.1 (CHAT-1, REG-15)
 
 CI's run with Forgified Fabric API found two faults in the entry below before it was merged into `forge-legacy`.
