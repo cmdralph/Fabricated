@@ -15,11 +15,13 @@ import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.network.payload.MinecraftRegisterPayload;
 
 /**
  * The client's half of {@link ChannelAnnouncementTest} (NET-19): in the world, the integrated server announces a channel
  * and withdraws it, with a packet made of Fabric API's {@code RegistrationPayload} (NET-20), which reaches the client
- * without being written. Fabric's {@code canSend} and channel events answer for each, on the client's thread.
+ * without being written. Fabric's {@code canSend} and channel events answer for each, on the client's thread. The
+ * configuration before the world fired its REGISTER event too, for the server's {@code minecraft:register}.
  */
 final class ClientChannelAnnouncementTest {
 	private static final String MODULE = "fabric-networking-api-v1";
@@ -27,6 +29,8 @@ final class ClientChannelAnnouncementTest {
 	private static final int TIMEOUT_TICKS = 100;
 
 	private static final List<String> EVENTS = new ArrayList<>();
+	/** The configuration's events naming {@code minecraft:register}, which NeoForge's server sends as it starts one. */
+	private static final List<String> CONFIGURATION_EVENTS = new ArrayList<>();
 	/** 0 before the announcement, 1 until it arrives, 2 until the withdrawal does, 3 once reported. */
 	private static int step;
 	private static int waited;
@@ -37,6 +41,9 @@ final class ClientChannelAnnouncementTest {
 	static void register() {
 		ClientChannelEvents.register((registered, channels) -> {
 			if (channels.contains(CHANNEL)) EVENTS.add((registered ? "+" : "-") + (Minecraft.getInstance().isSameThread() ? "" : " off the client's thread"));
+		});
+		ClientChannelEvents.registerConfiguration(channels -> {
+			if (channels.contains(MinecraftRegisterPayload.ID)) CONFIGURATION_EVENTS.add(Minecraft.getInstance().isSameThread() ? "+" : "+ off the client's thread");
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(ClientChannelAnnouncementTest::tick);
 	}
@@ -71,8 +78,12 @@ final class ClientChannelAnnouncementTest {
 		});
 	}
 
-	private static void report(List<String> failed) {
+	private static void report(List<String> announcements) {
 		step = 3;
+		List<String> failed = new ArrayList<>(announcements);
+		if (CONFIGURATION_EVENTS.isEmpty() || !CONFIGURATION_EVENTS.stream().allMatch("+"::equals)) {
+			failed.add("the configuration's events naming minecraft:register: " + CONFIGURATION_EVENTS);
+		}
 		TestMod.report("client channel announcements", failed, MODULE, Map.of());
 	}
 }
