@@ -2754,13 +2754,13 @@ class PipelineTest {
 			assertTrue(listed.contains("\"TooltipMixin\"") && listed.contains("\"TooltipBoth\""), "the mixins stay listed: " + listed);
 			ClassNode both = new ClassNode();
 			new ClassReader(overlay.read("com/apple/mixin/TooltipBoth.class")).accept(both, 0);
-			assertEquals(List.of("fabricated$TooltipBoth$atHead", "fabricated$TooltipBoth$of"), both.methods.stream().map(m -> m.name).toList(),
+			assertEquals(List.of("fabricated$com_apple_mixin_TooltipBoth$atHead", "fabricated$com_apple_mixin_TooltipBoth$of"), both.methods.stream().map(m -> m.name).toList(),
 					"the injector at a call naming none is left out");
 			ClassNode mixin = new ClassNode();
 			new ClassReader(overlay.read("com/apple/mixin/TooltipMixin.class")).accept(mixin, 0);
 			assertEquals(List.of(), mixin.interfaces, "it no longer extends its target");
 			assertNull(mixin.signature);
-			MethodNode handler = mixin.methods.stream().filter(m -> m.name.equals("fabricated$TooltipMixin$onCreate")).findFirst().orElseThrow();
+			MethodNode handler = mixin.methods.stream().filter(m -> m.name.equals("fabricated$com_apple_mixin_TooltipMixin$onCreate")).findFirst().orElseThrow();
 			assertEquals(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC, handler.access);
 			assertNull(handler.visibleAnnotations == null ? null : Annotations.find(handler.visibleAnnotations, "Lorg/spongepowered/asm/mixin/injection/Inject;"));
 			AnnotationNode inject = Annotations.find(handler.invisibleAnnotations, "Lorg/spongepowered/asm/mixin/injection/Inject;");
