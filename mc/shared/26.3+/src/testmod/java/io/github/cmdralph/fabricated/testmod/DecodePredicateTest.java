@@ -32,7 +32,8 @@ import net.minecraft.resources.Identifier;
 /**
  * CI test mod part for {@code PayloadTypeRegistry.register} with a decode predicate (NET-16): the predicate is asked with
  * the receiving connection's context, a payload it refuses isn't decoded and leaves the connection open, and one it
- * allows arrives.
+ * allows arrives. A payload type registered with a size and a predicate (NET-17) is refused over its size before the predicate
+ * is asked, as upstream's packet merger refuses it before it decodes any of it, and is under it as a type with a predicate only is.
  */
 public final class DecodePredicateTest implements ModInitializer {
 	private static final String MODULE = "fabric-networking-api-v1";
@@ -42,6 +43,12 @@ public final class DecodePredicateTest implements ModInitializer {
 	/** The connections the predicate was asked for, and its answer. */
 	private static final List<Connection> ASKED = new ArrayList<>();
 	private static boolean allowed;
+	private static final CustomPacketPayload.Type<Big> LARGE_TYPE = new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath("fabricated_testmod", "decode_predicate_large"));
+	private static final int LARGE_LIMIT = 100_000;
+	/** The same for the type registered with a size: the predicate's questions, its answer, and the payloads decoded. */
+	private static int largeAsked;
+	private static boolean largeAllowed;
+	private static int largeDecoded;
 
 	private record Number(int value) implements CustomPacketPayload {
 		@Override
@@ -49,6 +56,22 @@ public final class DecodePredicateTest implements ModInitializer {
 			return TYPE;
 		}
 	}
+
+	private record Big(byte[] data) implements CustomPacketPayload {
+		@Override
+		public Type<Big> type() {
+			return LARGE_TYPE;
+		}
+	}
+
+	private static final StreamCodec<FriendlyByteBuf, Big> LARGE_CODEC = StreamCodec.of(
+			(buf, payload) -> buf.writeBytes(payload.data()),
+			buf -> {
+				largeDecoded++;
+				byte[] data = new byte[buf.readableBytes()];
+				buf.readBytes(data);
+				return new Big(data);
+			});
 
 	private static final StreamCodec<FriendlyByteBuf, Number> CODEC = StreamCodec.of(
 			(buf, payload) -> ByteBufCodecs.VAR_INT.encode(buf, payload.value()),
@@ -63,6 +86,10 @@ public final class DecodePredicateTest implements ModInitializer {
 		PayloadTypeRegistry.serverboundConfiguration().register(TYPE, CODEC, context -> {
 			ASKED.add(context.orElseThrow(PacketContext.CONNECTION));
 			return allowed;
+		});
+		PayloadTypeRegistry.serverboundConfiguration().registerLarge(LARGE_TYPE, LARGE_CODEC, LARGE_LIMIT, context -> {
+			largeAsked++;
+			return largeAllowed;
 		});
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> TestMod.report("payload decode predicate", check(), MODULE, Map.of()));
 	}
@@ -91,6 +118,7 @@ public final class DecodePredicateTest implements ModInitializer {
 			if (decoded != 1 || received.size() != 1 || !received.getFirst().payload().equals(new Number(2))) {
 				failed.add("an allowed payload doesn't arrive: " + received);
 			}
+			checkLarge(failed);
 		} catch (RuntimeException e) {
 			TestMod.LOGGER.error("FABRICATED-TEST payload decode predicate", e);
 			failed.add(e.toString());
@@ -98,6 +126,46 @@ public final class DecodePredicateTest implements ModInitializer {
 			channel.close();
 		}
 		return failed;
+	}
+
+	/**
+	 * What the type registered with a size and a predicate does: under its size, a payload the predicate allows arrives and one
+	 * it refuses is skipped, the connection open; over it, the payload is refused, the connection closed, before the
+	 * predicate is asked or the codec runs, whatever the predicate would answer.
+	 */
+	private static void checkLarge(List<String> failed) {
+		largeCase(failed, "a payload of the size the predicate allows", LargePayloadTest.largest(LARGE_TYPE, LARGE_LIMIT), true, 1, 1, true, true);
+		largeCase(failed, "a payload of the size the predicate refuses", LARGE_LIMIT, false, 1, 0, false, true);
+		largeCase(failed, "a payload over the size the predicate allows", LargePayloadTest.largest(LARGE_TYPE, LARGE_LIMIT) + 1, true, 0, 0, false, false);
+		largeCase(failed, "a payload over the size the predicate refuses", LargePayloadTest.largest(LARGE_TYPE, LARGE_LIMIT) + 1, false, 0, 0, false, false);
+	}
+
+	private static void largeCase(List<String> failed, String what, int size, boolean allow, int asked, int decoded, boolean arrives, boolean open) {
+		largeAsked = 0;
+		largeDecoded = 0;
+		largeAllowed = allow;
+		List<ServerboundCustomPayloadPacket> received = new ArrayList<>();
+		Connection connection = new Connection(PacketFlow.SERVERBOUND);
+		EmbeddedChannel channel = new EmbeddedChannel(new ChannelInitializer<>() {
+			@Override
+			protected void initChannel(Channel ch) {
+				ch.pipeline().addLast("decoder", new UnconfiguredPipelineHandler.Inbound()).addLast("packet_handler", connection);
+			}
+		});
+		try {
+			connection.setupInboundProtocol(ConfigurationProtocols.SERVERBOUND, listener(received));
+			ByteBuf bytes = Unpooled.buffer();
+			ConfigurationProtocols.SERVERBOUND.codec().encode(bytes, new ServerboundCustomPayloadPacket(new Big(new byte[size])));
+			channel.writeInbound(bytes);
+			if (largeAsked != asked) failed.add(what + ": the predicate is asked " + largeAsked + " time(s), not " + asked);
+			if (largeDecoded != decoded) failed.add(what + ": the codec decodes " + largeDecoded + " payload(s), not " + decoded);
+			if ((received.size() == 1) != arrives) failed.add(what + (arrives ? " doesn't arrive" : " arrives"));
+			if (channel.isOpen() != open) failed.add(what + (open ? " closes the connection" : " leaves the connection open"));
+		} catch (RuntimeException e) {
+			failed.add(what + ": " + e);
+		} finally {
+			channel.close();
+		}
 	}
 
 	/** A listener of the configuration phase that keeps the payloads it is handed, its other answers the interface's own. */

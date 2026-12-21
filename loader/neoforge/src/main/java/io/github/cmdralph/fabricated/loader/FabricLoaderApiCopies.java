@@ -2,8 +2,6 @@ package io.github.cmdralph.fabricated.loader;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -14,9 +12,8 @@ import java.util.concurrent.CopyOnWriteArraySet;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import io.github.cmdralph.fabricated.core.archive.AtomicFiles;
 import io.github.cmdralph.fabricated.core.archive.DeterministicJarWriter;
-import io.github.cmdralph.fabricated.core.archive.Hashing;
+import io.github.cmdralph.fabricated.core.cache.TranslationCache;
 import io.github.cmdralph.fabricated.core.resolve.ConflictingJars;
 
 /**
@@ -43,6 +40,8 @@ final class FabricLoaderApiCopies {
 	static final String SERVICES = "META-INF/services/";
 	/** What was left out of which jar, for the report; FML may read a nested jar more than once. */
 	private static final Set<String> NOTES = new CopyOnWriteArraySet<>();
+	/** The copies FML was handed this launch ({@link #store}), which {@link #keep} tells the cache to keep. */
+	private static final Set<Path> COPIES = new CopyOnWriteArraySet<>();
 
 	private FabricLoaderApiCopies() {
 	}
@@ -88,22 +87,28 @@ final class FabricLoaderApiCopies {
 	}
 
 	/**
-	 * Writes a jar of {@code files} under the game directory's {@code .fabricated/loader-api/<sha-256>/}, with the
-	 * original jar's file name (its module's name may come from it), unless it is there already. For an FML whose plugin
-	 * libraries load with a plain class loader, which can't leave files out: the copy loads as the original would have.
+	 * Writes a jar of {@code files} to the translation cache's {@code libs/<sha-256>/}, with the original jar's file name
+	 * (its module's name may come from it), unless it is there already ({@link TranslationCache#storeLibrary}, which
+	 * refuses a link in the path). For an FML whose plugin libraries load with a plain class loader, which can't leave
+	 * files out: the copy loads as the original would have.
 	 */
 	static Path store(Path gameDir, Path original, Map<String, byte[]> files) throws IOException {
 		ByteArrayOutputStream out = new ByteArrayOutputStream();
 		DeterministicJarWriter.write(out, files);
-		byte[] data = out.toByteArray();
-		Path dir = gameDir.toAbsolutePath().normalize().resolve(".fabricated").resolve("loader-api").resolve(Hashing.sha256(data));
 		String name = original.getFileName() == null ? "" : original.getFileName().toString();
-		Path target = dir.resolve(name.endsWith(".jar") && name.indexOf('/') < 0 && name.indexOf('\\') < 0 ? name : "library.jar");
-		if (!Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS) || !Hashing.sha256(target).equals(Hashing.sha256(data))) {
-			Files.createDirectories(dir);
-			AtomicFiles.writeAtomically(target, data, dir);
-		}
-		return target;
+		Path copy = TranslationCache.storeLibrary(gameDir, name.endsWith(".jar") && name.indexOf('/') < 0 && name.indexOf('\\') < 0 ? name : "library.jar", out.toByteArray());
+		COPIES.add(copy);
+		return copy;
+	}
+
+	/**
+	 * Tells the launch's cache which copies it used, so its cleanup deletes the others once no launch uses them (CACHE-5),
+	 * and deletes the folder older versions kept their copies in. Called once discovery has read every jar, before the
+	 * cache's {@code finish}.
+	 */
+	static void keep(TranslationCache cache, Path gameDir) {
+		for (Path copy : COPIES) cache.keepLibrary(copy);
+		TranslationCache.deleteFolder(gameDir, ".fabricated", "loader-api");
 	}
 
 	/** @param services the service files left out */

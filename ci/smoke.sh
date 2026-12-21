@@ -6,7 +6,8 @@
 # Usage: ci/smoke.sh <platform> <minecraft> <part> [<run>...]   the part's runs, or the named ones
 #        ci/smoke.sh <platform> <minecraft> warm                fills the caches: both sides' installs, the pinned downloads
 # Settings: EXTENDED=true adds the extended runs; SMOKE_WORK, the runs' folder ($RUNNER_TEMP/smoke); SMOKE_CACHE (see
-# ci/smoke-lib.sh). Run from the repository's root, on the game's Java.
+# ci/smoke-lib.sh). A run's env column may set SMOKE_LOADER=newest or oldest, to run on the newest build of the pinned one's
+# line (newest_loader) or the oldest the jar accepts (oldest_loader). Run from the repository's root, on the game's Java.
 # Exit status: 1 when a run that gates failed.
 # shellcheck disable=SC2154 # the version's pins are set by ci/plan.py target, below
 set -uo pipefail
@@ -60,7 +61,8 @@ while IFS=$'\x1f' read -r run run_side gates needs mods env skip_reason; do
 	mkdir -p "$extra"
 	settings=("SMOKE_RUN=$run")
 	read -ra words <<< "$env"
-	settings+=("${words[@]}")
+	# An empty array is unset to a bash before 4.4 (macOS's 3.2) under set -u: the ${name[@]+...} form leaves it out.
+	settings+=(${words[@]+"${words[@]}"})
 	run_loader="$loader"
 	echo "::group::$run: gathering its mods ($mods)"
 	for token in $mods; do
@@ -129,10 +131,23 @@ while IFS=$'\x1f' read -r run run_side gates needs mods env skip_reason; do
 	elif [ -n "$needs" ] && ! grep -qE "^(${needs// /|}): [^n]" "$extra/fetched.txt" 2>/dev/null; then
 		nothing="Modrinth has no build of $needs for $mc"
 	fi
-	if [[ " ${settings[*]} " == *" SMOKE_LOADER=newest "* ]]; then
-		run_loader=$(newest_loader)
-		echo "Newest $platform build for $mc: ${run_loader:-none} (pinned: $loader)"
-		[ -z "$run_loader" ] || [ "$run_loader" = "$loader" ] && nothing="the pinned build is the newest"
+	case " ${settings[*]} " in
+		*" SMOKE_LOADER=newest "*) loader_kind=newest ;;
+		*" SMOKE_LOADER=oldest "*) loader_kind=oldest ;;
+		*) loader_kind= ;;
+	esac
+	if [ -n "$loader_kind" ]; then
+		# The newest build of the pinned one's line, or the oldest the jar accepts (CI-20). Never guessed: where none is
+		# found, the run fails, with the reason, and doesn't claim the pinned build is the one.
+		if ! run_loader=$("${loader_kind}_loader" 2> "$work/$run.loader.err") || [ -z "$run_loader" ]; then
+			reason="no $loader_kind $platform build of $mc to run: $(tr '\n' ' ' < "$work/$run.loader.err")"
+			echo "::error::$run: $reason"
+			python3 -I ci/check-log.py "$platform" "$mc" "$run" --error "$reason" --summary "$SMOKE_SUMMARY"
+			[ "$gates" = none ] || failed=1
+			continue
+		fi
+		echo "The $loader_kind $platform build for $mc: $run_loader (pinned: $loader)"
+		[ "$run_loader" = "$loader" ] && nothing="the pinned build is the $loader_kind"
 	fi
 	if [ -n "$nothing" ]; then
 		python3 -I ci/check-log.py "$platform" "$mc" "$run" --skip "$nothing: $skip_reason" --summary "$SMOKE_SUMMARY"
@@ -156,7 +171,7 @@ while IFS=$'\x1f' read -r run run_side gates needs mods env skip_reason; do
 		ci/corpus-summary.sh "$game" "$run"
 		ci/corpus-causes.sh "$game" "$console" "$run"
 	fi
-done < <(python3 -I ci/plan.py runs "$platform" "$mc" "$part" "${extended[@]}" "$@")
+done < <(python3 -I ci/plan.py runs "$platform" "$mc" "$part" ${extended[@]+"${extended[@]}"} "$@")
 
 python3 -I ci/check-log.py --report "$SMOKE_SUMMARY"
 exit "$failed"

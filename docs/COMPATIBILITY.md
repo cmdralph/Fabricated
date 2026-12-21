@@ -16,7 +16,7 @@ run.
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Loader build CI pins | 21.1.265 | 21.11.45 | 26.1.2.116 | 26.2.0.90 | 26.3.0.95 | 26.4.0.34-beta 25 | 43.5.2 | 47.4.28 | 52.1.21 | 61.2.4 | 64.1.5 | 65.1.5 | 66.1.0 | 67.0.6 28 |
 | Fabric API CI pins | 0.116.17 | 0.141.6 | 0.155.3 | 0.161.0 | 0.169.4 | 0.169.4 | 0.77.0 | 0.92.12 | 0.116.17 | 0.141.6 | 0.155.3 | 0.161.0 | 0.169.4 28 | 0.169.4 |
-| Loader versions the jar requires (its `mods.toml`) | `[21.1,21.2)` | `[21.11,21.12)` | `[26.1.2,26.1.3)` | `[26.2,26.3)` | `[26.3,26.4)` | `[26.4.0.32-beta,26.5)` | `[43,)` | `[47,)` | `[52,)` | `[61,)` | `[64,)` | `[65,)` | `[66,)` | `[67.0.3,)` |
+| Loader versions the jar requires (its `mods.toml`) | `[21.1,21.2)` | `[21.11,21.12)` | `[26.1.2.95,26.1.3)` | `[26.2.0.49-beta,26.3)` | `[26.3.0.24-beta,26.4)` | `[26.4.0.32-beta,26.5)` | `[43,)` | `[47,)` | `[52,)` | `[61,)` | `[64,)` | `[65,)` | `[66,)` | `[67.0.3,)` |
 | Minecraft versions the jar requires | `[1.21.1,1.21.2)` | `[1.21.11,1.21.12)` | `[26.1,26.2)` | `[26.2,26.3)` | `[26.3,26.4)` | `[26.4,26.5)` | `[1.19.2,1.19.3)` | `[1.20.1,1.20.2)` | `[1.21.1,1.21.2)` | `[1.21.11,1.21.12)` | `[26.1,26.2)` | `[26.2,26.3)` | `[26.3,26.4)` | `[26.4,26.5)` |
 | Fabric mods' names | Intermediary, remapped | Intermediary, remapped | Mojang | Mojang | Mojang | Mojang | Intermediary, remapped to SRG | Intermediary, remapped to SRG | Intermediary, remapped | Intermediary, remapped | Mojang | Mojang | Mojang | Mojang |
 | **Loading** | | | | | | | | | | | | | | |
@@ -582,9 +582,14 @@ sync payloads' does, sent no data the second time; vanilla's encoder now writes 
 
 Not supported: **login queries** (`ServerLoginNetworking`, `ClientLoginNetworking`): NeoForge exposes no
 login-phase hooks. The API links, so mods load, but login receivers are never called; mods should use the
-configuration phase instead (Fabric's own recommendation since 1.20.2). **The largest size given to `registerLarge`**
-(1.21.11 and later) isn't enforced: NeoForge splits a large payload and joins it up to its own limit
-(`splitPacketMaxSizeLimitMb`), so a payload over the mod's own arrives, where Fabric refuses it (NET-17). Configuration-phase `DISCONNECT` events
+configuration phase instead (Fabric's own recommendation since 1.20.2).
+
+**The largest size given to `registerLarge`** (1.21.11 and later) is enforced as a payload is decoded, by Fabric's rule:
+a larger one closes the connection before the mod's codec reads it. Unlike on Fabric, NeoForge has joined the payload's
+parts by then, up to its own limit (`splitPacketMaxSizeLimitMb`), and a payload a mod sends over its own size is sent. A
+type registered without a size has NeoForge's limit alone, where Fabric takes no more than one packet (NET-17).
+
+Configuration-phase `DISCONNECT` events
 fire when a connection closes during configuration, from the configuration listener's `onDisconnect` on the server or
 client thread (Fabric API may fire them from the network thread instead, as the channel closes). A payload id can use a different codec in each direction, as on Fabric
 (NeoForge keeps one codec per id, so Fabricated supplies the clientbound one when NeoForge looks it up).
@@ -1297,7 +1302,7 @@ some of its modules (Sodium for NeoForge). Fabricated now shares the game with t
   (Forgified Fabric Loader) is left out of it as NeoForge reads it, with the service files that name its classes; the
   rest of the jar loads as it would. Mods built against that copy use Fabric Loader's public API, which Fabricated
   implements, and see Fabricated's mod list, NeoForge mods included. On NeoForge 21.11 and 26.x, NeoForge is handed a
-  copy of such a jar without those packages, under `.fabricated/loader-api/` (the original is never changed). The
+  copy of such a jar without those packages, kept in the translation cache (the original is never changed). The
   report lists each such jar under *Fabric Loader API*. (PROVIDER-2)
 - **Kotlin:** with Kotlin for Forge installed, its Kotlin is the one loaded, and the copy Fabric Language Kotlin
   bundles is left out the same way, package by package (Kotlin for Forge's Kotlin is on the launcher's plugin layer on
@@ -1935,7 +1940,6 @@ tracked:
 | A mixin adding interfaces to a library class NeoForge loads without mixin support, beyond LIB-1's and LIB-2's | all | Mixin can't reach such a class; one with state of its own, or injectors, disables its mod, or loads without the mixin by `skipMixins`. Where an adapter serves one (LIB-2), only the mod's own casts wrap the object: another mod's check against the interface doesn't see it | LEAVE-1, LIB-2 (above) |
 | A failed mod's other entrypoints, with `"onEntrypointFailure": "disable"` | all | skipped, as the setting says: a server configuration task the failed mod registered can then leave a player waiting to join, its client side never registered | ENTRY-1 (decided) |
 | Login queries (`ServerLoginNetworking`, `ClientLoginNetworking`) | all | NeoForge has no hook in the login phase; their receivers are never called (*Networking*) | decided |
-| `ServerMessageDecoratorEvent` for ordinary chat | all | NeoForge's chat handling asks its own hook in the server's chat decorator's place, where Fabric API's event runs: the event runs for `/say`, `/msg` and the like alone | CHAT-1 |
 | WTHIT's Fabric build, and the mixed renderer pairs | all | as listed in *Fabric builds Fabricated refuses* | — |
 | What Sodium's Fabric build meshes the Fabric way: NeoForge's fluid renderers, section geometry from NeoForge mods, model data, position-aware light and culling | all | *Renderer mods* above; the gaps are listed rather than one mod patched | rendering-pipeline track |
 | Essential's automatic updates (its Fabric build) | all | Essential loads from the launch after its loader's download, as a regular mod | DOWNLOAD-1 |

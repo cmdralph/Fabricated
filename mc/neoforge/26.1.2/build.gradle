@@ -4,3 +4,6 @@ plugins {
 }
 
 apply from: rootProject.file('mc/mc.gradle')
+
+// The test mod's check of the size a mod gives PayloadTypeRegistry.registerLarge (NET-17).
+testmodDescriptor.testmod << [entrypoints: [main: ['io.github.cmdralph.fabricated.testmod.LargePayloadTest', 'io.github.cmdralph.fabricated.testmod.SplitPayloadLimitTest']]]

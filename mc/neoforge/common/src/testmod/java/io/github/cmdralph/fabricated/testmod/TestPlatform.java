@@ -1,6 +1,7 @@
 package io.github.cmdralph.fabricated.testmod;
 
 import java.util.List;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -10,9 +11,12 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.level.block.Block;
@@ -23,7 +27,9 @@ import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.common.CreativeModeTabRegistry;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.ServerChatEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.registries.RegistryBuilder;
 
@@ -32,6 +38,12 @@ import net.neoforged.neoforge.registries.RegistryBuilder;
  * has this class with these methods, so the checks compile against each platform's.
  */
 final class TestPlatform {
+	/**
+	 * Whether the early registry writes ({@link TestMod#earlyRegistryWrites}) also build and register a block and an item
+	 * (REG-15). The Forge platforms leave it out until their half is shown to hold them.
+	 */
+	static final boolean EARLY_CONTENT = true;
+
 	private TestPlatform() {
 	}
 
@@ -92,6 +104,35 @@ final class TestPlatform {
 	static void grantHarvest(Predicate<BlockState> granted) {
 		NeoForge.EVENT_BUS.addListener(PlayerEvent.HarvestCheck.class, event -> {
 			if (granted.test(event.getTargetBlock())) event.setCanHarvest(true);
+		});
+	}
+
+	/** A player to send chat as: the platform's own fake player, which takes part in chat as any player does. */
+	static ServerPlayer chatPlayer(ServerLevel level) {
+		return FakePlayerFactory.getMinecraft(level);
+	}
+
+	/**
+	 * The player's ordinary chat message as the platform's chat handling decorates it (CHAT-1): the decorator it asks for
+	 * where vanilla asks the server's, with the message the player sent. Null where the platform's chat event was cancelled,
+	 * which drops the message.
+	 */
+	static Component decorateChat(ServerPlayer player, Component message) {
+		return CommonHooks.getServerChatSubmittedDecorator().decorate(player, message);
+	}
+
+	/**
+	 * Listens to the platform's chat event for ordinary chat: the handler gets the player and the message and answers the
+	 * message the platform goes on with, or null to cancel the event.
+	 */
+	static void onChat(BiFunction<ServerPlayer, Component, Component> handler) {
+		NeoForge.EVENT_BUS.addListener(ServerChatEvent.class, event -> {
+			Component message = handler.apply(event.getPlayer(), event.getMessage());
+			if (message == null) {
+				event.setCanceled(true);
+			} else {
+				event.setMessage(message);
+			}
 		});
 	}
 }

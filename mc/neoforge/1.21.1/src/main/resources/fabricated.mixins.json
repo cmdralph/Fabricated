@@ -8,6 +8,7 @@
     "EarlyConfigurationTasksMixin",
     "ServerCommonPacketListenerDisconnectMixin",
     "PlayerListViewMixin",
+    "ServerChatDecoratorMixin",
     "ChunkGeneratorFeaturesMixin",
     "CrashReportMixin",
     "ServerMainMixin",

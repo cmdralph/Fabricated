@@ -374,6 +374,7 @@ public final class FabricDependencyLocator implements IDependencyLocator {
 		}
 		// The pipeline reported the cache's notes so far; saving its index may add one.
 		int reported = cache.notes().size();
+		FabricLoaderApiCopies.keep(cache, gameDir);
 		cache.finish(config.maxUnusedLaunches());
 		for (String note : cache.notes().subList(reported, cache.notes().size())) result.report().line("Cache", note);
 		phases.end("hand-over");
