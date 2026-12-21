@@ -184,6 +184,7 @@ class PhaseHooksTest {
 				{"cancel", head("own", "ci.cancel(); " + opaque), writes},
 				{"second setter", head("own", opaque + " " + call("setFlag", "true")), writes},
 				{"shadow", "@Shadow void stir() { }" + head("own", "stir(); " + opaque), writes},
+				{"another call on the engine", head("own", "engine.done(1); " + opaque), writes},
 				{"discarded", head("own", "java.util.List.of().size(); " + opaque), writes},
 				{"redirect", " @Redirect(method = \"renderLevel()V\", at = @At(value = \"INVOKE\", target = \"" + ENTITIES + "\"))"
 						+ " private void own(Level instance) { " + opaque + " }", "it is not an @Inject"},
@@ -258,6 +259,16 @@ class PhaseHooksTest {
 				+ redirect("translucent", "count++; " + set("Phase.TRANSLUCENT")));
 		assertEquals(Set.of(TRANSLUCENT_ONLY, "counted" + SIGNATURE), leftOut(findings), findings.toString());
 		assertEquals(findings.stream().distinct().toList(), findings);
+	}
+
+	/** The phase hook stays in the first round, for the state it shares with one the second round knows to go: only the last word is kept. */
+	@Test
+	void whyOneStaysIsNotSaidOfOneThatGoesAfterAll(@TempDir Path dir) throws Exception {
+		List<PreflightFinding> findings = new Mod().check(dir, "private int count;"
+				+ head("sets", "if (count > 0) { " + set("Phase.OPAQUE") + " }") + head("counts", "count++; com.example.Holder.STATE.remove();")
+				+ redirect("translucent", "com.example.Holder.STATE.set(1); " + set("Phase.TRANSLUCENT")));
+		assertEquals(Set.of(TRANSLUCENT_ONLY, "sets" + SIGNATURE, "counts" + SIGNATURE), leftOut(findings), findings.toString());
+		assertEquals("", info(findings));
 	}
 
 	private static String set(String value) {

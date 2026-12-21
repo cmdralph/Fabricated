@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -61,9 +62,10 @@ import org.objectweb.asm.tree.VarInsnNode;
  * of them another constant than it;</li>
  * <li>no other mixin of the mod calls the setter;</li>
  * <li>every one of them can go, or none does: it is an {@code @Inject} the mod requires, can be left out alone, takes no
- * other code of the mixin with it, and only sets the value: it writes no field or array, and calls nothing for its effect
- * but the setter, methods of the class holding the state, and the profiler. Iris's early pass also draws the particles
- * there and names a profiler section.</li>
+ * other code of the mixin with it, and does nothing else to be missed: it writes no field or array, and calls no method
+ * returning nothing, or whose result it drops, but the setter, the method at whose call the one left out injects, on the
+ * class holding the state, and the profiler. Iris's early pass makes that call too, drawing the particles early, and names
+ * a profiler section. A call whose result it uses is taken for a question.</li>
  * </ul>
  */
 final class PhaseHooks extends PreflightPart {
@@ -140,8 +142,11 @@ final class PhaseHooks extends PreflightPart {
 		String name = setter.substring(0, setter.indexOf('(')).replace('/', '.');
 		Set<String> together = new HashSet<>(partners.keySet());
 		together.addAll(leftOut);
+		List<MemberRef> called = calledAtPoints(left.injector(), holder, ctx);
+		Predicate<MethodInsnNode> harmless = call -> setter.equals(call.owner + "." + call.name + call.desc) || call.owner.equals(PROFILER)
+				|| call.owner.equals(holder) && called.stream().anyMatch(ref -> ref.matchesMethod(call.name, call.desc));
 		for (Map.Entry<String, Hook> partner : partners.entrySet()) {
-			String why = staysBecause(ctx, mixin, partner.getKey(), partner.getValue(), setter, holder, together);
+			String why = staysBecause(ctx, mixin, partner.getKey(), partner.getValue(), harmless, together);
 			if (why == null) continue;
 			ctx.info("The injector of " + gone + ", which can't apply, was the last in " + left.method().name + " to set " + name
 					+ "; those setting it before stay, as they did before, since that of " + partner.getKey() + " can't be left out: " + why + " (IRIS-3)");
@@ -157,14 +162,21 @@ final class PhaseHooks extends PreflightPart {
 		}
 	}
 
+	/** The methods of {@code holder} at whose calls the injector's points are, which vanilla's method calls with or without the mod. */
+	private static List<MemberRef> calledAtPoints(AnnotationNode injector, String holder, Context ctx) {
+		return Annotations.list(Annotations.value(injector, "at")).stream().filter(at -> InjectionPoints.pointOf(at).equals("INVOKE"))
+				.map(at -> Annotations.value(at, "target")).filter(String.class::isInstance).map(target -> MemberRef.parse(ctx.resolve((String) target)))
+				.filter(ref -> !ref.fuzzy() && holder.equals(ref.owner())).toList();
+	}
+
 	/** Why a partner can't go, or null when it can. */
-	private String staysBecause(Context ctx, ClassNode mixin, String key, Hook hook, String setter, String holder, Set<String> together) {
+	private String staysBecause(Context ctx, ClassNode mixin, String key, Hook hook, Predicate<MethodInsnNode> harmless, Set<String> together) {
 		if (!hook.injector().desc.equals(MixinNames.INJECT)) return "it is not an @Inject";
 		if (ctx.require(hook.handler(), hook.injector()) <= 0) return "the mod doesn't require it";
 		if (!ctx.stateless().contains(key) && !ctx.selfContained()) return "leaving it out would disable the mod";
 		MixinPreflight.StateGroup group = ctx.stateGroups().get(key);
 		if (ctx.addsFields() && (group == null || !together.containsAll(group.handlers()))) return "it keeps state with other code of this mixin";
-		return onlySets(mixin, hook.handler(), setter, holder, new HashSet<>()) ? null : "it does more than set the value";
+		return onlySets(mixin, hook.handler(), harmless, new HashSet<>()) ? null : "it does more than set the value";
 	}
 
 	/**
@@ -321,10 +333,10 @@ final class PhaseHooks extends PreflightPart {
 	}
 
 	/**
-	 * Whether {@code method} only sets the value, itself and through the mixin's own methods: it writes no field or array,
-	 * and calls nothing for its effect but the setter, methods of {@code holder} and the profiler.
+	 * Whether {@code method} does nothing to be missed besides setting the value, itself and through the mixin's own methods:
+	 * it writes no field or array, and calls no method returning nothing, or whose result it drops, but the {@code harmless}.
 	 */
-	private static boolean onlySets(ClassNode mixin, MethodNode method, String setter, String holder, Set<MethodNode> seen) {
+	private static boolean onlySets(ClassNode mixin, MethodNode method, Predicate<MethodInsnNode> harmless, Set<MethodNode> seen) {
 		if (method.instructions == null || !seen.add(method)) return true;
 		Map<String, MethodNode> own = ownMethods(mixin);
 		for (AbstractInsnNode insn : method.instructions) {
@@ -333,15 +345,15 @@ final class PhaseHooks extends PreflightPart {
 			if (insn instanceof InvokeDynamicInsnNode indy) {
 				for (Object arg : indy.bsmArgs) {
 					MethodNode lambda = arg instanceof Handle handle && handle.getOwner().equals(mixin.name) ? own.get(handle.getName() + handle.getDesc()) : null;
-					if (lambda != null && !onlySets(mixin, lambda, setter, holder, seen)) return false;
+					if (lambda != null && !onlySets(mixin, lambda, harmless, seen)) return false;
 				}
 			}
 			if (!(insn instanceof MethodInsnNode call)) continue;
 			MethodNode callee = call.owner.equals(mixin.name) ? own.get(call.name + call.desc) : null;
 			if (callee != null) {
-				if (!onlySets(mixin, callee, setter, holder, seen)) return false;
+				if (!onlySets(mixin, callee, harmless, seen)) return false;
 			} else if (Type.getReturnType(call.desc).getSort() == Type.VOID) {
-				if (!setter.equals(call.owner + "." + call.name + call.desc) && !call.owner.equals(holder) && !call.owner.equals(PROFILER)) return false;
+				if (!harmless.test(call)) return false;
 			} else if (call.getNext() != null && (call.getNext().getOpcode() == Opcodes.POP || call.getNext().getOpcode() == Opcodes.POP2)) {
 				return false; // called for what it does, not what it returns
 			}

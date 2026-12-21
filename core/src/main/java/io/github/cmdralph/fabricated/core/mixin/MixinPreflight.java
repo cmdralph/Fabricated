@@ -328,17 +328,14 @@ public final class MixinPreflight extends PreflightPart {
 			long gone;
 			do {
 				gone = leftOutCount(out);
+				// Why an injector stays holds for one round: the next says it again, or takes the injector.
+				out.subList(grouped, out.size()).removeIf(f -> f.severity() == Severity.INFO);
 				ctx.leaveOutStateGroups(from);
 				phaseHooks.leaveOut(ctx, from, internal, mixinNames);
 				leaveOutSharers(out, from, configName, ctx.mixinDotted(), shares(node));
 				ctx.leaveOutThreadLocalSharers(from, node, () -> threadLocalShares(code != null ? code : modClasses.readNode(internal, ClassReader.SKIP_FRAMES),
 						modClassCache));
 			} while (gone != leftOutCount(out));
-			// A second round says again why an injector stays.
-			List<PreflightFinding> said = out.subList(grouped, out.size());
-			List<PreflightFinding> once = said.stream().distinct().toList();
-			said.clear();
-			out.addAll(once);
 			checked.addAll(sharers(configName, internal, node, refmap));
 			// Last, so no grouping takes these readers' groups with them (SEAM-2).
 			ctx.leaveOutReadersOfSkippedCaptures(from, code, shares(node), () -> threadLocalShares(code != null ? code
