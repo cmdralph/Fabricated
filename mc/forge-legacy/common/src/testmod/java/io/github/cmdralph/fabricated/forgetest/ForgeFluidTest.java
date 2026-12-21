@@ -5,8 +5,11 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
@@ -16,6 +19,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.StringJoiner;
 import java.util.function.Supplier;
 
 
@@ -24,10 +28,15 @@ import java.util.function.Supplier;
  * and throws for a mod's fluid without one ("Mod fluids must override getFluidType"). Two fluids, one of them tagged
  * {@code minecraft:water} by the test mod's data: each family has one registered type, the in-game mod's, lit like the
  * fluid's block (lava's light) and named by it, water to entities only for the tagged one. Placing the other in the
- * world asks Forge about it as its neighbours update, and a pig falls through a column of it as through air. A Fabric
- * mod doesn't compile against Forge: the types are read reflectively, by Forge's own (unobfuscated) names.
+ * world asks Forge about it as its neighbours update, and a pig falls through a column of it as through air. The tagged
+ * fluid is water to entities, and Forge asks its type whether an entity drowns in it and whether a rider stays on a
+ * vehicle in it, which Fabricated answers as vanilla does for water: a mob that breathes under water keeps its air, and a
+ * rider is thrown off a vehicle that dismounts under water. The game's own checks of the water tag count a fish there as
+ * under water, so it keeps its air too. A Fabric mod doesn't compile against Forge: the types are read reflectively, by
+ * Forge's own (unobfuscated) names.
  */
 public final class ForgeFluidTest {
+	private static final int COLUMN = 8;
 	private static Family dry;
 	private static Family wet;
 
@@ -77,6 +86,7 @@ public final class ForgeFluidTest {
 		Object dryWater = call(type, "canSwim", (Object) null);
 		Object wetWater = call(fluidType(wet.source), "canSwim", (Object) null);
 		if (!Boolean.FALSE.equals(dryWater) || !Boolean.TRUE.equals(wetWater)) failed.add("water to entities: untagged " + dryWater + ", tagged " + wetWater);
+		entities(level, failed);
 
 		// Placing liquid blocks updates their neighbours, which asks Forge's fluid interactions about them (their type).
 		BlockPos bottom = ForgeTestMod.testSite(level, 4, 280, 4);
@@ -100,6 +110,85 @@ public final class ForgeFluidTest {
 		}
 		Block air = block("air");
 		for (int i = 0; i < 8; i++) level.setBlock(new BlockPos(x, y + i, z), air.defaultBlockState(), 3);
+	}
+
+	/** The tagged fluid's column against the untagged one's as the control: what happens to a pig, a skeleton and a rider. */
+	@SuppressWarnings("deprecation")
+	private static void entities(ServerLevel level, List<String> failed) throws ReflectiveOperationException {
+		BlockPos bottom = ForgeTestMod.testSite(level, 4, 280, 4);
+		for (Family family : List.of(wet, dry)) {
+			fill(level, bottom, family.block);
+			LivingEntity pig = mob(level, "pig", bottom.above(COLUMN - 2));
+			tick(pig, 10);
+			boolean pigBreathes = pig.getAirSupply() >= pig.getMaxAirSupply();
+			pig.discard();
+			// A pig can't breathe under water: its air falls in the tagged fluid, which makes a skeleton's holding the check's point.
+			if (pigBreathes != (family == dry)) failed.add(family.id.getPath() + ": a pig's air supply " + (pigBreathes ? "held" : "fell"));
+
+			LivingEntity skeleton = mob(level, "skeleton", bottom.above(COLUMN - 3));
+			boolean breathesUnderwater = skeleton.canBreatheUnderwater();
+			Object drowns = call(fluidType(family.source), "canDrownIn", skeleton);
+			tick(skeleton, 10);
+			boolean skeletonBreathes = skeleton.getAirSupply() >= skeleton.getMaxAirSupply();
+			skeleton.discard();
+			if (!breathesUnderwater) failed.add("a skeleton can't breathe under water");
+			if (!Boolean.FALSE.equals(drowns)) failed.add(family.id.getPath() + ": a skeleton drowns in the fluid: " + drowns);
+			if (!skeletonBreathes) failed.add(family.id.getPath() + ": a skeleton's air supply fell");
+
+			// A cod keeps its air while the game counts it as in water, which vanilla's checks of the water tag say of the tagged fluid.
+			LivingEntity cod = mob(level, "cod", bottom.above(COLUMN - 3));
+			tick(cod, 10);
+			boolean codBreathes = cod.getAirSupply() >= cod.getMaxAirSupply();
+			String water = water(cod);
+			cod.discard();
+			if (codBreathes != (family == wet)) failed.add(family.id.getPath() + ": a cod's air supply " + (codBreathes ? "held" : "fell"));
+			if (!water.equals(family == wet ? "in, under, eyes, height" : "")) failed.add(family.id.getPath() + ": water to a cod by [" + water + "]");
+
+			// A rider with its eyes in a fluid that is water to it is thrown off a pig, which dismounts under water.
+			LivingEntity vehicle = mob(level, "pig", bottom.above(COLUMN - 3));
+			LivingEntity rider = mob(level, "pig", bottom.above(COLUMN - 3));
+			if (!rider.startRiding(vehicle)) {
+				failed.add(family.id.getPath() + ": a pig could not ride a pig");
+			} else {
+				rider.setPos(vehicle.getX(), vehicle.getY() + 0.6, vehicle.getZ());
+				// Where its eyes are, before the first tick may throw it off.
+				BlockPos eyes = new BlockPos(Mth.floor(rider.getX()), Mth.floor(rider.getEyeY()), Mth.floor(rider.getZ()));
+				if (level.getFluidState(eyes).getType() != family.source) failed.add(family.id.getPath() + ": the rider's eyes are not in the fluid");
+				tick(rider, 5);
+				if (rider.isPassenger() == (family == wet)) {
+					failed.add(family.id.getPath() + ": a rider " + (rider.isPassenger() ? "stayed on" : "was thrown off") + " a pig that dismounts under water");
+				}
+			}
+			rider.discard();
+			vehicle.discard();
+			fill(level, bottom, block("air"));
+		}
+	}
+
+	private static void fill(ServerLevel level, BlockPos bottom, Block block) {
+		for (int i = 0; i < COLUMN; i++) level.setBlock(bottom.above(i), block.defaultBlockState(), 3);
+	}
+
+	private static LivingEntity mob(ServerLevel level, String name, BlockPos pos) {
+		Entity entity = BuiltInRegistries.ENTITY_TYPE.get(new ResourceLocation("minecraft", name)).create(level);
+		if (!(entity instanceof LivingEntity mob)) throw new IllegalStateException("could not create a " + name);
+		mob.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0.0F, 0.0F);
+		level.addFreshEntity(mob);
+		return mob;
+	}
+
+	/** Which of the game's checks of the water tag say the entity is in water: in it, under it, its eyes in it, its height above them. */
+	private static String water(Entity entity) {
+		StringJoiner checks = new StringJoiner(", ");
+		if (entity.isInWater()) checks.add("in");
+		if (entity.isUnderWater()) checks.add("under");
+		if (entity.isEyeInFluid(FluidTags.WATER)) checks.add("eyes");
+		if (entity.getFluidHeight(FluidTags.WATER) > entity.getEyeHeight()) checks.add("height");
+		return checks.toString();
+	}
+
+	private static void tick(Entity entity, int ticks) {
+		for (int i = 0; i < ticks; i++) entity.tick();
 	}
 
 	private static Block block(String path) {
