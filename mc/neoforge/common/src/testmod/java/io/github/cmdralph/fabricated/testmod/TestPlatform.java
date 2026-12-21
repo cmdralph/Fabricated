@@ -32,6 +32,12 @@ import net.neoforged.neoforge.registries.RegistryBuilder;
  * has this class with these methods, so the checks compile against each platform's.
  */
 final class TestPlatform {
+	/**
+	 * Whether the early registry writes ({@link TestMod#earlyRegistryWrites}) also build and register a block and an item
+	 * (REG-15). The Forge platforms leave it out until their half is shown to hold them.
+	 */
+	static final boolean EARLY_CONTENT = true;
+
 	private TestPlatform() {
 	}
 
