@@ -32,8 +32,9 @@ import net.minecraft.resources.Identifier;
 /**
  * CI test mod part for {@code PayloadTypeRegistry.register} with a decode predicate (NET-16): the predicate is asked with
  * the receiving connection's context, a payload it refuses isn't decoded and leaves the connection open, and one it
- * allows arrives. A payload type registered with a size and a predicate (NET-17) is refused over its size before the predicate
- * is asked, as upstream's packet merger refuses it before it decodes any of it, and is under it as a type with a predicate only is.
+ * allows arrives. A payload type registered with a size and a predicate (NET-17) is under its size as a type with a predicate
+ * only is. Over it, a payload is refused before the predicate is asked, as upstream's packet merger refuses it before it decodes
+ * any of it; a payload that arrives whole only where the platform refuses that ({@link TestPlatform#REFUSES_WHOLE_OVER_SIZE}).
  */
 public final class DecodePredicateTest implements ModInitializer {
 	private static final String MODULE = "fabric-networking-api-v1";
@@ -130,12 +131,13 @@ public final class DecodePredicateTest implements ModInitializer {
 
 	/**
 	 * What the type registered with a size and a predicate does: under its size, a payload the predicate allows arrives and one
-	 * it refuses is skipped, the connection open; over it, the payload is refused, the connection closed, before the
-	 * predicate is asked or the codec runs, whatever the predicate would answer.
+	 * it refuses is skipped, the connection open; over it, where the platform refuses a whole payload for its size, it is
+	 * refused, the connection closed, before the predicate is asked or the codec runs, whatever the predicate would answer.
 	 */
 	private static void checkLarge(List<String> failed) {
 		largeCase(failed, "a payload of the size the predicate allows", LargePayloadTest.largest(LARGE_TYPE, LARGE_LIMIT), true, 1, 1, true, true);
 		largeCase(failed, "a payload of the size the predicate refuses", LARGE_LIMIT, false, 1, 0, false, true);
+		if (!TestPlatform.REFUSES_WHOLE_OVER_SIZE) return;
 		largeCase(failed, "a payload over the size the predicate allows", LargePayloadTest.largest(LARGE_TYPE, LARGE_LIMIT) + 1, true, 0, 0, false, false);
 		largeCase(failed, "a payload over the size the predicate refuses", LargePayloadTest.largest(LARGE_TYPE, LARGE_LIMIT) + 1, false, 0, 0, false, false);
 	}

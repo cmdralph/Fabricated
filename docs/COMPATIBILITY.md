@@ -2774,9 +2774,8 @@ instead.
 
 - **Item API.** On Forge 61 to 67, `allowContinuingBlockBreaking` as the stack changes while mining (client), where
   Forge asks its own hook.
-- **Message API.** `ServerMessageDecoratorEvent` doesn't run for ordinary chat, only for `/say`, `/msg` and the like
-  (Forge 52 to 67, and the same on Forge 43 and 47): Forge asks its own hook in the server's chat decorator's place
-  (CHAT-1).
+- **Message API.** On Forge 43 and 47, `ServerMessageDecoratorEvent` doesn't run for ordinary chat, only for `/say`,
+  `/msg` and the like: Forge asks its own hook in the server's chat decorator's place (CHAT-1).
 - **Content registries.** On Forge 64 to 66, an `EntityFluidInteractionRegistry` behaviour: entities swim, travel,
   sprint and float a boat in a fluid as its Forge fluid type lets them, which for a Fabric fluid is Fabricated's,
   treating it as water when it is tagged `minecraft:water` and as air otherwise. Forge 67's differ (*Minecraft 26.4 on

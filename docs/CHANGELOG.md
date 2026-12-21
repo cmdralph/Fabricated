@@ -3,6 +3,20 @@
 What changed, and how it was verified, newest first. What is open and what comes next is in
 [`roadmap.md`](roadmap.md); this file is the history.
 
+## 2026-12-21: chat decorators on Forge 52 to 67 (CHAT-1)
+
+- **CHAT-1** (P2), fixed on Forge 52 to 67 as on NeoForge: Fabric API's `ServerMessageDecoratorEvent` runs for ordinary
+  chat, after Forge's own chat event and on the message it leaves, and not for a message the event cancelled. It is still
+  open on Forge 43 and 47 (`roadmap.md`).
+- **REG-15** doesn't happen on Forge where WorldWeaver builds its block: the check for it, now run on Forge 52 to 67
+  too, passes there on a server without a fix.
+- **The check of payload sizes with a decode predicate** (NET-17) failed on Forge 26.3, where Fabric API's own networking
+  runs: it checks the size only of a payload it joins from parts, and the test sent one whole. It asks for that refusal
+  only on NeoForge now, where Fabricated checks every payload.
+- **Verified** (local runs, 2026-12-21): the run `server` on Forge 1.21.1, 1.21.11, 26.1.2, 26.2, 26.3 and 26.4 and on
+  NeoForge 26.3 and 26.4, with no check failing. Without the fix, `chat-decorator` failed on Forge 1.21.1 and 26.3. Not
+  run: clients.
+
 ## 2026-12-21: NeoForge 1.21.1's jar asks for 21.1.186 (LOOT-5)
 
 - **LOOT-5** (P1): on NeoForge 21.1.1 to 21.1.185 a Fabric mod using the loot API stopped the server, or a client's
