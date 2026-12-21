@@ -3,6 +3,7 @@ package io.github.cmdralph.fabricated.testmod;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -61,6 +62,12 @@ public final class LargePayloadTest implements ModInitializer {
 	private static final AtomicInteger SUPPLIED_ASKED = new AtomicInteger();
 	private static final AtomicInteger SUPPLIED_NEGATIVE_ASKED = new AtomicInteger();
 	private static final AtomicInteger SUPPLIED_THROWING_ASKED = new AtomicInteger();
+	/**
+	 * What Forgified Fabric API answers for each payload that is to be refused and each supplier: its payload registry keeps
+	 * a size and nothing of its reads one ({@code PayloadTypeRegistryImpl}), so every payload arrives (PROVIDER-24).
+	 */
+	private static final Map<String, String> PROVIDERS_ANSWERS = new HashMap<>();
+	private static final String SIZE_UNREAD = "its payload registry keeps the size a mod gives and reads it nowhere";
 	/** Registered, or why not. */
 	private static final List<String> REGISTRATION = new ArrayList<>();
 
@@ -124,7 +131,7 @@ public final class LargePayloadTest implements ModInitializer {
 			}
 			if (SUPPLIED_ASKED.get() + SUPPLIED_NEGATIVE_ASKED.get() + SUPPLIED_THROWING_ASKED.get() != 0) REGISTRATION.add("a supplier is asked at registration");
 		}
-		ServerLifecycleEvents.SERVER_STARTED.register(server -> TestMod.report("large payload limit", check(), MODULE, Map.of()));
+		ServerLifecycleEvents.SERVER_STARTED.register(server -> TestMod.report("large payload limit", check(), MODULE, PROVIDERS_ANSWERS));
 	}
 
 	/**
@@ -164,20 +171,26 @@ public final class LargePayloadTest implements ModInitializer {
 				expect(failed, "a payload under a supplied size", true, SUPPLIED, largest(SUPPLIED, LIMIT), true);
 				expect(failed, "a payload over a supplied size", true, SUPPLIED, largest(SUPPLIED, LIMIT) + 1, false);
 				expect(failed, "a payload far over a supplied size", true, SUPPLIED, 3_000_000, false);
-				if (SUPPLIED_ASKED.get() != 1) failed.add("a supplier is asked " + SUPPLIED_ASKED.get() + " times, not once");
+				asked(failed, "a supplier", SUPPLIED_ASKED, 1);
 				// A supplier that gives no size refuses a large payload, each time, undecoded.
 				expect(failed, "a payload of a type whose supplier is negative", true, SUPPLIED_NEGATIVE, LIMIT, false);
 				expect(failed, "a second payload of a type whose supplier is negative", true, SUPPLIED_NEGATIVE, LIMIT, false);
-				if (SUPPLIED_NEGATIVE_ASKED.get() != 2) failed.add("a negative supplier is asked " + SUPPLIED_NEGATIVE_ASKED.get() + " times, not each time");
+				asked(failed, "a negative supplier", SUPPLIED_NEGATIVE_ASKED, 2);
 				expect(failed, "a payload of a type whose supplier throws", true, SUPPLIED_THROWING, LIMIT, false);
 				expect(failed, "a second payload of a type whose supplier throws", true, SUPPLIED_THROWING, LIMIT, false);
-				if (SUPPLIED_THROWING_ASKED.get() != 2) failed.add("a throwing supplier is asked " + SUPPLIED_THROWING_ASKED.get() + " times, not each time");
+				asked(failed, "a throwing supplier", SUPPLIED_THROWING_ASKED, 2);
 			}
 		} catch (RuntimeException e) {
 			TestMod.LOGGER.error("FABRICATED-TEST large payload limit", e);
 			failed.add(e.toString());
 		}
 		return failed;
+	}
+
+	/** Checks how often a supplier was asked: once for each large payload until it gives a size. */
+	private static void asked(List<String> failed, String supplier, AtomicInteger asked, int times) {
+		PROVIDERS_ANSWERS.put(supplier + " is asked 0 times, not " + times, SIZE_UNREAD);
+		if (asked.get() != times) failed.add(supplier + " is asked " + asked.get() + " times, not " + times);
 	}
 
 	/**
@@ -219,9 +232,11 @@ public final class LargePayloadTest implements ModInitializer {
 					failed.add(what + " closes the connection");
 				}
 			} else {
-				if (decoded != 0) failed.add(what + " is decoded by its codec");
-				if (!received.isEmpty()) failed.add(what + " arrives");
-				if (channel.isOpen()) failed.add(what + " leaves the connection open");
+				String[] unrefused = {what + " is decoded by its codec", what + " arrives", what + " leaves the connection open"};
+				for (String how : unrefused) PROVIDERS_ANSWERS.put(how, SIZE_UNREAD);
+				if (decoded != 0) failed.add(unrefused[0]);
+				if (!received.isEmpty()) failed.add(unrefused[1]);
+				if (channel.isOpen()) failed.add(unrefused[2]);
 			}
 		} finally {
 			channel.close();
