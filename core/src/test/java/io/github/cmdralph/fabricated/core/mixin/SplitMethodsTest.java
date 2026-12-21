@@ -37,7 +37,6 @@ class SplitMethodsTest {
 	private static final String MIXIN = "com/example/mixin/Bubbles";
 	private static final String START = "com/example/mixin/Start";
 	private static final String STATE = "com/example/State";
-	private static final String DUCK = "com/example/Duck";
 	private static final String INJECT = "Lorg/spongepowered/asm/mixin/injection/Inject;";
 	private static final String WRAP_OPERATION = "Lcom/llamalad7/mixinextras/injector/wrapoperation/WrapOperation;";
 	private static final String OPERATION = "Lcom/llamalad7/mixinextras/injector/wrapoperation/Operation;";
@@ -66,10 +65,22 @@ class SplitMethodsTest {
 		ALONE,
 		/** The split method draws the bubble on no condition, after the statement before it. */
 		GUARDED_BEFORE,
+		/** Vanilla does, where the split method draws it on the condition of the statement before it. */
+		VANILLA_GUARDED_BEFORE,
 		/** Vanilla and the split method draw one of two bubbles, in the branches of a condition. */
 		BRANCHES,
 		/** The same, with the branches the other way round. */
 		BRANCHES_SWAPPED,
+		/** The same, on a condition on another of the method's values. */
+		BRANCHES_OTHER_LOCAL,
+		/** The same, on two conditions, the first of them another. */
+		BRANCHES_COMPOUND,
+		/** Vanilla and the split method draw the second bubble past a return, on another condition. */
+		PAST_RETURN,
+		/** Vanilla and the split method draw the bubble after a loop, with nothing else of vanilla's beside it. */
+		AFTER_LOOP,
+		/** The same, the split method's loop counting in other steps. */
+		AFTER_OTHER_LOOP,
 		/** The split method draws the bubble with another of the method's values. */
 		OTHER_LOCAL,
 		/** Vanilla calls its method twice. */
@@ -188,20 +199,11 @@ class SplitMethodsTest {
 			start(cw, "decorations", writes);
 			wrap.accept(cw);
 		}));
-		// Read through a method of the mod's.
-		assertEquals(List.of(), movedWith(Map.of(START, mixin(START, cw -> start(cw, "status", writes))),
-				cw -> wrap(cw, "sprite", null, mv -> call(mv, Opcodes.INVOKESTATIC, STATE, "isDrawing", "()Z"))));
-		// A class that can't be read, as one in a jar inside the mod's, may hold its state.
-		assertEquals(List.of(), moved(Platform.SPLIT, true, cw -> {
-			start(cw, "decorations", mv -> {
-				mv.visitInsn(Opcodes.ICONST_1);
-				mv.visitFieldInsn(Opcodes.PUTSTATIC, "com/example/Elsewhere", "drawing", "I");
-			});
-			wrap(cw, "sprite", null, mv -> {
-				mv.visitFieldInsn(Opcodes.GETSTATIC, "com/example/Elsewhere", "drawing", "I");
-				mv.visitInsn(Opcodes.POP);
-			});
-		}));
+		// Set or read by a method of the mixin's that the hook calls.
+		assertEquals(List.of(), movedWith(Map.of(START, mixin(START, cw -> {
+			code(cw.visitMethod(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC, "begin", "()V", null, null), writes);
+			start(cw, "status", mv -> mv.visitMethodInsn(Opcodes.INVOKESTATIC, START, "begin", "()V", false));
+		})), wrap));
 		// The hook left behind only reads it: what the moved one sets would never be undone.
 		assertEquals(List.of(), movedWith(Map.of(START, mixin(START, cw -> start(cw, "status", reads))), cw -> wrap(cw, "sprite", null, writes)));
 		// Neither writes it.
@@ -213,40 +215,22 @@ class SplitMethodsTest {
 	}
 
 	@Test
-	void stateThroughAnInterfaceOfTheModsIsFollowedIntoItsMixinsOrHoldsTheHookBack() throws Exception {
-		Consumer<MethodVisitor> get = mv -> call(mv, Opcodes.INVOKEINTERFACE, DUCK, "get", "()I");
-		// The other mixin adds a field its hook sets and its duck method reads.
-		byte[] duck = mixin(START, cw -> {
-			cw.visitField(Opcodes.ACC_PRIVATE, "kept", "I", null, null).visitEnd();
-			MethodVisitor mv = cw.visitMethod(Opcodes.ACC_PUBLIC, "get", "()I", null, null);
-			mv.visitCode();
-			mv.visitVarInsn(Opcodes.ALOAD, 0);
-			mv.visitFieldInsn(Opcodes.GETFIELD, START, "kept", "I");
-			mv.visitInsn(Opcodes.IRETURN);
-			mv.visitMaxs(0, 0);
-			mv.visitEnd();
-			start(cw, "status", hook -> {
-				hook.visitVarInsn(Opcodes.ALOAD, 0);
-				hook.visitInsn(Opcodes.ICONST_1);
-				hook.visitFieldInsn(Opcodes.PUTFIELD, START, "kept", "I");
-			});
+	void aHookSharingStateWithOneThatStaysForAnotherStaysToo() throws Exception {
+		// The other mixin's wrapper would move, but for what the hook at the start sets; this one needs what it sets.
+		byte[] other = mixin(START, cw -> {
+			wrap(cw, "wrapper", null, mv -> staticField(mv, Opcodes.PUTSTATIC, "drawing"));
+			start(cw, "decorations", mv -> { });
 		});
-		assertEquals(List.of(), movedWith(Map.of(START, duck), cw -> wrap(cw, "sprite", null, get)));
-		// A call that can't be followed may set what the hook reads, or read what another sets.
-		byte[] unknown = mixin(START, cw -> start(cw, "status", get));
-		assertEquals(List.of(), movedWith(Map.of(START, unknown), cw -> wrap(cw, "sprite", null, mv -> staticField(mv, Opcodes.GETSTATIC, "drawing"))));
-		byte[] writer = mixin(START, cw -> start(cw, "status", mv -> staticField(mv, Opcodes.PUTSTATIC, "other")));
-		assertEquals(List.of(), movedWith(Map.of(START, writer), cw -> wrap(cw, "sprite", null, get)));
-		// A hook reading no state of the mod's needs none.
-		assertEquals(List.of("air" + FRAME), movedWith(Map.of(START, unknown), cw -> wrapBubble(cw, "sprite", null)));
-		// Neither the game's values the mixins shadow nor a logger is state the mod keeps.
-		Consumer<MethodVisitor> game = mv -> {
-			staticField(mv, Opcodes.GETSTATIC, "LOGGER", "Lorg/slf4j/Logger;");
-			mv.visitFieldInsn(Opcodes.GETSTATIC, "net/minecraft/client/Hud", "SPRITE", "Ljava/lang/Object;");
-		};
-		assertEquals(List.of("air" + FRAME), movedWith(Map.of(START, mixin(START, cw -> start(cw, "status", game))), cw -> wrap(cw, "sprite", null, game)));
-		Consumer<MethodVisitor> client = mv -> staticField(mv, Opcodes.GETSTATIC, "client", "Lnet/minecraft/client/Minecraft;");
-		assertEquals(List.of("air" + FRAME), movedWith(Map.of(START, mixin(START, cw -> start(cw, "status", client))), cw -> wrap(cw, "sprite", null, client)));
+		Consumer<ClassWriter> reads = cw -> wrap(cw, "sprite", null, mv -> staticField(mv, Opcodes.GETSTATIC, "drawing"));
+		assertEquals(List.of("air" + FRAME), movedWith(Map.of(START, other), reads));
+		byte[] stays = mixin(START, cw -> {
+			wrap(cw, "wrapper", null, mv -> {
+				staticField(mv, Opcodes.PUTSTATIC, "drawing");
+				staticField(mv, Opcodes.GETSTATIC, "other");
+			});
+			start(cw, "decorations", mv -> staticField(mv, Opcodes.PUTSTATIC, "other"));
+		});
+		assertEquals(List.of(), movedWith(Map.of(START, stays), reads));
 	}
 
 	@Test
@@ -256,8 +240,6 @@ class SplitMethodsTest {
 			wrapBubble(cw, "sprite", null);
 			wrap(cw, "spriteNeo", "air" + FRAME, mv -> { });
 		}));
-		assertEquals(List.of(), movedWith(Map.of(START, mixin(START, cw -> wrap(cw, "spriteNeo", "air" + FRAME, mv -> { }))),
-				cw -> wrapBubble(cw, "sprite", null)));
 		// A hook of the split method at another point is another hook.
 		assertEquals(List.of("air" + FRAME), moved(Platform.SPLIT, true, cw -> {
 			wrapBubble(cw, "sprite", null);
@@ -268,12 +250,22 @@ class SplitMethodsTest {
 	@Test
 	void aStatementReachedOtherwiseThanInVanillasCodeKeepsItsHooks() throws Exception {
 		assertEquals(List.of(), moved(Platform.GUARDED_BEFORE, true, cw -> wrapBubble(cw, "sprite", null)));
+		assertEquals(List.of(), moved(Platform.VANILLA_GUARDED_BEFORE, true, cw -> wrapBubble(cw, "sprite", null)));
 		// Each branch of a condition is known by the condition leading to it: Apoli's two sprites.
 		for (int ordinal = 0; ordinal < 2; ordinal++) {
 			int nth = ordinal;
 			assertEquals(List.of("air" + FRAME), moved(Platform.BRANCHES, true, cw -> ordinal(cw, "sprite", nth)), "ordinal " + nth);
 			assertEquals(List.of(), moved(Platform.BRANCHES_SWAPPED, true, cw -> ordinal(cw, "sprite", nth)), "swapped, ordinal " + nth);
 		}
+		for (Platform platform : List.of(Platform.BRANCHES_OTHER_LOCAL, Platform.BRANCHES_COMPOUND, Platform.PAST_RETURN)) {
+			for (int ordinal = 0; ordinal < 2; ordinal++) {
+				int nth = ordinal;
+				assertEquals(List.of(), moved(platform, true, cw -> ordinal(cw, "sprite", nth)), platform + ", ordinal " + nth);
+			}
+		}
+		// What follows a loop is known by the loop's condition, its counter's steps included: vanilla's disableBlend call.
+		assertEquals(List.of("air" + FRAME), moved(Platform.AFTER_LOOP, true, cw -> wrapBubble(cw, "sprite", null)));
+		assertEquals(List.of(), moved(Platform.AFTER_OTHER_LOOP, true, cw -> wrapBubble(cw, "sprite", null)));
 	}
 
 	@Test
@@ -321,20 +313,6 @@ class SplitMethodsTest {
 				mv.visitFieldInsn(Opcodes.PUTFIELD, MIXIN, "height", "I");
 			});
 		}));
-		// State kept with a hook that is left out where it is, its point gone: it reads what the moved one sets.
-		assertEquals(List.of(), moved(Platform.SPLIT, true, cw -> {
-			cw.visitField(Opcodes.ACC_PRIVATE, "kept", "I", null, null).visitEnd();
-			inject(cw, "capture", List.of("<init>"), List.of("L" + GRAPHICS + ";gone()V"), mv -> {
-				mv.visitVarInsn(Opcodes.ALOAD, 0);
-				mv.visitFieldInsn(Opcodes.GETFIELD, MIXIN, "kept", "I");
-				mv.visitInsn(Opcodes.POP);
-			}, ann -> { }, false);
-			wrap(cw, "sprite", null, mv -> {
-				mv.visitVarInsn(Opcodes.ALOAD, 0);
-				mv.visitInsn(Opcodes.ICONST_1);
-				mv.visitFieldInsn(Opcodes.PUTFIELD, MIXIN, "kept", "I");
-			});
-		}));
 	}
 
 	/** The selectors the repaired mixin's {@code sprite} handler moved to, or none where it stayed. */
@@ -350,8 +328,6 @@ class SplitMethodsTest {
 	private static List<Object> moved(Platform platform, boolean vanilla, Map<String, byte[]> others, Consumer<ClassWriter> body) throws Exception {
 		Map<String, byte[]> mod = new HashMap<>(others);
 		mod.put(MIXIN, mixin(body));
-		mod.put(STATE, state());
-		mod.put(DUCK, duck());
 		MixinConfigFile config = others.containsKey(START)
 				? MixinConfigFile.parse("{\"required\":true,\"package\":\"com.example.mixin\",\"mixins\":[\"Start\",\"Bubbles\"]}") : config();
 		Map<String, byte[]> repaired = preflight(mod, platform, vanilla).repairs("test.mixins.json", config, Refmap.EMPTY, Set.of(), new ArrayList<>());
@@ -510,12 +486,33 @@ class SplitMethodsTest {
 		mv.visitVarInsn(Opcodes.ALOAD, 0);
 		mv.visitFieldInsn(Opcodes.GETFIELD, HUD, split ? "rightHeight" : "base", "I");
 		mv.visitVarInsn(Opcodes.ISTORE, 5);
-		if (platform == Platform.BRANCHES || platform == Platform.BRANCHES_SWAPPED) {
+		if (platform == Platform.PAST_RETURN) {
+			Label none = new Label();
+			Label drawn = new Label();
+			mv.visitVarInsn(Opcodes.ALOAD, 0);
+			mv.visitFieldInsn(Opcodes.GETFIELD, HUD, split ? "shown" : "hurts", "Z");
+			mv.visitJumpInsn(Opcodes.IFEQ, none);
+			bubble(mv, "SPRITE", 5);
+			mv.visitJumpInsn(Opcodes.GOTO, drawn);
+			mv.visitLabel(none);
+			mv.visitInsn(Opcodes.RETURN);
+			mv.visitLabel(drawn);
+			bubble(mv, "BURSTING", 5);
+			return end;
+		}
+		if (platform.name().startsWith("BRANCHES")) {
 			boolean swapped = split && platform == Platform.BRANCHES_SWAPPED;
 			Label other = new Label();
 			Label drawn = new Label();
-			mv.visitVarInsn(Opcodes.ILOAD, 4);
+			Label first = new Label();
+			if (platform == Platform.BRANCHES_COMPOUND) {
+				mv.visitVarInsn(Opcodes.ALOAD, 0);
+				mv.visitFieldInsn(Opcodes.GETFIELD, HUD, split ? "shown" : "hurts", "Z");
+				mv.visitJumpInsn(Opcodes.IFNE, first);
+			}
+			mv.visitVarInsn(Opcodes.ILOAD, split && platform == Platform.BRANCHES_OTHER_LOCAL ? 3 : 4);
 			mv.visitJumpInsn(Opcodes.IFEQ, other);
+			mv.visitLabel(first);
 			bubble(mv, swapped ? "BURSTING" : "SPRITE", 5);
 			mv.visitJumpInsn(Opcodes.GOTO, drawn);
 			mv.visitLabel(other);
@@ -523,9 +520,24 @@ class SplitMethodsTest {
 			mv.visitLabel(drawn);
 			return end;
 		}
+		if (platform == Platform.AFTER_LOOP || platform == Platform.AFTER_OTHER_LOOP) {
+			Label next = new Label();
+			Label out = new Label();
+			mv.visitInsn(Opcodes.ICONST_0);
+			mv.visitVarInsn(Opcodes.ISTORE, 6);
+			mv.visitLabel(next);
+			mv.visitVarInsn(Opcodes.ILOAD, 6);
+			mv.visitVarInsn(Opcodes.ILOAD, 4);
+			mv.visitJumpInsn(Opcodes.IF_ICMPGE, out);
+			mv.visitIincInsn(6, split && platform == Platform.AFTER_OTHER_LOOP ? 2 : 1);
+			mv.visitJumpInsn(Opcodes.GOTO, next);
+			mv.visitLabel(out);
+			bubble(mv, "SPRITE", 5);
+			return end;
+		}
 		mv.visitVarInsn(Opcodes.ALOAD, 1);
 		mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, GRAPHICS, split && platform == Platform.ALONE ? "other" : "blend", "()V", false);
-		boolean guarded = split && platform == Platform.GUARDED_BEFORE;
+		boolean guarded = platform == (split ? Platform.GUARDED_BEFORE : Platform.VANILLA_GUARDED_BEFORE);
 		if (guarded) mv.visitLabel(end);
 		Label again = new Label();
 		if (split && platform == Platform.LOOPED) mv.visitLabel(again);
@@ -578,45 +590,11 @@ class SplitMethodsTest {
 		return finish(cw);
 	}
 
-	// --- The mod's other classes -----------------------------------------------------------------------------------------
-
-	/** The mod's state: a flag one hook sets and another reads, and a method reading it. */
-	private static byte[] state() {
-		ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
-		cw.visit(Opcodes.V17, Opcodes.ACC_PUBLIC, STATE, null, "java/lang/Object", null);
-		for (String field : List.of("drawing", "other")) cw.visitField(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, field, "I", null, null).visitEnd();
-		cw.visitField(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC | Opcodes.ACC_FINAL, "LOGGER", "Lorg/slf4j/Logger;", null, null).visitEnd();
-		cw.visitField(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "client", "Lnet/minecraft/client/Minecraft;", null, null).visitEnd();
-		MethodVisitor mv = cw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "isDrawing", "()Z", null, null);
-		mv.visitCode();
-		mv.visitFieldInsn(Opcodes.GETSTATIC, STATE, "drawing", "I");
-		mv.visitInsn(Opcodes.IRETURN);
-		mv.visitMaxs(0, 0);
-		mv.visitEnd();
-		return finish(cw);
-	}
-
-	private static byte[] duck() {
-		ClassWriter cw = new ClassWriter(0);
-		cw.visit(Opcodes.V17, Opcodes.ACC_PUBLIC | Opcodes.ACC_INTERFACE | Opcodes.ACC_ABSTRACT, DUCK, null, "java/lang/Object", null);
-		cw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_ABSTRACT, "get", "()I", null, null).visitEnd();
-		return finish(cw);
-	}
-
+	/** A read or a write of a flag of the mod's, kept outside its mixins. */
 	private static void staticField(MethodVisitor mv, int opcode, String name) {
-		staticField(mv, opcode, name, "I");
-	}
-
-	private static void staticField(MethodVisitor mv, int opcode, String name, String desc) {
 		if (opcode == Opcodes.PUTSTATIC) mv.visitInsn(Opcodes.ICONST_1);
-		mv.visitFieldInsn(opcode, STATE, name, desc);
+		mv.visitFieldInsn(opcode, STATE, name, "I");
 		if (opcode == Opcodes.GETSTATIC) mv.visitInsn(Opcodes.POP);
-	}
-
-	private static void call(MethodVisitor mv, int opcode, String owner, String name, String desc) {
-		if (opcode != Opcodes.INVOKESTATIC) mv.visitVarInsn(Opcodes.ALOAD, 0);
-		mv.visitMethodInsn(opcode, owner, name, desc, opcode == Opcodes.INVOKEINTERFACE);
-		mv.visitInsn(Opcodes.POP);
 	}
 
 	private static void food(MethodVisitor mv) {
@@ -634,8 +612,7 @@ class SplitMethodsTest {
 
 	private static byte[] mixin(String name, Consumer<ClassWriter> body) {
 		ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
-		cw.visit(Opcodes.V17, Opcodes.ACC_PUBLIC | Opcodes.ACC_ABSTRACT, name, null, "java/lang/Object",
-				name.equals(START) ? new String[] {DUCK} : null);
+		cw.visit(Opcodes.V17, Opcodes.ACC_PUBLIC | Opcodes.ACC_ABSTRACT, name, null, "java/lang/Object", null);
 		AnnotationVisitor mixin = cw.visitAnnotation("Lorg/spongepowered/asm/mixin/Mixin;", false);
 		AnnotationVisitor values = mixin.visitArray("value");
 		values.visit(null, Type.getObjectType(HUD));
