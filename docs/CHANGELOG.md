@@ -10,8 +10,10 @@ What changed, and how it was verified, newest first. What is open and what comes
   networking module didn't have. It has it now, and sends it as NeoForge's register packet.
 - **PROVIDER-24** (tests): both checks of payload sizes (NET-17) know that Forgified Fabric API keeps a size and never
   reads it, so `client-ffapi` no longer fails on 26.1.2 and 26.2 for it.
-- **CORPUS-131** (tests, open): the advanced corpus run on Forge 1.19.2 no longer asks for vanilla's debug lines, which
-  never reached its log; the Forge test mod logs why a connection closes instead.
+- **CORPUS-131** (P1), fix to be confirmed by the next extended run: a client on Forge 1.19.2 with BCLib 2.1 closed its
+  connection as it joined. BCLib adds two registries by two mixins of one name, and Fabricated kept only the first one's
+  hook. The advanced corpus run no longer asks for vanilla's debug lines, which never reached its log; the Forge test
+  mod logs why a connection closes instead.
 - **NET-19** and **NET-20** opened: channels announced after the join, and a register packet a mod constructs itself.
 - **Found** by the v0.6.0-beta.5 release's dry run, whose `client-polyfrost` runs take the newest PolyPlus.
 - **Verified** (local runs, 2026-12-21): the servers on all six NeoForge versions; on 26.3 `registration-payload` fails
