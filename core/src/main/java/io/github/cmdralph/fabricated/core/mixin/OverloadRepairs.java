@@ -43,10 +43,12 @@ import org.objectweb.asm.tree.VarInsnNode;
  */
 final class OverloadRepairs extends PreflightPart {
 	private final CallRepairs calls;
+	private final ModHooks modHooks;
 
 	OverloadRepairs(PreflightClasses classes, CallRepairs calls) {
 		super(classes);
 		this.calls = calls;
+		this.modHooks = new ModHooks(classes);
 	}
 
 	/**
@@ -203,10 +205,12 @@ final class OverloadRepairs extends PreflightPart {
 					if (found == null || InjectionPoints.pointsIn(found, slices, overload, ctx) != Verdict.FOUND) continue;
 				}
 				// Its callback info must suit the method it moves to: a returnable one only one returning the same. A handler
-				// sharing the mixin's state with others that may stay moves only with them, which this doesn't do (HOOK-2's).
+				// sharing the mixin's state with others that may stay moves only with them, which this doesn't do (HOOK-2's). Nor
+				// does one move where the mod's own injector is already, which it would run beside (HUD-9's).
 				if (split && (inject && !Type.getReturnType(overload.desc).equals(Type.getReturnType(chosen.desc))
 						&& PreflightAsm.last(PreflightAsm.handlerArgs(handler)).getDescriptor().equals(MixinNames.CALLBACK_INFO_RETURNABLE)
-						|| !independentOf(mixin).contains(handler.name + handler.desc))) continue;
+						|| !independentOf(mixin).contains(handler.name + handler.desc)
+						|| modHooks.hookedThere(new ModHooks.Hook(mixin, handler, injector, ctx), overload, target))) continue;
 				// A handler taking the method's parameters takes the other's as they are, when they are the same.
 				boolean sameParameters = Arrays.equals(Type.getArgumentTypes(chosen.desc), Type.getArgumentTypes(overload.desc));
 				int inserted = replacement != null ? CallRepairs.insertedArgument(chosen.desc, overload.desc) : insertedParameter(chosen, overload);
