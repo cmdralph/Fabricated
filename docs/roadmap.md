@@ -272,11 +272,9 @@ Candidates outside the steps above, each waiting for a mod or a report that need
 
 ## Unverified
 
-- Minecraft 26.4 on Forge 67 (a beta, no CI run): its server checks were run locally (2026-12-13), with the test mods
-  alone and with Fabric API's jar, and no client has run in a game. The client cells of the support matrix's Forge 26.4
-  column are `UNVERIFIED in game`: key mapping contexts, the registry freeze on a client, the creative inventory's
-  pages, the renderer API's particle hooks, and the plugin hosts and renderer mods CI is set up to run there (Simple
-  Voice Chat, Sodium and Iris). Forge 66's Fabric API 0.169.4 has had the same local server runs, no CI run.
+- Minecraft 26.4 on Forge 67 (a beta): CI's servers and clients pass on it (run 50895447010, 2026-12-21), but no extended
+  run has covered it, so Sodium and Iris, Essential, malilib's mods, Flashback and the corpora are unchecked there. No
+  check covers its key mapping contexts, the creative inventory's pages and the `info_bar_foreground` HUD element.
 - Forge Config API Port's version 6 on NeoForge 26.4 (CFG-5): its config screens, from a mod's factory or the port's
   default, and the constructors of its `ConfigurationScreen`, are unit-tested only; no client check registers one.
 - The Mixin behaviour version NeoForge 21.1's FML 4 applies a config at (`mixin_lowest=0.16.4` assumes its own Mixin's),
