@@ -61,6 +61,7 @@
     "NetworkRegistryHandlersAccessor": ["fabric-networking-api-v1"],
     "NetworkRegistryMixin": ["fabric-networking-api-v1"],
     "NetworkRegistryUnregisteredPayloadMixin": ["fabric-networking-api-v1"],
+    "RegistrationPayloadPacketMixin": ["fabric-networking-api-v1"],
     "PackOverlaysMixin": ["fabric-resource-conditions-api-v1"],
     "PackRepositorySourcesMixin": [],
     "PacketDecoderContextMixin": ["fabric-networking-api-v1"],
