@@ -120,7 +120,7 @@ echo "::group::Run client"
 for attempt in 1 2; do
 	status=0
 	started=$SECONDS
-	rm -rf run/logs run/crash-reports client.out stop-reason.txt thread-dump.txt
+	rm -rf run/logs run/crash-reports client.out stop-reason.txt thread-dump.txt thread-dump-outside.txt
 	# A 24-bit screen with GLX: xvfb-run's default 8-bit screen has no OpenGL visual. 26.3 opens its window with SDL3,
 	# whose GLX visual request Xvfb can't match; EGL (Mesa's software renderer) works there, so SDL is told to use it.
 	export SDL_VIDEO_FORCE_EGL=1 SDL_VIDEO_X11_FORCE_EGL=1
@@ -130,16 +130,10 @@ for attempt in 1 2; do
 	client_pid=$!
 	dumped=0
 	finished_at=""
-	# What every game thread is doing, so a hang can be diagnosed from the log. SIGQUIT makes a JVM print every thread's
-	# stack to its output (client.out) and carry on; jstack can't attach to the game here. Every Java process the
-	# launcher started, the game's included; a shell would quit on it.
+	# What every game thread is doing, so a hang can be diagnosed from the log (smoke-lib.sh); it fails nothing.
 	dump_threads() {
 		dumped=1
-		for pid in $(descendants "$client_pid"); do
-			if [ "$(cat "/proc/$pid/comm" 2>/dev/null)" = java ]; then kill -QUIT "$pid" 2>/dev/null || true; fi
-		done
-		sleep 3
-		awk '/^Full thread dump/ { dump = 1 } dump' client.out > thread-dump.txt || true
+		dump_java_threads "$client_pid" client.out thread-dump.txt thread-dump-outside.txt || true
 	}
 	stop="Preparing crash report|Game crashed!|Crash report saved to|Failed to wait for future|Mixin prepare for mod .* failed"
 	while kill -0 "$client_pid" 2>/dev/null; do
@@ -230,7 +224,7 @@ for report in run/crash-reports/*.txt; do
 done
 if [ -f thread-dump.txt ]; then
 	echo "::group::Thread dump of a game stuck before the timeout or shutting down (game threads)"
-	awk 'BEGIN { RS = ""; ORS = "\n\n" } /^"(Render thread|Server thread|Netty|Local|IO-Worker|Worker-Main)/' thread-dump.txt || true
+	show_thread_dumps thread-dump.txt thread-dump-outside.txt
 	echo "::endgroup::"
 fi
 if [ -n "${SMOKE_CLOSE_SCREENS:-}" ]; then report_closed_screens "$log"; fi

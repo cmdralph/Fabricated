@@ -302,3 +302,117 @@ evaluate() {
 	echo "Checks of ${SMOKE_RUN:-$side}:"
 	python3 -I "$root/ci/check-log.py" "${args[@]}"
 }
+
+# dump_java_threads <pid> <console> <dump> <outside>: what the Java processes under <pid> are doing, so a hang can be
+# diagnosed from the log. SIGQUIT makes a JVM print every thread's stack to its output (<console>, which they share) and
+# carry on, and jstack can't attach to the game here. What is appended to the console tells whose dump it is, so one
+# process is signalled at a time, the deepest (the game's) first: a late dump is then never taken for the game's. <dump>
+# gets the console from the first dump on. A process that printed none, as a JVM that reaches no safepoint prints none, is
+# looked at from outside (outside_view), into <outside>. A dump takes about DUMP_SECONDS (35) at most, of the 45 the
+# harness leaves before its timeout. PROC_ROOT stands in for /proc in the tests.
+dump_java_threads() {
+	local console="$2" dump="$3" outside="$4" proc="${PROC_ROOT:-/proc}" pid pids='' silent='' has_game='' size waited
+	local dump_deadline=$((SECONDS + ${DUMP_SECONDS:-35}))
+	: > "$outside"
+	for pid in $(descendants "$1"); do
+		[ "$(cat "$proc/$pid/comm" 2>/dev/null)" = java ] || continue
+		pids="$pid $pids"
+		# HeadlessMC's own JVM runs smoke-client.sh's hmc.jar; any other is the game's.
+		case " $(cat "$proc/$pid/cmdline" 2>/dev/null | tr '\0' ' ') " in
+			*' hmc.jar '*) ;;
+			*) has_game=1 ;;
+		esac
+	done
+	if [ -z "$pids" ]; then
+		echo "No Java process is running under the client, neither the launcher's nor the game's: no threads to dump" | tee -a "$outside"
+	elif [ -z "$has_game" ]; then
+		echo "No Java process but the launcher's is running: there are no game threads to dump" | tee -a "$outside"
+	fi
+	for pid in $pids; do
+		size=$(wc -c < "$console")
+		kill -QUIT "$pid" 2>/dev/null || continue
+		waited=0
+		# grep -c reads to the end: one that stops at its match would break the pipe, which pipefail takes for no match.
+		until tail -c "+$((size + 1))" "$console" | grep -c '^Full thread dump' > /dev/null; do
+			if [ "$waited" -ge $((${DUMP_ANSWER_SECONDS:-5} * 5)) ]; then
+				silent="$silent $pid"
+				break
+			fi
+			sleep 0.2
+			waited=$((waited + 1))
+		done
+		# The rest of this dump, before the next one starts.
+		sleep 1
+	done
+	for pid in $silent; do
+		outside_view "$pid" "$outside"
+	done
+	# Last, so that a dump which came late is in it too.
+	awk '/^Full thread dump/ { dump = 1 } dump' "$console" > "$dump" || true
+}
+
+# outside_view <pid> <file>: what can be seen of a Java process without its JVM's help, added to <file>: its state, its
+# signal masks and each thread's from /proc, then the stacks jhsdb reads out of its memory, native frames included (plain
+# jstack where that fails), with the jhsdb of the JDK it runs on. Each step is bounded, all by dump_java_threads's
+# dump_deadline. As root where sudo asks for no password: Yama lets only an ancestor trace a process or read its threads'
+# system calls.
+outside_view() {
+	local pid="$1" file="$2" proc="${PROC_ROOT:-/proc}" sudo_ok='' jhsdb seen
+	echo "Java process $pid printed no thread dump of its own after SIGQUIT; it is looked at from outside" | tee -a "$file"
+	if timeout -s KILL 2 sudo -n true > /dev/null 2>&1; then sudo_ok=1; fi
+	look "$file" "/proc/$pid: its state and signals, then each thread's id, name, state, wchan and system call" 5 \
+		bash -c "$(declare -f proc_view); proc_view \"\$1\"" _ "$proc/$pid" || true
+	jhsdb=$(readlink "$proc/$pid/exe" 2>/dev/null || true)
+	jhsdb="${jhsdb%/*}/jhsdb"
+	if [ ! -x "$jhsdb" ]; then
+		echo "-- no jhsdb beside the java process $pid runs ($jhsdb)" >> "$file"
+		return
+	fi
+	# --mixed marks each thread it prints with a line of dashes, and can end well having printed none.
+	seen=$(grep -c '^--------' "$file" || true)
+	if ! look "$file" "jhsdb jstack --mixed --pid $pid" 15 "$jhsdb" jstack --mixed --pid "$pid" ||
+		[ "$(grep -c '^--------' "$file" || true)" = "$seen" ]; then
+		look "$file" "jhsdb jstack --pid $pid" 8 "$jhsdb" jstack --pid "$pid" || true
+	fi
+}
+
+# look <file> <title> <seconds> <command...>: the command's output under its title, added to <file>; stopped after that
+# long, or at dump_deadline. It fails when the command does, is stopped, or isn't started for want of time.
+look() {
+	local file="$1" title="$2" limit="$3" left=$((dump_deadline - SECONDS)) status=0
+	shift 3
+	if [ "$left" -lt "$limit" ]; then limit=$left; fi
+	if [ "$limit" -le 0 ]; then
+		echo "-- $title: not run, no time left" >> "$file"
+		return 1
+	fi
+	echo "-- $title" >> "$file"
+	# A command run by sudo is root's, out of the outer timeout's reach, so it has its own; the outer one bounds sudo.
+	# The output goes to a file, so nothing left behind holds the harness up on a pipe.
+	if [ -n "$sudo_ok" ]; then
+		timeout -s KILL $((limit + 1)) sudo -n timeout -s KILL "$limit" "$@" < /dev/null >> "$file" 2>&1 || status=$?
+	else
+		timeout -s KILL "$limit" "$@" < /dev/null >> "$file" 2>&1 || status=$?
+	fi
+	if [ "$status" -ne 0 ]; then echo "-- $title: failed or stopped after at most $limit s (status $status)" >> "$file"; fi
+	return "$status"
+}
+
+# proc_view <process's /proc folder>: outside_view's part from /proc; "?" for what can't be read.
+proc_view() {
+	local task
+	grep -E '^(State|Threads|SigBlk|SigIgn|SigCgt):' "$1/status"
+	for task in "$1"/task/*; do
+		printf '%s %s | %s | %s | %s\n' "${task##*/}" "$(cat "$task/comm" 2>/dev/null || echo '?')" \
+			"$(sed -n 's/^State:[[:space:]]*//p' "$task/status" 2>/dev/null)" \
+			"$(cat "$task/wchan" 2>/dev/null || echo '?')" "$(cat "$task/syscall" 2>/dev/null || echo '?')"
+	done
+}
+
+# show_thread_dumps <dump> <outside>: dump_java_threads's files, for the log: of the dumps, the game's own threads and
+# those that launch it ("main" until it is named "Render thread", mod loading's and the pools'); of a process looked at
+# from outside, every thread, each part cut at 600 lines (the file itself is uploaded with the logs).
+show_thread_dumps() {
+	awk 'BEGIN { RS = ""; ORS = "\n\n" } /^"(main"|Render thread|Server thread|Netty|Local|IO-Worker|Worker-Main|modloading-worker|pool-)/' "$1" || true
+	awk '/^-- / { lines = 0 } lines++ < 600' "$2" || true
+}
