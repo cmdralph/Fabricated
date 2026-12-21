@@ -17,7 +17,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.item.crafting.Ingredient;
 
 /**
- * Ingredients on the network as upstream sends them, where Forge 61 to 66's codecs can't: an empty optional ingredient
+ * Ingredients on the network as upstream sends them, where Forge 61 to 67's codecs can't: an empty optional ingredient
  * as vanilla's empty item list ({@link OptionalIngredientCodec}, CORPUS-83), and a Fabric mod's own ingredient in
  * vanilla's form ({@link FabricIngredientCodec}, CORPUS-85). The codecs Forge's patch builds are wrapped once the class
  * has made them, before any other class's codec (a recipe's, Fabric API's recipe sync) is built from them. By then the

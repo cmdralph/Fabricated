@@ -38,7 +38,7 @@ import net.minecraft.world.phys.AABB;
 /**
  * The terrain block's Fabric model gives a level-aware particle material
  * ({@code FabricBlockStateModel.particleMaterial} with the level), which Forge 64 to 66 ask a model with its model data
- * instead of (PART-4): this check's wrapper of the model calls {@link #asked} as it gives it, which logs once for each
+ * instead of, and Forge 67 asks itself (PART-4): this check's wrapper of the model calls {@link #asked} as it gives it, which logs once for each
  * place the game asked from. Once the player is in the world, this client makes the block's breaking particles (whose
  * sprite Forge sets again in {@code TerrainParticle.updateSprite}) and a block marker of it, and shows the screen
  * effect inside it: the block is put at the player's eye on this client only, at the end of each client tick until the

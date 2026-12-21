@@ -6,7 +6,7 @@ import net.minecraft.server.RegistryLayer;
 import net.minecraft.server.ReloadableServerRegistries;
 import net.minecraft.world.level.storage.loot.LootTable;
 
-/** What a reload of the reloadable registries gives {@link LootBridge} on Forge 61 to 66: a {@code LoadResult}. */
+/** What a reload of the reloadable registries gives {@link LootBridge} on Forge 61 to 67: a {@code LoadResult}. */
 final class LootReload {
 	private LootReload() {
 	}

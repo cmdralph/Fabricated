@@ -5,8 +5,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.resources.Identifier;
 
@@ -14,7 +12,7 @@ import net.minecraft.resources.Identifier;
  * Forge's half of the renderer and client API test mod (26.x), beside the shared one (mc/shared), whose entrypoint
  * mc/platform-forge.gradle adds: Fabric's screen input events, which Fabricated fires from Forge's screen input hooks
  * ({@link ScreenInputCheck}), a HUD element attached before the hotbar, which Fabricated draws from Forge's HUD layer for
- * it (HUD-2), and the terrain block's level-aware particle material where Forge asks a model with its model data
+ * it (HUD-2), and the terrain block's level-aware particle material, which Forge's own particle code has to ask for
  * ({@link ParticleSpriteCheck}, PART-4).
  */
 public final class ForgeFrapiClient implements ClientModInitializer {
@@ -25,10 +23,9 @@ public final class ForgeFrapiClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		ParticleSpriteCheck.register();
-		HudElementRegistry.attachElementBefore(VanillaHudElements.HOTBAR, Identifier.fromNamespaceAndPath("fabricated_testmod_frapi", "before_hotbar"),
-				(graphics, deltaTracker) -> {
-					if (!beforeHotbar.getAndSet(true)) FrapiTestMod.LOGGER.info("FABRICATED-TEST hud element before the hotbar OK");
-				});
+		FrapiClientCompat.attachBeforeHotbar(Identifier.fromNamespaceAndPath("fabricated_testmod_frapi", "before_hotbar"), () -> {
+			if (!beforeHotbar.getAndSet(true)) FrapiTestMod.LOGGER.info("FABRICATED-TEST hud element before the hotbar OK");
+		});
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
 			if (!beforeHotbar.get()) FrapiTestMod.LOGGER.error("FABRICATED-TEST hud element before the hotbar FAILED: never drawn");
 		});

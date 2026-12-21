@@ -54,7 +54,7 @@ import net.minecraftforge.registries.RegistryManager;
  * <p>Fabric mods register their content directly from their initializers. Forge opens vanilla's registries for its
  * registration events only ({@code UNFREEZE_DATA}, then {@code LOAD_REGISTRIES}), and each registry it manages only for
  * that registry's own event; the others are locked, those whose event hasn't come yet too (found on Forge 47, whose
- * registration Forge 61 to 66 keep: read in their {@code ForgeStatesProvider}, {@code GameData} and {@code ForgeRegistry}).
+ * registration Forge 61 to 67 keep: read in their {@code ForgeStatesProvider}, {@code GameData} and {@code ForgeRegistry}).
  * The initializers run in the event after the attribute registry's, as every mod has registered its attributes by then,
  * Forge's own among them, which the attribute builders Forge patches include (a Fabric initializer building an entity's
  * attributes needs them), with every other registry Forge manages for vanilla opened for as long as they run, then locked

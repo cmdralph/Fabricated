@@ -8,7 +8,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 
 /**
- * Fabric API's character typing events on Forge 64 to 66 (26.x's {@code fabric-screen-api-v1}, passed through), as
+ * Fabric API's character typing events on Forge 64 to 67 (26.x's {@code fabric-screen-api-v1}, passed through), as
  * {@link ScreenInputEvents} fires its key events: around the screen's {@code charTyped} call, which Forge moved from
  * the keyboard handler into {@code ForgeHooksClient.onScreenCharTyped}.
  */

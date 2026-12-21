@@ -34,7 +34,7 @@ public final class ScreenInputCheck {
 	private static final int RELEASE = 0;
 	/** Button 8: no widget answers it (they take the left button only). */
 	private static final int BUTTON = 7;
-	private static final KeyEvent KEY = new KeyEvent(InputConstants.KEY_LSHIFT, 0, 0);
+	private static final KeyEvent KEY = FrapiClientCompat.keyPress(InputConstants.KEY_LSHIFT);
 	private static final CharacterEvent CHARACTER = new CharacterEvent('x');
 	/** Ticks between two sends, and sends at most: past those, the report says what never arrived. */
 	private static final int SEND_TICKS = 5;

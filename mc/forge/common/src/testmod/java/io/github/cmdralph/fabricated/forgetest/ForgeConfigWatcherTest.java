@@ -13,7 +13,7 @@ import net.fabricmc.loader.api.FabricLoader;
 /**
  * A Fabric mod watching its config file with night-config's default file watcher, as Forge Config API Port's Fabric
  * build does, which gets Forge's copy of night-config there (CORPUS-116): the file is changed until the watcher runs its
- * handler. Forge 61 to 66's night-config runs that handler on an executor thread that isn't a daemon, which on Forge 66,
+ * handler. Forge 61 to 67's night-config runs that handler on an executor thread that isn't a daemon, which on Forge 66,
  * whose client no longer exits once its main thread ends, kept the game up after it closed, until the client's shutdown
  * watchdog wrote a crash report: the client run's exit check ({@code client-exit}) fails then.
  */

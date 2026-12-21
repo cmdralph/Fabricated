@@ -1,0 +1,19 @@
+plugins {
+    id 'java'
+    id 'net.minecraftforge.gradle'
+}
+
+apply from: rootProject.file('mc/mc.gradle')
+
+// The pass-through modules the in-game mod calls besides those its plan lists (an unlisted module passes through).
+dependencies {
+    compileOnly fabricApi(['fabric-api-lookup-api-v1', 'fabric-item-api-v1', 'fabric-registry-sync-v0',
+            'fabric-renderer-indigo', 'fabric-rendering-v1', 'fabric-transfer-api-v1'])
+}
+
+// The test mod's checks of what only Fabric API 0.169 and later for 26.3 and 26.4 has: mod protocols, one of which its
+// descriptor declares, and payload types with a decode predicate.
+testmodDescriptor.testmod << [
+        entrypoints: [main: ['io.github.cmdralph.fabricated.testmod.ModProtocolTest', 'io.github.cmdralph.fabricated.testmod.DecodePredicateTest']],
+        custom: ['fabric:mod_protocol_v1': [id: 'fabricated_testmod:declared', name: 'Fabricated Test Mod', version: '1.2.3']],
+]

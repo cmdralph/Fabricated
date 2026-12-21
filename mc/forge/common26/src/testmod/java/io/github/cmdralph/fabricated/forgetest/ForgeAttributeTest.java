@@ -10,7 +10,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
 
 /**
- * The forge test mod's part for fabric-object-builder-api-v1's default attribute event on Forge 64 to 66, where
+ * The forge test mod's part for fabric-object-builder-api-v1's default attribute event on Forge 64 to 67, where
  * Fabricated passes the module through (with Fabric API's jar only): a cow's default armor, set through
  * {@code FabricDefaultAttributeRegistry.MODIFY}, must be what the game reads by the first tick, with the cow's other
  * defaults still there. Forge builds the attributes the game reads after its attribute modification event, in which the
