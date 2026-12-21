@@ -332,17 +332,18 @@ public final class KnownLimits {
 					"NeoForge and Forge ask the soil's canSustainPlant where vanilla checks the soil of a cactus, a mushroom or a stem's fruit,"
 							+ " answering for every kind of plant at once, so hooks of vanilla's checks there can't apply: Farmer's Delight's rich soil"
 							+ " doesn't take cactus, mushrooms or stems' fruit through them (SEAM-12)"),
-			// A hook of vanilla's farmland check in a crop's growth speed on Forge, which Fabricated puts back for the CropBlocks
-			// keeping the checks Forge's canSustainPlant asks: a stem's and the pitcher crop's growth (1.20 on), which make the
-			// method's checks too, are asked as Forge has it. The hook applies, and doesn't run for them. Pre-flight's note that
-			// it puts the call back alone, as the other applied notes' limits match any mod's: not its note of a class a native
-			// mod's mixin keeps as Forge has it, where the hook runs for no crop.
+			// A hook of vanilla's farmland check in a crop's growth speed on Forge 64 to 67, which Fabricated puts back for the
+			// CropBlocks and the pitcher crop keeping the checks Forge's canSustainPlant asks: a stem's growth, which makes the
+			// method's checks too, is asked as Forge has it, its mayPlaceOn taking a soil tag of its own. The hook applies, and
+			// doesn't run for stems. Up to 61 it does, so the note is 26.x's alone, told by the soil tag it names. Pre-flight's
+			// note that it puts the call back, as the other applied notes' limits match any mod's: not its note of a class a
+			// native mod's mixin keeps as Forge has it, where the hook runs for no crop.
 			new Limit(Set.of("Forge"), null,
-					Pattern.compile("^@\\w+ \\S+ hooks \\S+ in (?:getGrowthSpeed|m_52272_), vanilla's call Forge's CropBlock makes through the soil state's"
-							+ " canSustainPlant\\([^)]*\\) instead; Fabricated puts it back there"),
-					"Forge asks the soil's canSustainPlant in a crop's growth speed, which Fabricated answers with vanilla's farmland check for the crops"
-							+ " that are CropBlocks keeping their checks: a stem's growth and, from Minecraft 1.20, the pitcher crop's, which ask the same"
-							+ " method, are asked as Forge has it, so hooks of vanilla's farmland check there don't run for them (SEAM-12)", true),
+					Pattern.compile("^@\\w+ \\S+ hooks \\S+ in getGrowthSpeed, vanilla's call Forge's CropBlock makes through the soil state's"
+							+ " canSustainPlant\\([^)]*\\) instead; Fabricated puts it back there.*#minecraft:grows_crops"),
+					"Forge asks a stem's soil in its growth speed by a tag of the stem's own, besides any farmland block, so vanilla's farmland check"
+							+ " goes back there for crops and the pitcher crop alone: hooks of that check don't run for melon and pumpkin stems (SEAM-12)",
+					true),
 			// FrozenLib's hooks of vanilla's container lookups in the hopper's ejectItems and suckInItems, which NeoForge 21.11 on
 			// makes through a lookup of its own answering a container or an item handler.
 			Limit.ofMod(Set.of("NeoForge"), mixins("mixin/frozenlib.block.mixins.json", "net.frozenblock.lib.block.mixin.storage.hopper", "HopperBlockEntityMixin"),

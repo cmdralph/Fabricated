@@ -47,7 +47,7 @@ public class CropGrowthTest {
 	/** A platform's form: its extensions, the era of its game (the farm block's name, its checks) and the names it runs with. */
 	enum Form {
 		NEOFORGE_21(false, false, false, false), NEOFORGE_1211(false, false, false, false), NEOFORGE_26(false, false, true, false), FORGE_47(true, true, false, false),
-		FORGE_52(true, false, false, true), FORGE_64(true, false, true, true);
+		FORGE_52(true, false, false, true), FORGE_61(true, false, false, true), FORGE_64(true, false, true, true);
 
 		final boolean forge, srg, java25, farmCrops;
 
@@ -65,6 +65,16 @@ public class CropGrowthTest {
 
 		String farm() {
 			return java25 ? "FarmlandBlock" : "FarmBlock";
+		}
+
+		/**
+		 * Forge's {@code mayPlaceOn} of a stem and of the pitcher crop, as each version's patches leave it: vanilla's farmland up to
+		 * 52; any FarmBlock on 61; on 64 to 66 any FarmlandBlock, a stem's soil tag too (dirt stands for one here).
+		 */
+		String mayPlaceOn(boolean stem) {
+			if (this == FORGE_47 || this == FORGE_52) return "state.$is$(Blocks.$FARMLAND$)";
+			if (this == FORGE_61) return "state.$getBlock$() instanceof FarmBlock";
+			return (stem ? "state.$is$(Blocks.DIRT) || " : "") + "state.$getBlock$() instanceof FarmlandBlock";
 		}
 
 		/** NeoForge's canSustainPlant's answer: its own TriState on 21.1, Minecraft's from 21.11. */
@@ -137,7 +147,8 @@ public class CropGrowthTest {
 			put(sources, "net.minecraftforge.common.IPlantable", """
 					public interface IPlantable {
 						default PlantType getPlantType(net.minecraft.world.level.BlockGetter level, net.minecraft.core.BlockPos pos) {
-							return this instanceof net.minecraft.world.level.block.CropBlock ? PlantType.CROP : PlantType.PLAINS;
+							return this instanceof net.minecraft.world.level.block.CropBlock || this == net.minecraft.world.level.block.Blocks.PITCHER_CROP
+									? PlantType.CROP : PlantType.PLAINS;
 						}
 						net.minecraft.world.level.block.state.BlockState getPlant(net.minecraft.world.level.BlockGetter level, net.minecraft.core.BlockPos pos);
 					}""");
@@ -153,7 +164,7 @@ public class CropGrowthTest {
 						}
 					}""");
 			// Forge's isFertile default: 47 and 52 ask for vanilla's farmland, 61 any FarmBlock, 64 to 66 any FarmlandBlock.
-			String fertile = form.srg || !form.java25 ? "state.$is$(net.minecraft.world.level.block.Blocks.$FARMLAND$)"
+			String fertile = form.srg || form == Form.FORGE_52 ? "state.$is$(net.minecraft.world.level.block.Blocks.$FARMLAND$)"
 					: "state.$getBlock$() instanceof net.minecraft.world.level.block." + farm;
 			put(sources, ext + ".IForgeBlock", """
 					import net.minecraft.world.level.block.state.BlockState;
@@ -236,6 +247,20 @@ public class CropGrowthTest {
 					}""".formatted(ext));
 			put(sources, "net.minecraft.world.level.block.BushBlock", "public class BushBlock extends Block { public BushBlock(String name) { super(name); } }");
 		}
+		for (String plant : List.of("StemBlock", "PitcherCropBlock")) {
+			boolean stem = plant.equals("StemBlock");
+			put(sources, "net.minecraft.world.level.block." + plant, !form.forge ? "public class %s extends BushBlock { public %s(String name) { super(name); } }"
+					.formatted(plant, plant) : """
+					import net.minecraft.world.level.block.state.BlockState;
+					public class %s extends BushBlock {
+						public %s(String name) { super(name); }
+						@Override protected boolean $mayPlaceOn$(BlockState state, net.minecraft.world.level.BlockGetter level, net.minecraft.core.BlockPos pos) {
+							return %s;
+						}
+						%s
+					}""".formatted(plant, plant, form.mayPlaceOn(stem), stem ? "@Override public net.minecraftforge.common.PlantType getPlantType("
+							+ "net.minecraft.world.level.BlockGetter level, net.minecraft.core.BlockPos pos) { return net.minecraftforge.common.PlantType.CROP; }" : ""));
+		}
 		put(sources, "net.minecraft.world.level.block." + farm, """
 				public class %s extends Block {
 					public static final net.minecraft.world.level.block.state.properties.IntegerProperty $MOISTURE$ = new net.minecraft.world.level.block.state.properties.IntegerProperty();
@@ -246,7 +271,9 @@ public class CropGrowthTest {
 					public static final Block AIR = new Block("air"), DIRT = new Block("dirt"), STONE = new Block("stone"), CACTUS = new Block("cactus");
 					public static final Block $FARMLAND$ = new %s("farmland");
 					public static final Block OWN_FARM = new com.example.OwnFarm(), OVERRIDING = new com.example.OverridingSoil(), TAGGED_DIRT = new Block("tagged dirt");
-					public static final Block WHEAT = new CropBlock("wheat"), PICKY = new com.example.PickyCrop(), STEM = new BushBlock("stem");
+					public static final Block WHEAT = new CropBlock("wheat"), PICKY = new com.example.PickyCrop(), BUSH = new BushBlock("bush");
+					public static final Block STEM = new StemBlock("stem"), PICKY_STEM = new com.example.PickyStem(), PLAINS_STEM = new com.example.PlainsStem();
+					public static final Block PITCHER_CROP = new PitcherCropBlock("pitcher crop"), OTHER_PITCHER = new PitcherCropBlock("other pitcher");
 					public static final Block PLAINS_CROP = new com.example.PlainsCrop(), CACTUS_PLANT = new com.example.CactusPlant();
 					public static final java.util.Set<Block> TAGGED = java.util.Set.of($FARMLAND$, TAGGED_DIRT);
 				}""".formatted(farm));
@@ -329,6 +356,13 @@ public class CropGrowthTest {
 						return state.$is$(net.minecraft.world.level.block.Blocks.DIRT);
 					}
 				}""");
+		// Stems overriding what Forge asks them: a soil of their own (dirt), a plant type of PLAINS.
+		put(sources, "com.example.PickyStem", "public class PickyStem extends net.minecraft.world.level.block.StemBlock { public PickyStem() { super(\"picky stem\"); }"
+				+ (form.forge ? " @Override protected boolean $mayPlaceOn$(net.minecraft.world.level.block.state.BlockState state, net.minecraft.world.level.BlockGetter level,"
+						+ " net.minecraft.core.BlockPos pos) { return state.$is$(net.minecraft.world.level.block.Blocks.DIRT); }" : "") + " }");
+		put(sources, "com.example.PlainsStem", "public class PlainsStem extends net.minecraft.world.level.block.StemBlock { public PlainsStem() { super(\"plains stem\"); }"
+				+ (form.forge ? " @Override public net.minecraftforge.common.PlantType getPlantType(net.minecraft.world.level.BlockGetter level,"
+						+ " net.minecraft.core.BlockPos pos) { return net.minecraftforge.common.PlantType.PLAINS; }" : "") + " }");
 		// The hooks, as Balm's make them: of the farmland check, which takes the soil and may speed it up (its custom farmland);
 		// of the 26.x moisture check, which may read it as moist.
 		put(sources, "com.example.Hook", """
@@ -375,7 +409,8 @@ public class CropGrowthTest {
 
 	/** The soils around the crop, by the stand-in's field: each kept by every place, then each place but the middle in turn. */
 	private static final List<String> SOILS = List.of("FARMLAND", "DRY_FARMLAND", "DIRT", "STONE", "OWN_FARM", "OVERRIDING", "TAGGED_DIRT");
-	private static final List<String> CROPS = List.of("WHEAT", "PICKY", "STEM", "PLAINS_CROP", "CACTUS_PLANT");
+	private static final List<String> CROPS = List.of("WHEAT", "PICKY", "STEM", "PICKY_STEM", "PLAINS_STEM", "PITCHER_CROP", "OTHER_PITCHER", "BUSH",
+			"PLAINS_CROP", "CACTUS_PLANT");
 
 	@Test
 	void theGrowthSpeedIsThePlatformsForEveryCropAndSoil(@TempDir Path dir) throws Exception {
@@ -403,9 +438,10 @@ public class CropGrowthTest {
 	 * Balm's hooks: of the farmland check (an injection at vanilla's {@code is} of the soil, which takes the soil and may set
 	 * its speed: its custom farmland, here the platform mod's farm block), and on 26.x of the moisture check, whose value it
 	 * may change. Once put back, each runs for the soils whose check goes back (vanilla's farmland; on NeoForge 21.x and Forge
-	 * from 52 no other farm block; on Forge the crops keeping their checks), and the speed it sets is the growth speed's; a
-	 * soil answering the platform's checks itself, a farm block the platform counts as farmland and, on Forge, a crop
-	 * overriding its checks or no CropBlock are asked as the platform has it, without the hooks.
+	 * from 52 no other farm block; on Forge the crops keeping their checks, stems (up to 61) and vanilla's pitcher crop among
+	 * them), and the speed it sets is the growth speed's; a soil answering the platform's checks itself, a farm block the
+	 * platform counts as farmland and, on Forge, a crop overriding its checks, a stem on 64 to 66, a second pitcher crop (its
+	 * plant type isn't CROP) or another block are asked as the platform has it, without the hooks.
 	 */
 	@Test
 	void hooksOfVanillasChecksRunForTheSoilsWhoseChecksGoBack(@TempDir Path dir) throws Exception {
@@ -441,13 +477,18 @@ public class CropGrowthTest {
 			List<String> overriding = grow(hooked, form, "WHEAT", "OVERRIDING", "OVERRIDING", false);
 			assertTrue(overriding.contains("overriding soil asked") && overriding.stream().noneMatch(l -> l.contains("hooked")), form + " " + overriding);
 			if (form.forge) {
-				for (String crop : List.of("PICKY", "STEM")) {
+				List<String> vanillas = form.java25 ? List.of("PITCHER_CROP") : List.of("PITCHER_CROP", "STEM");
+				for (String crop : CROPS) {
+					if (crop.equals("WHEAT")) continue;
 					List<String> other = grow(hooked, form, crop, "FARMLAND", "FARMLAND", false);
-					assertTrue(other.stream().noneMatch(l -> l.startsWith("farmland hooked")), form + " " + crop + " " + other);
+					long ran = other.stream().filter(l -> l.startsWith("farmland hooked")).count();
+					assertEquals(vanillas.contains(crop) ? 9 : 0, ran, form + " " + crop + " " + other);
 				}
 			}
 		}
 	}
+
+	private static final Map<Map<String, byte[]>, ClassLoader> LOADERS = new java.util.IdentityHashMap<>();
 
 	/**
 	 * The crop's growth speed at (0, 1, 0), the middle soil below it {@code soil} and the eight around {@code around}
@@ -456,9 +497,11 @@ public class CropGrowthTest {
 	 */
 	@SuppressWarnings("unchecked")
 	private static List<String> grow(Map<String, byte[]> classes, Form form, String crop, String soil, String around, boolean custom) throws Exception {
-		ClassLoader loader = loader(classes);
+		// One loader for each set of classes, as a game has one: the answers the class keeps for the crops stay between calls.
+		ClassLoader loader = LOADERS.computeIfAbsent(classes, CropGrowthTest::loader);
 		Class<?> hook = loader.loadClass("com.example.Hook");
 		hook.getField("custom").set(null, custom);
+		((List<String>) hook.getField("LOG").get(null)).clear();
 		Class<?> blocks = loader.loadClass("net.minecraft.world.level.block.Blocks"), blockClass = loader.loadClass("net.minecraft.world.level.block.Block");
 		Class<?> stateClass = loader.loadClass("net.minecraft.world.level.block.state.BlockState");
 		Class<?> posClass = loader.loadClass("net.minecraft.core.BlockPos");
