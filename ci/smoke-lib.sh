@@ -97,6 +97,30 @@ install_runtime_test() {
 	}
 }
 
+# client_jvm_args: the game's own options on a client. SMOKE_CLOSE_SCREENS=1 (ci/runs.tsv's corpus clients) has
+# mc-runtime-test close whatever screen is open once the player is in the world, where it otherwise waits until none is: a
+# mod's screen asking the player to choose (Origins' ChooseOriginScreen) never closes, and the run ended at its time limit
+# saying nothing of what loaded (CORPUS-66). It still waits for the player's chunk and ticks. A client that never has a
+# player in a world, as a disconnected one, has nothing closed, and vanilla's error screen still stops the game.
+client_jvm_args() {
+	echo "-Djava.awt.headless=true -DMcRuntimeGameTest=false${SMOKE_CLOSE_SCREENS:+ -DMcRuntimeGameTestCloseAnyScreen=true}${SMOKE_JVM_ARGS:+ $SMOKE_JVM_ARGS}"
+}
+
+# report_closed_screens <game log>: a warning per class of screen mc-runtime-test closed (its "Screen not yet null:
+# <screen>", then "Closing screen"), once each, so a run that SMOKE_CLOSE_SCREENS let finish says which screen it passed
+# over. Vanilla's CreateWorldScreen, which mc-runtime-test closes in every run, isn't named.
+report_closed_screens() {
+	[ -f "$1" ] || return 0
+	awk '
+		/Screen not yet null: / { screen = $0; sub(/.*Screen not yet null: /, "", screen); sub(/(@[0-9a-f]+)?[ \t\r]*$/, "", screen); next }
+		/Closing screen[ \t\r]*$/ {
+			if (screen != "" && screen !~ /\.worldselection\.CreateWorldScreen$/ && !seen[screen]++)
+				print "::warning::A screen was open with the player in the world and was closed for the run to go on: " screen
+			screen = ""
+		}
+	' "$1"
+}
+
 # The Fabricated jar the build left for this version (the newest, should a local build have left several).
 fabricated_jar() {
 	local name found

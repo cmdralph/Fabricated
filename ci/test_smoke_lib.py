@@ -164,6 +164,123 @@ class RuntimeTestTest(unittest.TestCase):
         self.assertEqual(list(self.mods.iterdir()), [])
 
 
+# The harness's client script runs with these in place of the platform's adapter, its installer and the game: the
+# "launcher" records its arguments and writes the game log a world with Origins' screen gives.
+CLIENT_ADAPTER = """
+jar_globs=(fabricated-*.jar)
+testmods_dir="$root/testmods"
+mcrt_loader=neoforge
+client_launch_id=fake
+install_client() { mkdir -p "$1/versions"; }
+config_defaults() { :; }
+client_keys() { :; }
+"""
+
+# Of a game in its world: the screen it names each tick until mc-runtime-test closes it, which it does where told to.
+FAKE_XVFB_RUN = """#!/usr/bin/env bash
+printf '%s\\n' "$@" > "$(dirname "$0")/launch"
+mkdir -p run/logs
+{
+	echo '[Render thread/INFO] [minecraft/Minecraft]: Screen not yet null: net.minecraft.client.gui.screens.worldselection.CreateWorldScreen@1a'
+	echo '[Render thread/INFO] [minecraft/Minecraft]: Closing screen'
+	echo '[Render thread/INFO] [minecraft/Minecraft]: Screen not yet null: io.github.apace100.origins.screen.ChooseOriginScreen@6f3a'
+	case "$*" in
+		*-DMcRuntimeGameTestCloseAnyScreen=true*)
+			echo '[Render thread/INFO] [minecraft/Minecraft]: Closing screen'
+			echo '[Render thread/INFO] [minecraft/Minecraft]: Successfully finished.' ;;
+	esac
+} > run/logs/latest.log
+"""
+
+CLOSED = "was closed for the run to go on: "
+
+
+class ScreenTest(unittest.TestCase):
+    """SMOKE_CLOSE_SCREENS (CORPUS-66): mc-runtime-test closes a screen open in the world, and the harness names it."""
+
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        self.bin = self.dir / "bin"
+        self.bin.mkdir()
+
+    def args(self, settings):
+        _, output = source_lib(settings + "client_jvm_args", self.dir, self.bin)
+        return output.split()
+
+    def test_nothing_is_closed_unless_asked(self):
+        self.assertEqual(self.args(""), ["-Djava.awt.headless=true", "-DMcRuntimeGameTest=false"])
+        self.assertEqual(self.args("SMOKE_CLOSE_SCREENS= SMOKE_JVM_ARGS=-Da=b\n"),
+                         ["-Djava.awt.headless=true", "-DMcRuntimeGameTest=false", "-Da=b"])
+
+    def test_the_setting_is_one_the_stand_in_reads(self):
+        args = self.args("SMOKE_CLOSE_SCREENS=1 SMOKE_JVM_ARGS=-Da=b\n")
+        self.assertEqual(args[2:], ["-DMcRuntimeGameTestCloseAnyScreen=true", "-Da=b"])
+        standin = HERE.parent / "mc/shared/26.4+/src/testmodruntime/java/me/earth/mc_runtime_test/McRuntimeTest.java"
+        self.assertIn('getProperty("McRuntimeGameTestCloseAnyScreen"', standin.read_text())
+
+    def report(self, *lines):
+        (self.dir / "latest.log").write_text("".join(line + "\n" for line in lines))
+        status, output = source_lib("set -eo pipefail\nreport_closed_screens latest.log", self.dir, self.bin)
+        self.assertEqual(status, 0, output)
+        return [line.split(CLOSED)[1] for line in output.splitlines() if line.startswith("::warning::")]
+
+    def test_each_closed_screens_class_is_named_once(self):
+        named = self.report("[INFO]: Screen not yet null: a.mod.ChooseScreen@1f", "[INFO]: Closing screen",
+                            "[INFO]: Screen not yet null: a.mod.ChooseScreen@2e\r", "[Server thread/INFO]: a line of another thread",
+                            "[INFO]: Closing screen\r", "[INFO]: Screen not yet null: a.mod.Named{title}", "[INFO]: Closing screen")
+        self.assertEqual(named, ["a.mod.ChooseScreen", "a.mod.Named{title}"])
+
+    def test_a_screen_left_open_and_the_one_every_run_closes_are_not_named(self):
+        self.assertEqual(self.report("[INFO]: Screen not yet null: a.mod.ChooseScreen@1f", "[INFO]: Closing screen of another"), [])
+        self.assertEqual(self.report("[INFO]: Screen not yet null: net.minecraft.client.gui.screens.worldselection.CreateWorldScreen@1a",
+                                     "[INFO]: Closing screen"), [])
+
+    def test_no_log_names_nothing(self):
+        status, output = source_lib("set -eo pipefail\nreport_closed_screens none.log", self.dir, self.bin)
+        self.assertEqual((status, output), (0, ""))
+
+    def client(self, settings):
+        """ci/smoke-client.sh in a repository of its own, its game a script; the launch's arguments and its output."""
+        repo = Path(tempfile.mkdtemp(dir=self.dir))
+        (repo / "ci" / "neoforge").mkdir(parents=True)
+        for name in ("smoke-client.sh", "smoke-lib.sh", "plan.py", "check-log.py", "log-digest.py"):
+            (repo / "ci" / name).write_text((HERE / name).read_text())
+        (repo / "ci" / "smoke-client.sh").chmod(0o755)
+        (repo / "ci" / "neoforge" / "platform.sh").write_text(CLIENT_ADAPTER)
+        (repo / "ci" / "runs.tsv").write_text(SmokeShTest.RUNS.replace("plain\tserver\tserver", "client\tclient\tclient"))
+        (repo / "ci" / "checks.tsv").write_text(SmokeShTest.CHECKS.replace(
+            "started\tserver\tplain server-oldest server-newest\tyes\t*\t\t\tstatus\t^started$",
+            "world-joined\tclient\tclient\tyes\t*\t\t\tlog\tSuccessfully finished\\."))
+        folder = repo / "mc" / "neoforge" / "1.21.1"
+        folder.mkdir(parents=True)
+        (folder / "gradle.properties").write_text("neoforge_version=21.1.265\njava_version=21\nneoforge_version_range=[21.1,21.2)\n")
+        (repo / "testmods").mkdir()
+        (repo / "testmods" / "mc-runtime-test.jar").write_text("stand-in")
+        (repo / "build" / "libs").mkdir(parents=True)
+        (repo / "build" / "libs" / "fabricated-test.jar").write_text("jar")
+        for name, script in (("curl", RECORDING_CURL), ("xvfb-run", FAKE_XVFB_RUN), ("timeout", '#!/bin/sh\nshift\nexec "$@"\n')):
+            (self.bin / name).write_text(script)
+            (self.bin / name).chmod(0o755)
+        env = dict(os.environ, PATH=f"{self.bin}{os.pathsep}{os.environ['PATH']}", JAVA_HOME=str(self.dir), SMOKE_CACHE="",
+                   SMOKE_TESTMODS="none", SMOKE_RETRY_WAIT="0", **settings)
+        env.pop("RUNNER_TEMP", None)
+        result = subprocess.run(["bash", str(repo / "ci" / "smoke-client.sh"), "neoforge", "1.21.1", "21.1.265", str(repo / "work")],
+                                capture_output=True, text=True, env=env, cwd=repo)
+        return result.returncode, (self.bin / "launch").read_text(), result.stdout + result.stderr
+
+    def test_the_client_harness_has_the_screen_closed_and_names_it(self):
+        status, launch, output = self.client({"SMOKE_CLOSE_SCREENS": "1"})
+        self.assertIn("-DMcRuntimeGameTestCloseAnyScreen=true", launch)
+        self.assertIn(CLOSED + "io.github.apace100.origins.screen.ChooseOriginScreen\n", output)
+        self.assertEqual(status, 0, output)
+
+    def test_without_the_setting_a_screen_that_stays_open_still_fails_the_run(self):
+        status, launch, output = self.client({"SMOKE_CLOSE_SCREENS": ""})
+        self.assertNotIn("CloseAnyScreen", launch)
+        self.assertNotIn(CLOSED, output)
+        self.assertNotEqual(status, 0, output)
+
+
 class ConfigFileTest(unittest.TestCase):
     """config_file, which smoke.sh's config: token names a file by: ci/config's files only, named from the repository's root."""
 
