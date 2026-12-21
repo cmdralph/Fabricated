@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.client.model.loading.v1.wrapper.WrapperBlockState
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import net.minecraft.client.resources.model.sprite.Material;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
@@ -38,8 +39,12 @@ final class FrapiPlatform {
 		return model instanceof CompositeBlockModel;
 	}
 
-	/** The model, as one of the platform's with no {@code emitQuads} of its own, whose parts depend on the level. */
+	/**
+	 * The model, as one of the platform's with no {@code emitQuads} of its own, whose parts depend on the level. Asked for
+	 * the terrain block's model only, which also tells the screen effect check where its particle material is asked.
+	 */
 	static BlockStateModel levelAware(BlockStateModel model) {
+		ScreenEffectSpriteCheck.register();
 		return new LevelAwareModel(model);
 	}
 
@@ -69,6 +74,12 @@ final class FrapiPlatform {
 		public void collectParts(BlockAndTintGetter level, BlockPos pos, BlockState state, RandomSource random, List<BlockStateModelPart> parts) {
 			if (FrapiClientTestMod.isSection(level) && !TERRAIN.getAndSet(true)) FrapiTestMod.LOGGER.info("FABRICATED-TEST frapi level-aware default OK ({})", state);
 			super.collectParts(level, pos, state, random, parts);
+		}
+
+		@Override
+		public Material.Baked particleMaterial(BlockAndTintGetter level, BlockPos pos, BlockState state) {
+			ScreenEffectSpriteCheck.asked(level, pos, state);
+			return super.particleMaterial(level, pos, state);
 		}
 	}
 }

@@ -17,6 +17,14 @@ What changed, and how it was verified, newest first. What is open and what comes
 - **Verified** (local runs, 2026-12-21): the servers on all six NeoForge versions; on 26.3 `registration-payload` fails
   with the packet left as the mod made it. PolyPlus itself and Forgified Fabric API's client run in extended CI alone.
 
+## 2026-12-21: a Fabric model's sprite in the view from inside its block, on NeoForge 26.2 and 26.3 (PART-5)
+
+- **PART-5** (P3), fixed on NeoForge 26.2 and 26.3: the view from inside a Fabric block model shows the model's level-aware
+  particle sprite. NeoForge asked the model with an empty level there. 26.1.2 and 26.4 ask with the level themselves, so
+  26.1.2 never had the fault, though the finding named it.
+- **Checked** in CI by `frapi-screen-effect-sprite`, new on NeoForge 26.1.2 to 26.4, which looks at the level and the position the
+  model is asked with. The four versions build, and the 26.1.2 and 26.3 servers pass (local run, 2026-12-21).
+
 ## 2026-12-21: chat and early blocks beside Forgified Fabric API on Forge 1.20.1 (CHAT-1, REG-15)
 
 CI's run with Forgified Fabric API found two faults in the entry below before it was merged into `forge-legacy`.
