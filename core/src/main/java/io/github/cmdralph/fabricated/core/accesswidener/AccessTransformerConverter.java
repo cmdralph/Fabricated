@@ -46,9 +46,9 @@ public final class AccessTransformerConverter {
 			"net/minecraft/world/level/block/FlowerPotBlock potted", "getPotted");
 
 	/**
-	 * Forge 61 to 66's: the fields its {@code FieldToMethodTransformer} redirects to a getter, which throws unless the
-	 * field is private ("is not private and an instance field"), read in MinecraftForge's 1.21.11, 26.1.2, 26.2 and 26.3
-	 * sources (PLAT-4). Forge 66 no longer redirects {@code Biome}'s two, but its {@code Biome} keeps their getters, so
+	 * Forge 61 to 67's: the fields its {@code FieldToMethodTransformer} redirects to a getter, which throws unless the
+	 * field is private ("is not private and an instance field"), read in MinecraftForge's 1.21.11, 26.1.2, 26.2, 26.3 and 26.4
+	 * sources (PLAT-4). Forge 66 and 67 no longer redirect {@code Biome}'s two, but their {@code Biome} keeps their getters, so
 	 * they stay private there too: Fabric API's biome module, which widens them, reads them from a native module only.
 	 */
 	public static final Map<String, String> FORGE_PRIVATE_FIELDS = Map.of(

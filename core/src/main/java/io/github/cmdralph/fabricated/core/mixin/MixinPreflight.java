@@ -2299,7 +2299,7 @@ public final class MixinPreflight extends PreflightPart {
 	private String notPutBackHint(ClassNode target, MethodNode method, String rawTarget, Context ctx) {
 		MemberRef ref = rawTarget == null ? null : MemberRef.parse(ctx.resolve(rawTarget));
 		return ref == null || ref.fuzzy() || ref.owner() == null || ref.name() == null ? null
-				: VanillaSeams.callNotPutBack(target, method.name, method.desc, ref.owner(), ref.name());
+				: VanillaSeams.callNotPutBack(target, method.name, method.desc, ref.owner(), ref.name(), ref.desc());
 	}
 
 	/**

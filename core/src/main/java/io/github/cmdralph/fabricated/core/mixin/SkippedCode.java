@@ -30,7 +30,7 @@ import org.objectweb.asm.tree.VarInsnNode;
  *
  * <p>Forge's patches keep vanilla's code of a method whose work they hand to their own behind an always-true condition,
  * {@code if (Boolean.valueOf(true)) { ...; return; }}, which javac compiles as a branch it can't tell is always taken:
- * Forge 61 to 66's HUD method ({@code Gui.render}, on 26.1.2 {@code Gui.extractRenderState}, on 26.2 and 26.3
+ * Forge 61 to 67's HUD method ({@code Gui.render}, on 26.1.2 {@code Gui.extractRenderState}, on 26.2, 26.3 and 26.4
  * {@code Hud.extractRenderState}) draws Forge's layers there and returns before vanilla's calls, which Forge's layers
  * make themselves. A hook at the method's end ({@code TAIL}, the last return) or at one of those calls never ran:
  * malilib's HUD hook, which MiniHUD, Tweakeroo and Litematica draw from, is at the end. {@link #endRepairs} and

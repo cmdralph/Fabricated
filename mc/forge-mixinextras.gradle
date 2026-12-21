@@ -1,5 +1,5 @@
 // MixinExtras for Fabric mods on both Forge platforms (mc/platform-forge.gradle and mc/platform-forge-legacy.gradle
-// apply this). Fabric Loader ships MixinExtras 0.5.x; Forge 47 has none, and Forge 61 to 66 offer 0.5.4 through their
+// apply this). Fabric Loader ships MixinExtras 0.5.x; Forge 47 has none, and Forge 61 to 67 offer 0.5.4 through their
 // jar-in-jar locator once a mod file declares mixin configs. Its Forge build, a game library that starts MixinExtras
 // from its own mixin config's plugin, is nested in the in-game mod with the metadata of Forge's jar-in-jar locator,
 // which reads the files Fabricated's dependency locator hands Forge and adds the newest copy any of them nests or Forge

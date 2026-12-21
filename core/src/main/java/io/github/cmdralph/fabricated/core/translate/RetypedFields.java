@@ -35,7 +35,7 @@ import io.github.cmdralph.fabricated.core.mixin.Refmap;
 
 /**
  * Game fields a platform gives a subtype of vanilla's type ({@link PlatformRetypes}), which Fabric mods reach with
- * vanilla's (CORPUS-33: Forge 61 to 66's {@code ChunkGenerator.featuresPerStep}). A mod's classes are made to reach the platform's field: a read takes its value as it is (a
+ * vanilla's (CORPUS-33: Forge 61 to 67's {@code ChunkGenerator.featuresPerStep}). A mod's classes are made to reach the platform's field: a read takes its value as it is (a
  * subtype of what the mod expects); a write gives the field the mod's value made into the platform's type, as the
  * platform makes its own ({@code ClearableLazy.concurrentOf}). The mod's mixins into the field's class are adapted too:
  * an {@code @Accessor} of the field, and every call of it in the mod, take the platform's type (a setter's value made

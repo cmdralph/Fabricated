@@ -4,8 +4,6 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
-
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -132,7 +130,9 @@ public final class FrapiTestMod implements ModInitializer {
 		BlockPos framePos = front.relative(facing.getOpposite());
 		BlockPos dropPos = framePos.relative(facing.getCounterClockWise());
 		world.setBlockAndUpdate(framePos, Blocks.AIR.defaultBlockState());
-		world.setBlockAndUpdate(dropPos, Blocks.AIR.defaultBlockState());
+		// Water flows into air, and an item in water floats up, out of view; it can't flow into a structure void, which
+		// nothing is drawn for and an item can be in.
+		world.setBlockAndUpdate(dropPos, Blocks.STRUCTURE_VOID.defaultBlockState());
 		ItemFrame frame = new ItemFrame(world, framePos, facing.getOpposite());
 		frame.setItem(new ItemStack(item));
 		world.addFreshEntity(frame);
@@ -164,7 +164,7 @@ public final class FrapiTestMod implements ModInitializer {
 		world.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
 		world.setBlockAndUpdate(pos.above(), Blocks.AIR.defaultBlockState());
 		enclose(world, pos);
-		CommandSourceStack console = server.createCommandSourceStack().withLevel(world).withSuppressedOutput();
+		CommandSourceStack console = server.createCommandSourceStack().withLevel(world);
 		if (summonMinecart(server, console, pos, TERRAIN_BLOCK_ID) && summonMinecart(server, console, pos.above(), BROKEN_ENTITY_BLOCK_ID)) {
 			LOGGER.info("FABRICATED-TEST frapi minecarts summoned at {} (the terrain block) and above it (the broken entity block)", pos);
 		}
@@ -193,12 +193,9 @@ public final class FrapiTestMod implements ModInitializer {
 		// The block's id under both keys: 26.3 reads it from "id", 26.1.2 and 26.2 from "Name", and each ignores the other.
 		String command = "summon minecraft:minecart " + (pos.getX() + 0.5) + " " + pos.getY() + " " + (pos.getZ() + 0.5)
 				+ " {NoGravity:1b,Invulnerable:1b,DisplayState:{Name:\"" + block + "\",id:\"" + block + "\"}}";
-		try {
-			if (server.getCommands().getDispatcher().execute(command, console) == 1) return true;
-			LOGGER.error("FABRICATED-TEST frapi minecart FAILED (not summoned: {})", command);
-		} catch (CommandSyntaxException e) {
-			LOGGER.error("FABRICATED-TEST frapi minecart FAILED ({}: {})", command, e.getMessage());
-		}
+		String failure = FrapiTestCompat.run(server, console, command);
+		if (failure == null) return true;
+		LOGGER.error("FABRICATED-TEST frapi minecart FAILED (not summoned: {}: {})", command, failure);
 		return false;
 	}
 

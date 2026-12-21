@@ -15,7 +15,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 
 /**
- * Fabric API's item hooks (fabric-item-api-v1, passed through) where Forge 52 and 61 to 66 ask their own: an item's
+ * Fabric API's item hooks (fabric-item-api-v1, passed through) where Forge 52 and 61 to 67 ask their own: an item's
  * equipment slot, whether the enchanting table may offer it an enchantment, the mod that made it, and on Forge 52 and 61
  * its stack's crafting remainder ({@code ItemCompat}). Forge asks its {@code IForgeItem} hooks for those where upstream's
  * hooks look for vanilla's code (its enchanting table check calls Forge's hook, not the enchantment's), and Forge mods
