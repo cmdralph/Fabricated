@@ -323,6 +323,7 @@ public final class MixinPreflight extends PreflightPart {
 			int from = out.size();
 			if (restrictsInitialisers) checkInitialiser(code != null ? code : modClasses.readNode(internal, ClassReader.SKIP_FRAMES), ctx);
 			checkMixin(node, ctx);
+			int grouped = out.size();
 			// What one grouping takes may be what another groups by (IRIS-3), so they run until none adds an injector.
 			long gone;
 			do {
@@ -334,9 +335,9 @@ public final class MixinPreflight extends PreflightPart {
 						modClassCache));
 			} while (gone != leftOutCount(out));
 			// A second round says again why an injector stays.
-			List<PreflightFinding> found = out.subList(from, out.size());
-			List<PreflightFinding> once = found.stream().distinct().toList();
-			found.clear();
+			List<PreflightFinding> said = out.subList(grouped, out.size());
+			List<PreflightFinding> once = said.stream().distinct().toList();
+			said.clear();
 			out.addAll(once);
 			checked.addAll(sharers(configName, internal, node, refmap));
 			// Last, so no grouping takes these readers' groups with them (SEAM-2).
