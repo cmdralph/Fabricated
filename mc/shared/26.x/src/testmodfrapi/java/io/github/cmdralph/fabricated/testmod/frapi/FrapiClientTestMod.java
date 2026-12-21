@@ -23,6 +23,7 @@ import net.fabricmc.fabric.api.client.renderer.v1.model.FabricBlockStateModel;
 import net.fabricmc.fabric.api.client.renderer.v1.render.FabricLayerRenderState;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.MovingBlockRenderState;
@@ -53,7 +54,9 @@ import net.minecraft.world.level.block.state.BlockState;
  * <ul>
  * <li>the test block's model, wrapped after baking: drawn in a chunk section, as a falling block (and again for the
  * glowing falling block's outline, from 26.2 on), with the breaking overlay and in a minecart (a block drawn as an
- * entity), each reached from Fabric's renderer with a different level, or from a different caller;</li>
+ * entity), each reached from Fabric's renderer with a different level, or from a different caller; the breaking
+ * overlay must draw the block from the model's quads alone, so the game must not also collect its parts for the
+ * overlay (they would draw the same quads again);</li>
  * <li>a custom model type ({@code fabric:type}) used as the part of the nested test block's multipart model: drawn in
  * a chunk section, inside a vanilla model.</li>
  * </ul>
@@ -148,6 +151,15 @@ public final class FrapiClientTestMod implements ClientModInitializer {
 				&& StackWalker.getInstance().walk(frames -> frames.anyMatch(frame -> frame.getClassName().equals(ENTITY_BLOCK_MODEL)));
 	}
 
+	/**
+	 * Whether the render thread is in the game's code extracting or drawing the blocks being broken (methods named
+	 * {@code extractBlockDestroyAnimation} and {@code submitBlockDestroyAnimation}). Walks the stack: test code only.
+	 */
+	static boolean inBreakingOverlay() {
+		return Minecraft.getInstance().isSameThread()
+				&& StackWalker.getInstance().walk(frames -> frames.anyMatch(frame -> frame.getMethodName().endsWith("BlockDestroyAnimation")));
+	}
+
 	private static final class TerrainCheckModel extends WrapperBlockStateModel {
 		private static final AtomicBoolean TERRAIN = new AtomicBoolean();
 		private static final AtomicBoolean MOVING = new AtomicBoolean();
@@ -157,6 +169,8 @@ public final class FrapiClientTestMod implements ClientModInitializer {
 		private static long movingFrame = -1;
 		private static @Nullable BlockPos movingPos;
 		private static final AtomicBoolean BREAKING = new AtomicBoolean();
+		/** The game collected this model's parts for the breaking overlay, which draws the model's quads from its emitter. */
+		private static final AtomicBoolean BREAKING_PARTS = new AtomicBoolean();
 		private static final AtomicBoolean ENTITY = new AtomicBoolean();
 		private static final AtomicBoolean COLORS = new AtomicBoolean();
 		/**
@@ -172,6 +186,12 @@ public final class FrapiClientTestMod implements ClientModInitializer {
 
 		TerrainCheckModel(BlockStateModel wrapped) {
 			super(wrapped);
+		}
+
+		@Override
+		public void collectParts(RandomSource random, List<BlockStateModelPart> parts) {
+			if (!BREAKING_PARTS.get() && inBreakingOverlay()) BREAKING_PARTS.set(true);
+			super.collectParts(random, parts);
 		}
 
 		@Override
@@ -194,7 +214,12 @@ public final class FrapiClientTestMod implements ClientModInitializer {
 				if (drawnAsEntity(level)) {
 					if (!ENTITY.getAndSet(true)) FrapiTestMod.LOGGER.info("FABRICATED-TEST frapi entity block OK ({})", state);
 				} else if (!BREAKING.getAndSet(true)) {
-					FrapiTestMod.LOGGER.info("FABRICATED-TEST frapi breaking OK ({})", state);
+					// The game extracts the frame, collecting the parts of the blocks being broken, before it draws them.
+					if (BREAKING_PARTS.get()) {
+						FrapiTestMod.LOGGER.error("FABRICATED-TEST frapi breaking FAILED (the model's parts were collected for the overlay too, which draws its quads twice) ({})", state);
+					} else {
+						FrapiTestMod.LOGGER.info("FABRICATED-TEST frapi breaking OK ({})", state);
+					}
 				}
 			}
 		}

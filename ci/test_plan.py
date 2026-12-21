@@ -2,17 +2,21 @@
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 import plan
 
+HERE = Path(__file__).resolve().parent
 PROPERTIES = {
-    ("neoforge", "1.21.1"): "neoforge_version=21.1.265\njava_version=21\nci_plugin_hosts=jei@a rei@b\n",
-    ("neoforge", "1.21.11"): "neoforge_version=21.11.45\njava_version=21\n",
+    ("neoforge", "1.21.1"): "neoforge_version=21.1.265\njava_version=21\nci_plugin_hosts=jei@a rei@b\n"
+                            "neoforge_version_range=[21.1,21.2)\n",
+    ("neoforge", "1.21.11"): "neoforge_version=21.11.45\njava_version=21\nneoforge_version_range=[21.11,21.12)\n",
     ("neoforge", "26.1.2"): "neoforge_version=26.1.2.116\njava_version=25\nci_renderers=sodium@x iris@y\n"
-                            "ci_sodium_addons=sodium@p AANobbMI@f sodium-extra@q reeses-sodium-options@r\n",
+                            "ci_sodium_addons=sodium@p AANobbMI@f sodium-extra@q reeses-sodium-options@r\n"
+                            "neoforge_version_range=[26.1.2,26.1.3)\n",
     ("forge", "26.3"): "forge_version=66.1.0\njava_version=25\nci_plugin_hosts=wthit@w\n",
     ("forge-legacy", "1.19.2"): "forge_version=1.19.2-43.5.2\njava_version=17\n",
     ("forge-legacy", "1.20.1"): "forge_version=1.20.1-47.4.28\njava_version=17\n",
@@ -208,6 +212,127 @@ class PlanTest(unittest.TestCase):
         root = tree("neoforge")
         self.assertNotIn("client-plugins", [r["run"] for r in plan.runs(root, "neoforge", "1.21.11", "mods", False)])
         self.assertIn("client-plugins", [r["run"] for r in plan.runs(root, "neoforge", "1.21.1", "mods", False)])
+
+
+def metadata(*versions):
+    """A maven-metadata.xml as NeoForge's maven serves it: the versions in the order they were published, which is not
+    the order of their numbers."""
+    listed = "".join(f"      <version>{v}</version>\n" for v in versions)
+    return ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<metadata>\n  <groupId>net.neoforged</groupId>\n"
+            "  <artifactId>neoforge</artifactId>\n  <versioning>\n    <latest>9.9.9</latest>\n    <release>9.9.9</release>\n"
+            f"    <versions>\n{listed}    </versions>\n  </versioning>\n</metadata>\n")
+
+
+class VersionTest(unittest.TestCase):
+    """plan.Version orders versions as Maven does, which is how FML reads a mod's neoforge_version_range (checked on
+    2026-12-21 against maven-artifact 3.9.9's ComparableVersion on the 732 builds of the 21.1, 21.11 and 26.x lines, for each version's range)."""
+
+    def test_numbers_are_compared_as_numbers(self):
+        self.assertLess(plan.Version("21.1.9"), plan.Version("21.1.10"))
+        self.assertLess(plan.Version("26.1.2.2"), plan.Version("26.1.2.10"))
+        self.assertEqual(plan.Version("26.2"), plan.Version("26.2.0"))
+
+    def test_a_beta_is_older_than_its_release_and_a_longer_version_is_newer(self):
+        self.assertLess(plan.Version("26.4.0.32-beta"), plan.Version("26.4.0.32"))
+        self.assertLess(plan.Version("21.11.0-beta"), plan.Version("21.11"))
+        self.assertLess(plan.Version("26.2"), plan.Version("26.2.0.1-beta"))
+        self.assertLess(plan.Version("26.1.2"), plan.Version("26.1.2.0.1"))
+        self.assertLess(plan.Version("26.1.2.116"), plan.Version("26.1.3"))
+
+    def test_every_item_after_a_dash_counts_against_nothing(self):
+        self.assertGreater(plan.Version("26.4-0.1"), plan.Version("26.4"))
+        self.assertLess(plan.Version("1-0.alpha"), plan.Version("1"))
+
+    def test_a_snapshot_build_of_a_line_is_older_than_its_betas(self):
+        self.assertLess(plan.Version("26.1.0.0-alpha.1+snapshot-1"), plan.Version("26.1.0.0-alpha.10+snapshot-6"))
+        self.assertLess(plan.Version("26.1.0.0-alpha.15+pre-3"), plan.Version("26.1.0.0-beta"))
+
+
+class OldestTest(unittest.TestCase):
+    """plan.oldest: the oldest build of the maven metadata that a version's neoforge_version_range accepts."""
+
+    def oldest(self, range_spec, *versions):
+        root = Path(tempfile.mkdtemp())
+        folder = root / "mc" / "neoforge" / "1.21.1"
+        folder.mkdir(parents=True)
+        (folder / "gradle.properties").write_text(f"neoforge_version=21.1.265\njava_version=21\nneoforge_version_range={range_spec}\n")
+        return plan.oldest(root, "neoforge", "1.21.1", metadata(*versions))
+
+    def refused(self, range_spec, *versions):
+        with self.assertRaises(SystemExit) as caught:
+            self.oldest(range_spec, *versions)
+        return str(caught.exception)
+
+    def test_the_lowest_number_wins_whatever_the_order_the_maven_lists_them_in(self):
+        self.assertEqual(self.oldest("[21.1,21.2)", "21.1.236", "21.1.9", "21.1.10", "21.1.100"), "21.1.9")
+
+    def test_an_inclusive_lower_bound_is_accepted_an_exclusive_one_is_not(self):
+        builds = ("21.1.4", "21.1.5", "21.1.6", "21.1.7")
+        self.assertEqual(self.oldest("[21.1.5,21.2)", *builds), "21.1.5")
+        self.assertEqual(self.oldest("(21.1.5,21.2)", *builds), "21.1.6")
+
+    def test_an_upper_bound_keeps_other_lines_out(self):
+        self.assertEqual(self.oldest("[21.1,21.2)", "21.2.0", "21.2.1-beta", "21.1.30"), "21.1.30")
+        self.assertEqual(self.oldest("[21.1.5,21.1.7]", "21.1.7", "21.1.8", "21.1.9"), "21.1.7")
+        self.assertIn("accepts none", self.refused("[21.1.5,21.1.7)", "21.1.7", "21.1.8"))
+        self.assertIn("accepts none", self.refused("[21.1,21.2)", "21.2.0", "21.0.9"))
+
+    def test_a_beta_bound_and_the_betas_around_it(self):
+        # 26.4's range names its first build, a beta: the builds before it are out, it is in.
+        builds = ("26.4.1.0-beta", "26.4.0.33-beta", "26.4.0.31-beta", "26.4.0.32-beta", "26.4.0.0-beta", "26.4.0.32")
+        self.assertEqual(self.oldest("[26.4.0.32-beta,26.5)", *builds), "26.4.0.32-beta")
+        # The release 26.4.0.32 follows its beta and comes before the next build's.
+        self.assertEqual(self.oldest("(26.4.0.32-beta,26.5)", *builds), "26.4.0.32")
+        self.assertEqual(self.oldest("(26.4.0.32,26.5)", *builds), "26.4.0.33-beta")
+
+    def test_a_beta_of_a_release_the_range_names_is_older_than_it_and_so_out(self):
+        # Maven: 21.11.0-beta < 21.11, so [21.11,21.12) starts at the first build above 21.11.0.
+        self.assertEqual(self.oldest("[21.11,21.12)", "21.11.0-beta", "21.11.2-beta", "21.11.1-beta", "21.11.45"), "21.11.1-beta")
+
+    def test_a_line_of_four_numbers_named_by_three(self):
+        builds = ("26.1.1.9-beta", "26.1.2.0-beta", "26.1.2.10", "26.1.2.2", "26.1.2.1-beta", "26.1.3.0-beta", "26.1.2.116")
+        self.assertEqual(self.oldest("[26.1.2,26.1.3)", *builds), "26.1.2.1-beta")
+        self.assertEqual(self.oldest("[26.1.2,26.1.3)", "26.1.2.10", "26.1.2.9", "26.1.2.100"), "26.1.2.9")
+
+    def test_open_bounds_and_a_union_of_ranges(self):
+        self.assertEqual(self.oldest("[21.1.250,)", "21.1.265", "21.1.251", "21.2.0"), "21.1.251")
+        self.assertEqual(self.oldest("(,21.1.3]", "21.1.3", "21.1.1", "21.1.9"), "21.1.1")
+        self.assertEqual(self.oldest("[21.1.9],[21.1.20,21.2)", "21.1.20", "21.1.9", "21.1.10"), "21.1.9")
+
+    def test_nothing_is_guessed(self):
+        self.assertIn("accepts none of the 2 builds", self.refused("[21.1,21.2)", "21.2.0", "21.0.9"))
+        self.assertIn("lists no builds", self.refused("[21.1,21.2)"))
+        for soft in ("21.1", "", "[21.1,21.2", "[21.1,21.2)x", "[21.2,21.1]"):
+            self.assertIn("neoforge_version_range", self.refused(soft, "21.1.5"), soft)
+
+    def test_a_version_without_a_range_or_a_platform_without_one_is_named(self):
+        root = tree("neoforge", "forge")
+        (root / "mc" / "neoforge" / "26.1.2" / "gradle.properties").write_text("neoforge_version=26.1.2.116\njava_version=25\n")
+        with self.assertRaises(SystemExit) as caught:
+            plan.oldest(root, "neoforge", "26.1.2", metadata("26.1.2.116"))
+        self.assertIn("mc/neoforge/26.1.2/gradle.properties has no neoforge_version_range", str(caught.exception))
+        with self.assertRaises(SystemExit) as caught:
+            plan.oldest(root, "forge", "26.3", metadata("66.1.0"))
+        self.assertIn("forge: no version range", str(caught.exception))
+
+    def test_every_pinned_build_is_in_its_own_range_and_the_oldest_of_its_own_alone(self):
+        # The repository's own ranges: each version's pinned build is one its range accepts, so the oldest of a list
+        # that holds it alone is itself.
+        repo = HERE.parent
+        for platform_folder in sorted((repo / "mc" / "neoforge").glob("*/gradle.properties")):
+            props = plan.properties(platform_folder)
+            version = platform_folder.parent.name
+            self.assertEqual(plan.oldest(repo, "neoforge", version, metadata(props["neoforge_version"])), props["neoforge_version"], version)
+
+    def test_the_command_reads_the_metadata_from_its_input(self):
+        root = tree("neoforge")
+        run = subprocess.run([sys.executable, "-I", str(HERE / "plan.py"), "oldest", "neoforge", "1.21.1"], input=metadata("21.1.300", "21.1.17"),
+                             capture_output=True, text=True, cwd=root)
+        self.assertEqual((run.returncode, run.stdout), (0, "21.1.17\n"))
+        run = subprocess.run([sys.executable, "-I", str(HERE / "plan.py"), "oldest", "neoforge", "1.21.1"], input=metadata("21.2.1"),
+                             capture_output=True, text=True, cwd=root)
+        self.assertEqual((run.returncode, run.stdout), (1, ""))
+        self.assertIn("accepts none", run.stderr)
 
 
 class ManifestTest(unittest.TestCase):

@@ -5,6 +5,7 @@
     "fabricated-forge-content.mixins.json": ["fabric-content-registries-v0"],
     "fabricated-forge-diagnostics.mixins.json": [],
     "fabricated-forge-entity.mixins.json": ["fabric-entity-events-v1"],
+    "fabricated-forge-fluid.mixins.json": [],
     "fabricated-forge-frapi.mixins.json": ["fabric-renderer-api-v1"],
     "fabricated-forge-interaction.mixins.json": ["fabric-events-interaction-v0"],
     "fabricated-forge-item.mixins.json": ["fabric-item-api-v1"]
@@ -21,6 +22,7 @@
     "FabricRegistryBuilderRootMixin": [],
     "FluidTypeMixin": [],
     "ForgeGuiHudSeamsMixin": [],
+    "ForgeHooksChatDecoratorMixin": ["fabric-message-api-v1"],
     "ForgeRegistryEntryAddedMixin": ["fabric-registry-sync-v0"],
     "ForgeRegistryRekeyMixin": [],
     "GameDataFreezeMixin": [],
@@ -35,6 +37,7 @@
     "MappedRegistryPlatformIdsMixin": [],
     "MappedRegistryPendingHoldersMixin": [],
     "NamespacedWrapperAliasMixin": ["fabric-registry-sync-v0"],
+    "NamespacedWrapperEarlyWriteMixin": [],
     "NamespacedWrapperEntryAddedMixin": ["fabric-registry-sync-v0"],
     "MobBucketItemBridgeMixin": [],
     "NamespacedWrapperPendingHoldersMixin": [],

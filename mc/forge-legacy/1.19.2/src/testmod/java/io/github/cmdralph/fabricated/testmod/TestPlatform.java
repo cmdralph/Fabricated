@@ -1,5 +1,6 @@
 package io.github.cmdralph.fabricated.testmod;
 
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -11,8 +12,12 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
+import net.minecraft.network.chat.ChatMessageContent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.PlayerChatMessage;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -23,6 +28,7 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.common.util.FakePlayerFactory;
 import net.minecraftforge.event.RegisterCommandsEvent;
+import net.minecraftforge.event.ServerChatEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.fml.ModList;
 
@@ -99,6 +105,37 @@ final class TestPlatform {
 	static void grantHarvest(Predicate<BlockState> granted) {
 		MinecraftForge.EVENT_BUS.addListener((PlayerEvent.HarvestCheck event) -> {
 			if (granted.test(event.getTargetBlock())) event.setCanHarvest(true);
+		});
+	}
+
+	/** A player to send chat as. */
+	static ServerPlayer chatPlayer(ServerLevel level) {
+		return fakePlayer(level);
+	}
+
+	/**
+	 * The player's ordinary chat message as the platform's chat handling decorates it (CHAT-1): the decorator it asks for
+	 * where vanilla asks the server's, with the chat message the player sent, as 1.19.2 hands it over. Null where the
+	 * platform's chat event was cancelled, which drops the message.
+	 */
+	static Component decorateChat(ServerPlayer player, Component message) {
+		PlayerChatMessage sent = PlayerChatMessage.system(new ChatMessageContent(message.getString()));
+		PlayerChatMessage decorated = ChatTestCompat.await(player.server, ForgeHooks.getServerChatSubmittedDecorator().decorate(player, sent));
+		return decorated == null ? null : decorated.serverContent();
+	}
+
+	/**
+	 * Listens to the platform's chat event for ordinary chat: the handler gets the player and the message and answers the
+	 * message the platform goes on with, or null to cancel the event.
+	 */
+	static void onChat(BiFunction<ServerPlayer, Component, Component> handler) {
+		MinecraftForge.EVENT_BUS.addListener((ServerChatEvent.Submitted event) -> {
+			Component message = handler.apply(event.getPlayer(), event.getMessage());
+			if (message == null) {
+				event.setCanceled(true);
+			} else {
+				event.setMessage(message);
+			}
 		});
 	}
 }

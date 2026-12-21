@@ -7,7 +7,7 @@ import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * Fabric API's block hooks (fabric-block-api-v1, passed through) where Forge 52 and 61 to 66 ask their own. Forge
+ * Fabric API's block hooks (fabric-block-api-v1, passed through) where Forge 52 and 61 to 67 ask their own. Forge
  * decides whether an open trapdoor is climbable through the block below's {@code makesOpenTrapdoorAboveClimbable}, from
  * its own ladder check, which never reaches vanilla's {@code trapdoorUsableAsLadder} that upstream's hook adds Fabric's
  * {@code fabric:can_climb_trapdoor_above} tag to; from 26.2 Forge's enchanting table sums each bookshelf's

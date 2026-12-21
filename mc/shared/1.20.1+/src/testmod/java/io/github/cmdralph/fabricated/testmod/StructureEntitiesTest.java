@@ -44,8 +44,7 @@ public final class StructureEntitiesTest {
 
 	static void run(MinecraftServer server) {
 		ServerLevel level = server.overworld();
-		StructureTemplate template = new StructureTemplate();
-		template.load(level.holderLookup(Registries.BLOCK), templateTag());
+		StructureTemplate template = StructureTestCompat.load(level.holderLookup(Registries.BLOCK), templateTag());
 		BlockPos at = new BlockPos(0, 200, 0);
 		StructurePlaceSettings settings = new StructurePlaceSettings().setMirror(Mirror.FRONT_BACK).setRotation(Rotation.CLOCKWISE_90)
 				.setRotationPivot(new BlockPos(1, 0, 1)).setBoundingBox(new BoundingBox(-8, 190, -8, 8, 210, 8)).setFinalizeEntities(true)

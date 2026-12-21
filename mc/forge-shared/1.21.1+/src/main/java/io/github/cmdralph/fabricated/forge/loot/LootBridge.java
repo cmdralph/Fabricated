@@ -25,7 +25,7 @@ import net.minecraftforge.event.LootTableLoadEvent;
  * <li>{@code REPLACE} and {@code MODIFY} run once per loot table, for one table at a time (mods' handlers aren't always
  * safe to run at once): from Forge's {@link LootTableLoadEvent} on Forge 52 and 61 to 65, which load loot tables through
  * {@code SimpleJsonResourceReloadListener} and use the table the event's listeners leave; from Fabricated's hook into the
- * registry loading on Forge 66, which loads them as registry elements and drops what those listeners leave
+ * registry loading on Forge 66 and 67, which load them as registry elements and drop what those listeners leave
  * ({@link LootCompat});</li>
  * <li>{@code ALL_LOADED} runs once the reload's loot table registry is complete, from Fabricated's hook on
  * {@code ReloadableServerRegistries.reload}, which also notes the resource manager and the registries the reload loads

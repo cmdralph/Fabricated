@@ -150,6 +150,8 @@ def gameModMixins = [
         // handling (SLEEP-1): upstream's hooks look for vanilla's calls, which Forge replaced.
         'fabricated-forge-interaction.mixins.json',
         'fabricated-forge-entity.mixins.json',
+        // The game's own water checks for a Fabric fluid tagged as water (FLUID-7).
+        'fabricated-forge-fluid.mixins.json',
         // Fabric API's item hooks where Forge's item stack asks Forge's own (its crafting remainder, attribute modifiers
         // and tool check), and Forge's equipment slot hook.
         'fabricated-forge-item.mixins.json',
@@ -175,7 +177,7 @@ gameModMixins.each { mixin.config(it) }
 // The configs every Forge version shares (mc/forge-shared) name no refmap, which Forge 52 and later need none of: here
 // they name the in-game mod's, whose SRG names Forge 43 and 47 run the game in.
 tasks.named('processResources', ProcessResources) {
-    filesMatching('fabricated-forge-diagnostics.mixins.json') { filter(namingRefmap('fabricated-forge.refmap.json')) }
+    filesMatching(['fabricated-forge-diagnostics.mixins.json', 'fabricated-forge-fluid.mixins.json']) { filter(namingRefmap('fabricated-forge.refmap.json')) }
 }
 
 // --- Forgified Fabric Loader's place (PROVIDER-2) -------------------------------------------------------------------
@@ -207,7 +209,7 @@ def loaderPlaceholderInfo = tasks.register('loaderPlaceholderInfo') {
 ext.forgeJarJarExtras = [loaderPlaceholder + [jar: loaderPlaceholderJar]]
 
 // --- MixinExtras for Fabric mods --------------------------------------------------------------------------------------
-// Nested in the in-game mod as on Forge 61 to 66 (mc/forge-mixinextras.gradle); the test mod's @WrapMethod compiles
+// Nested in the in-game mod as on Forge 61 to 67 (mc/forge-mixinextras.gradle); the test mod's @WrapMethod compiles
 // against it.
 apply from: rootProject.file('mc/forge-mixinextras.gradle')
 dependencies {
@@ -419,8 +421,9 @@ afterEvaluate {
             mixinConfigs.each { name ->
                 if (gameMod[name] == null) throw new GradleException("game-mod.jar's MixinConfigs names $name, which it doesn't have")
                 def config = new groovy.json.JsonSlurper().parseText(new String(gameMod[name], "UTF-8"))
-                if (config.refmap && !gameMod.containsKey(config.refmap)) throw new GradleException("game-mod.jar's $name names the refmap ${config.refmap}, which it doesn't have")
-                if (config.refmap) refmaps << config.refmap
+                if (!config.refmap) throw new GradleException("game-mod.jar's $name names no refmap, so its mixins' targets keep Mojang's names, which the game hasn't got")
+                if (!gameMod.containsKey(config.refmap)) throw new GradleException("game-mod.jar's $name names the refmap ${config.refmap}, which it doesn't have")
+                refmaps << config.refmap
                 (config.mixins ?: []).each { mixinName ->
                     def classFile = "${config['package']}.${mixinName}".replace('.', '/') + '.class'
                     if (!gameMod.containsKey(classFile)) throw new GradleException("game-mod.jar's $name lists the mixin $mixinName, which it doesn't have")

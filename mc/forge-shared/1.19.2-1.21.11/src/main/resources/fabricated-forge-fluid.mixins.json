@@ -1,0 +1,10 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "io.github.cmdralph.fabricated.forge.fluid.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "mixins": ["EntityFabricWaterMixin"],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

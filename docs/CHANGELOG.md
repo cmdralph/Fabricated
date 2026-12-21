@@ -3,6 +3,124 @@
 What changed, and how it was verified, newest first. What is open and what comes next is in
 [`roadmap.md`](roadmap.md); this file is the history.
 
+## 2026-12-21: chat and early blocks beside Forgified Fabric API on Forge 1.20.1 (CHAT-1, REG-15)
+
+CI's run with Forgified Fabric API found two faults in the entry below before it was merged into `forge-legacy`.
+
+- **CHAT-1** on Forge 47: Fabricated leaves ordinary chat to Forgified Fabric API's own message module, which decorates it
+  in Forge's chat event. With both, a message was decorated twice. The test takes the one answer that differs, a
+  decorator run on Forge's worker thread, as the provider's.
+- **REG-15** on Forge 47: a block or an item built before Forge's registration takes its holder from a frozen registry
+  too. The check had passed because Fabric API's registry sync, in every run but that one, holds the bootstrap's freeze
+  back; that, and not Forge, is also why it passes on Forge 52 to 67 (`roadmap.md`).
+- **Verified** (local run, 2026-12-21): the server on Forge 1.20.1 with a stand-in for the registry sync module, where
+  `early-content` failed without the fix and passes with it. Forgified Fabric API itself runs in CI alone.
+
+## 2026-12-21: chat decorators and early registration on Forge 1.19.2 and 1.20.1 (CHAT-1, REG-15)
+
+- **CHAT-1** (P2), fixed on Forge 43 and 47, so on every version: Fabric API's `ServerMessageDecoratorEvent` runs for
+  ordinary chat, after Forge's own chat event and on the message it leaves, and not for a message the event cancelled.
+- **REG-15** (P0), fixed on Forge 47 for a Fabric mod that registers a block or an item from `RegistryDataLoader`'s class
+  initializer, as WorldWeaver does on 26.3: "Can not register to a locked registry" stopped the game. Forge 52 to 67
+  need no fix there. What is open on Forge is in `roadmap.md`.
+- **Forge 43** reports a stop only for the resource reload failure the client stops on (`MinecraftReloadFailureMixin`,
+  CORPUS-129), not for one the game recovers from. Read in Forge's code; it hasn't run on a client.
+- **FLUID-7's check** of a fish in a water-tagged Fabric fluid, and of the game's own water checks, runs on Forge 43 and 47
+  too, and `chat-decorator` checks that a Fabric decorator runs on the server's thread.
+- **HANG-2**, seen once in CI on NeoForge 1.21.1, is in `roadmap.md`: a client that never finished leaving its world.
+- **CI's script tests** run on the platform branches again: those of `ci/smoke.sh` needed NeoForge's adapter, which only
+  `main` has, and stopped there. The three that check the adapter itself are left out where it isn't.
+- **Verified** (local runs, 2026-12-21): the runs `server` and `server-standins` on Forge 1.19.2 and 1.20.1, and `server`
+  and `server-fapi`, whose Fabric API the decorator needs, on NeoForge 1.21.1 and 26.4, with no check failing. Without
+  the fixes `chat-decorator` failed on both Forge versions and `early-content` on 1.20.1; with FLUID-7's mixin taken out,
+  `fluid-types` fails there too. Not run: clients, 1.19.2's chat preview.
+
+## 2026-12-21: chat decorators on Forge 52 to 67 (CHAT-1)
+
+- **CHAT-1** (P2), fixed on Forge 52 to 67 as on NeoForge: Fabric API's `ServerMessageDecoratorEvent` runs for ordinary
+  chat, after Forge's own chat event and on the message it leaves, and not for a message the event cancelled. It is still
+  open on Forge 43 and 47 (`roadmap.md`).
+- **REG-15** doesn't happen on Forge where WorldWeaver builds its block: the check for it, now run on Forge 52 to 67
+  too, passes there on a server without a fix.
+- **The check of payload sizes with a decode predicate** (NET-17) failed on Forge 26.3, where Fabric API's own networking
+  runs: it checks the size only of a payload it joins from parts, and the test sent one whole. It asks for that refusal
+  only on NeoForge now, where Fabricated checks every payload.
+- **Verified** (local runs, 2026-12-21): the run `server` on Forge 1.21.1, 1.21.11, 26.1.2, 26.2, 26.3 and 26.4 and on
+  NeoForge 26.3 and 26.4, with no check failing. Without the fix, `chat-decorator` failed on Forge 1.21.1 and 26.3. Not
+  run: clients.
+
+## 2026-12-21: NeoForge 1.21.1's jar asks for 21.1.186 (LOOT-5)
+
+- **LOOT-5** (P1): on NeoForge 21.1.1 to 21.1.185 a Fabric mod using the loot API stopped the server, or a client's
+  world, from loading, as those builds lack what it asks NeoForge for. The 1.21.1 jar now asks for 21.1.186 (June 2025)
+  or later, so NeoForge names the version to install.
+- **Verified** (local runs): `server`, `server-fapi`, `server-alone` and `server-oldest` on NeoForge 1.21.1 with no check
+  failing, `server-oldest` on 21.1.186; 21.1.185 refuses to start, naming the version it needs.
+
+## 2026-12-21: WorldWeaver on NeoForge, chat decorators, payload sizes, old library copies and older NeoForge builds (REG-15, CHAT-1, NET-17, CACHE-5, CI-20, MIXEXT-5, LOOT-6, LOADER-8)
+
+- **REG-15** (P0 with WorldWeaver 26.302 on 26.3, so with BetterEnd and BetterNether), fixed on every NeoForge version: a
+  Fabric mod that builds a block or an item before NeoForge's registration events no longer stops the game with
+  "Registry is already frozen". Fabricated opened a frozen registry for an early registration (REG-3), but not for the
+  holder a block takes in its constructor. Forge's half is open (`roadmap.md`).
+- **CHAT-1** (P2), fixed on every NeoForge version: Fabric API's `ServerMessageDecoratorEvent` runs for ordinary chat, as
+  on Fabric, and not for `/say`, `/msg` and the like alone. It runs after NeoForge's own chat event, on the message that
+  leaves, and not for a message the event cancelled. Forge's half is open.
+- **NET-17** (P3), fixed on NeoForge 1.21.11 to 26.4: the largest size a mod gives `PayloadTypeRegistry.registerLarge` is
+  enforced by Fabric's rule. A larger payload closes the connection before the mod's codec reads it, whole or in
+  NeoForge's parts, and a negative size is refused at registration. NeoForge still joins the parts up to its own limit
+  first.
+- **CACHE-5** (P3), fixed on NeoForge 1.21.11 and 26.x: the copy of a jar left without Fabric Loader's API (Forgified
+  Fabric API's nested loader, up to 64 MiB) is kept in the translation cache and deleted once no launch has used it for
+  `cache.maxUnusedLaunches` launches; nothing deleted it before. The older `.fabricated/loader-api` folder goes too.
+- **MIXEXT-5, LOOT-6** (P0), fixed: with a Fabric mod, the game stopped on NeoForge 26.1.2 before 26.1.2.114 and on 26.3
+  before 26.3.0.92, in v0.6.0-beta.4 too. One of Fabricated's hooks had a form older MixinExtras releases can't read, and
+  its loot bridge asked unnamed loot tables for their names.
+- **LOADER-8** (P1): the jars ask for NeoForge 26.1.2.95, 26.2.0.49-beta and 26.3.0.24-beta or later, the first builds the
+  test mods' server starts on. On an older one NeoForge now names the version to install, where the game stopped.
+- **CI-20** (CI only): `server-alone` starts Fabricated as the only mod on every NeoForge version, and `server-oldest`
+  (extended, informational) runs the test mods on the oldest NeoForge build the jar accepts. `ci/smoke.sh` runs on
+  macOS's bash 3.2. The first runs on old builds found the three above and **LOOT-5** (open): a Fabric mod using the loot
+  API stops NeoForge 21.1.1 to 21.1.185.
+- **Verified** (local runs, 2026-12-21): the runs `server`, `server-fapi`, `server-standins` and `server-alone` on all six
+  NeoForge versions, with no check failing; `server-oldest` on each, which passes but on 1.21.1 (LOOT-5); and the shared
+  modules' 954 unit tests. Not run: clients, Forge, and
+  WorldWeaver itself.
+
+## 2026-12-18: the v0.6.0-beta.4 release notes cover what landed since 2026-11-19
+
+- `docs/releases/v0.6.0-beta.4.md` adds NeoForge 26.4 (beta), Fabric API 0.169.4 on NeoForge 26.3, and CORPUS-132,
+  PRE-38, PKG-7, PKG-8, FLUID-6, FLUID-7, EVENT-1, LOADER-7, NET-15, NET-16, LIB-4 and CFG-5. The version is unchanged:
+  v0.6.0-beta.4 was never published, as GitHub was unreachable.
+
+## 2026-12-17: Fabric mods using Forge Config API Port work on NeoForge 26.4 (CFG-5, CI-18)
+
+- **CFG-5** (P0 with Traveler's Backpack), fixed on NeoForge 26.4: Fabricated provides Forge Config API Port's Fabric
+  API version 6, the port's for 26.4, on NeoForge's config system, as it does version 5, and a mod's references to the
+  port's copies of FML's config classes, which version 6 moved to packages of its own, are NeoForge's. Before, a mod
+  using it failed to start (`ClassNotFoundException: fuzs.forgeconfigapiport.fabric.api.v6.ConfigRegistry`), and
+  Traveler's Backpack's data, naming items it never registered, then stopped the game. The port's own jar can't load
+  there: FML 13 seals the loaded config type that its config classes implement.
+- **CI-18** (CI only), fixed: the check of early configuration tasks (NET-15) failed beside a mod that refuses clients
+  without it, as Tech Reborn does, and beside Fabric API's mod protocol sync, an early task of its own that the check's
+  client can't answer. The test's connection now stays open when it is refused, and a check of its own fails on a
+  refusal where no such mod is installed; where another mod's early task runs first, the check is skipped, naming it.
+- **Verified:** the build of every NeoForge version, core's tests (the renames and the screen constructors in
+  `PlatformRenamesTest`, `theConfigPortOfMinecraft264IsReplacedToo`), CI's script tests and the mixin inventory; every
+  server scenario on NeoForge 26.4, 26.3 and 1.21.1 (local runs, 2026-12-17), with the test mod's new check of version
+  6 (`neoforge-config-port`). A 26.3 server whose mods refuse the test's client in both events passes
+  `early-configuration-tasks`, and `early-configuration-refused` fails there. Version 6's screens are read in the code
+  and unit-tested alone (`roadmap.md`, *Unverified*).
+
+## 2026-12-17: CI's dropped item check no longer depends on the world's spawn being dry (CI-17)
+
+- **CI-17** (P3, CI only), fixed: where the world's spawn was under water, the item the renderer API's test mod leaves
+  beside the player floated up, out of view, and `frapi-item-dropped` failed (NeoForge 1.21.11's client in the extended
+  run 50157775439). Its cell is a structure void now, which water can't flow into.
+- **Verified:** on a 1.21.11 server, under water, an item in a cell of air rose 1.8 blocks in about six seconds, and one
+  in a structure void stayed where it was; the test mods build for every NeoForge version. No client has joined a world
+  under water since.
+
 ## 2026-12-17: mixins that use an optional mod's classes no longer stop the game without that mod (CORPUS-132)
 
 - **CORPUS-132** (P0 on Forge 26.2 and 26.3 clients with the advanced corpus's mods), fixed on every version: a Fabric
@@ -16,9 +134,9 @@ What changed, and how it was verified, newest first. What is open and what comes
 - **Verified:** the build of every NeoForge and Forge version, core's, the loader API's and the API's tests, CI's script
   tests and the mixin inventory, on every platform branch; a local run of every server scenario on every NeoForge and
   Forge version (2026-12-17). The new check `absent-class` failed without the fix on NeoForge 1.21.1, 1.21.11 and 26.2
-  and on Forge 1.20.1 and 26.3, and on Forge 26.3 with any one of the fix's parts taken out. CI hasn't run it yet, and no
-  client has run in a game with it: that the advanced corpus's clients get past the crash on Forge 26.2 and 26.3 is
-  UNVERIFIED in game until CI's extended run.
+  and on Forge 1.20.1 and 26.3, and on Forge 26.3 with any one of the fix's parts taken out. In
+  CI, the full matrix of all three branches passed, its clients included, and in Forge's extended run 50142849276 the
+  advanced corpus's clients on 26.2 and 26.3, which had stopped on the crash, started and joined a world.
 
 ## 2026-12-17: the 1.19.2 batch's review: hostile mods checked in bounded time, shadows another class of the mod may use (CORPUS-123, CORPUS-125, SEC-12)
 
@@ -50,6 +168,110 @@ What changed, and how it was verified, newest first. What is open and what comes
   left them out before, and change no other finding. In the extended run 49913442093, `client-essential` and
   `client-essential-first` pass on all five NeoForge versions, and `client-sodium-addons` on 26.1.2, 26.2 and 26.3. No
   Forge client has run Essential 1.5.3.
+
+## 2026-12-14: a Fabric mod's fluid tagged as water is water to the game's own checks (FLUID-7)
+
+- **FLUID-7** (P2), fixed on NeoForge 1.21.1 to 26.2 and Forge 1.19.2 to 1.21.11: in a Fabric mod's fluid tagged
+  `minecraft:water`, the game counts an entity as in water and under water, as on Fabric, so a fish keeps its air instead
+  of suffocating. There the platforms answered some or all of the game's checks of the water tag (`isInWater`,
+  `isUnderWater`, `isEyeInFluid`, `getFluidHeight`) for their own water alone: on NeoForge 1.21.1 and those Forge versions
+  a fish lost its air, on NeoForge 1.21.11 a mob was in water but never under it, and on 26.1.2 and 26.2 its eyes were
+  in none. What else the game decides by them follows, read in the code and UNVERIFIED in game: the splash on entering,
+  the slower mining under water, and on Forge 1.21.11 moving through it as through water, not lava. On 26.4 the game's
+  own `isInWater` and `isUnderWater` count only its own water, on Fabric too.
+- **Verified:** the build of every NeoForge and Forge version, core's, the loader API's and the API's tests, CI's script
+  tests and the mixin inventory, on every platform branch; a local run of the server and Fabric API scenarios on every
+  NeoForge and Forge version (2026-12-14). Check `fluid-types` has a cod now, up to 26.3: in the tagged fluid it keeps
+  its air and the game's four checks say it is under water, in the untagged one it loses its air and they say no.
+  Without the fix it failed on NeoForge 1.21.1, 1.21.11, 26.1.2 and 26.2 and on Forge 1.19.2, 1.20.1, 1.21.1 and
+  1.21.11, and passed on NeoForge 26.3 and Forge 26.1.2 to 26.3. No client has run in a game with the change, and CI
+  hasn't run it yet.
+
+## 2026-12-13: Minecraft 26.4 on NeoForge and Forge, Fabric API's generated events, its newest release on 26.3 (EVENT-1, LIB-4, FLUID-6, LOADER-7, NET-15, NET-16, SCREEN-5)
+
+- **Minecraft 26.4 on NeoForge** 26.4.0.34-beta, and from 26.4.0.32-beta on (Java 25, Fabric API 0.169.4), in beta as
+  NeoForge's 26.4 builds are: the same native Fabric API modules as on 26.3. Fabric's fluid API is `fabric-block-api-v1`'s there, and NeoForge,
+  which has no fluid types any more, asks a Fabric fluid itself; `fabric-mod-protocol-api-v1` loads from Fabric API's
+  jar. What differs from 26.3 is in the [support matrix](COMPATIBILITY.md#support-matrix).
+- **Minecraft 26.4 on Forge** 67.0.6, and from 67.0.3 on (Java 25, Fabric API 0.169.4), in beta as Fabricated's 26.4 builds are: the same
+  three native Fabric API modules as on Forge 26.3 (`fabric-api-base`, `fabric-loot-api-v3`,
+  `fabric-key-mapping-api-v1`), and every other module of the jar loads. Forge 67 keeps its fluid types, but a fluid is
+  one class there: Fabricated's fluid type for a Fabric fluid is 26.4's own, the hooks for a bucket made before its fluid
+  and for a living entity's travel through one are only on the versions to 26.3, and a Fabric fluid's drowning and a
+  boat's floating are left to the fluid type. The registry freeze is hooked on the registry builder, where
+  `BuiltInRegistries.freeze()` is gone. The renderer API's particle hooks that asked Forge for what it now asks itself
+  are only on 26.1.2 to 26.3, and 26.4 has mixins of its own for multipart models and the overlay inside a block.
+  Fabric's creative tab pages replace Forge's with `fabric-creative-tab-api-v1` installed. What differs from 26.3 is in
+  [COMPATIBILITY.md](COMPATIBILITY.md#minecraft-264-on-forge) and the [support matrix](COMPATIBILITY.md#support-matrix).
+- **Forge 26.3** runs Fabric API 0.169.4 too: its native modules follow 0.169.4's, and Fabric API's key mapping
+  contexts apply there and on 26.4 (a press reaches only the key mappings whose context is active), `UNVERIFIED in game`.
+  `fabric-mod-protocol-api-v1` loads from Fabric API's jar, and so do the decode predicates of its payload types.
+- **NeoForge 26.3** runs Fabric API 0.169.4, and its releases back to 0.164: the native modules follow 0.169.4's. From
+  0.168 on, 14 of the modules Fabricated loads from Fabric API's jar were disabled (commands, rendering, screens, key
+  mappings, recipes among them), and every mod requiring them (EVENT-1). Fabric API's data-driven biome modifiers, land
+  path type lookups, key mapping contexts, payload types with a decode predicate and info bar HUD element work there as
+  on 26.4.
+- **Commands on NeoForge 26.4:** Fabric API's `ClientCommands.refreshCommandCompletions()` finds the commands packet:
+  NeoForge makes the client's suggestions without the vanilla method upstream's mixin remembers it in.
+- **EVENT-1**, fixed: the event invokers Fabric API generates from its release 0.168 (`EventFactory.create`) work on
+  NeoForge, where each mod is a Java module of its own, and on Forge 26.3 and 26.4, which carry the same fix. Without it
+  the first such event stopped NeoForge's server's start. A listener type in a Forge mod whose `module-info` doesn't open
+  its package can't be served, a known limit.
+- **LIB-4**, fixed on 26.4: Fabric API's command module loads, without its checks inside Brigadier, which NeoForge and
+  Forge load without mixin support, and without its check of an argument's type: the platforms' client commands take
+  Brigadier's own types, NeoForge's own among them, and a NeoForge client with Fabric API crashed as it joined a world.
+  A server command whose requirement, suggestions or argument type the game can't use fails as the game builds its
+  commands, not as the mod builds the command.
+- **LOADER-7**, fixed: `fabric-mod-protocol-api-v1` (26.3 and 26.4) loads: Fabricated has the version predicate parser
+  it takes from Fabric Loader's internals, and keeps the client's brand. Forge 26.3 and 26.4 share the parser.
+- **NET-15**, fixed on every NeoForge version: the configuration tasks a Fabric mod adds in
+  `ServerConfigurationConnectionEvents.BEFORE_CONFIGURE` finish before the game's own configuration starts, as on
+  Fabric; they ran after its registry sync. `addTask` can be called at any time.
+- **LOOT-4**, fixed on NeoForge and Forge 26.3 and 26.4: the two methods of `ContextIntProviders` (`compostable`,
+  `cooking`) that Fabric API's loot module opens to every mod are open; a Fabric mod calling one got an
+  `IllegalAccessError`.
+- **NET-16**, fixed on NeoForge 1.21.11 to 26.4: a payload whose codec skips the packet (`SkipPacketDecoderException`),
+  as one Fabric API's decode predicate refuses does on 26.3 and 26.4, is ignored, as on Fabric. NeoForge disconnected
+  the player.
+- **FLUID-6** (P2), fixed on every Forge version and NeoForge 1.21.1 to 26.3: in a Fabric mod's fluid tagged
+  `minecraft:water`, mobs that breathe under water (guardians, turtles, the undead) keep their air instead of drowning,
+  and a vehicle that dismounts under water, such as a horse or a pig, throws its rider off, as in water. On 26.4 the
+  same holds in a Fabric fluid that drowns entities by `canDrownIn`. Fish, which manage their own air, are
+  FLUID-7's.
+- **SCREEN-5** (P3), fixed on NeoForge 1.21.11 to 26.4 and Forge 61 to 67: where another mod cancels drawing a screen
+  (`ScreenEvent.Render.Pre`), Fabric API's `ScreenEvents.afterExtract` (`afterRender` on 1.21.11) no longer runs without
+  the `beforeExtract` it belongs to: both platforms post their event after the drawing for a cancelled one too.
+- **Vanilla's calls NeoForge asks its own way** (SEAM-6, SEAM-8, SEAM-9) are put back on 26.4 in its new shapes: the
+  item checks where NeoForge's default answers no, the eyes in water, which it asks of the fluids themselves, and a
+  block's sound set. Hooks of an entity's step and fall sounds are left out there, a known limit the report names. The
+  report's hint on the mobs' shears checks no longer answers for a hook of another check beside them, and the held
+  item renderer's hint covers 26.2 and later, which renamed it. On Forge 67 the sound set calls are put back in Forge's
+  shapes, an entity's step and fall sounds among them, and the description of Forge's own class transformers covers
+  26.4 (CORPUS-78).
+- **CI:** checks that every Fabric API module loads, on every loader and version's server and client
+  (`fapi-modules-load`, `fapi-client-modules-load`), that a command registered through Fabric API exists on NeoForge,
+  that declared mod protocols load, that generated events call their listeners, that the early configuration tasks
+  run first, and that a payload a decode predicate refuses leaves the connection open. Forge 26.3 and 26.4 run the
+  checks of mod protocols, decode predicates and generated events too: their tests moved to `mc/shared/26.3+`, which Forge
+  compiles, and run with Fabric API's jar; `forge-key-mapping` covers 26.4. mc-runtime-test, which starts and stops the
+  clients, has no build for 26.4 (2026-12-17): the build makes a stand-in from its source there (MIT, `NOTICE`), which is
+  only in CI's artifacts.
+- **Build:** ModDevGradle 2.0.150, which 26.4 needs. NeoForge's versions compile against the game as NeoForge's
+  installer patches it, locally as in CI, so 26.2 and later build locally too.
+- **Verified:** the build of every NeoForge and Forge version, core's, the loader API's and the API's tests, CI's script
+  tests and the mixin inventory, on every platform branch; a local run of every server scenario on NeoForge 26.4 and
+  26.3 and on Forge 26.4, 26.3, 1.20.1 and 1.19.2 (2026-12-13 and 12-14), and of the server, Fabric API and stand-in
+  scenarios on 1.21.1, 1.21.11, 26.1.2 and 26.2 on both; every server scenario again on 1.21.1 to 26.4 on both, with the
+  changes of 2026-12-16 and 12-17 and Forge 26.4 on 67.0.6 (2026-12-17); NeoForge 26.3's Fabric API scenario with 0.164.0's jar (all but
+  the mod protocol check, whose module it hasn't got). The checks of EVENT-1, LOADER-7, LIB-4 and NET-16 failed without
+  the fix on NeoForge, and FLUID-6's on NeoForge 1.21.1 and 26.3 and on Forge 1.19.2, 1.20.1, 1.21.1 and 26.3. Without
+  the game: Fabricated's mixins against each NeoForge version's patched classes, client and server; Fabric API's jar
+  through the whole translation on NeoForge 26.1.2 to 26.4 and on Forge 26.3 and 26.4, which disables no module; and
+  Forge's HUD bridge over Forge's own HUD layers on 26.3 and 26.4, where the elements 26.4's new methods and 26.3's new
+  element lost are drawn again. SCREEN-5 is read in the code alone. CI's extended run 50157775439 on
+  NeoForge passed every gating check on 26.4, server and client, with Sodium, Iris's Fabric build, the plugin hosts,
+  Essential, the Polyfrost stack, malilib's mods and Flashback too. On Forge no client has run in a game with these changes, and CI
+  hasn't run them.
 
 ## 2026-12-07: ImmediatelyFast's access widener on Forge 43, members Minecraft ships under their official names, members the platforms name apart (CORPUS-130, REMAP-7)
 

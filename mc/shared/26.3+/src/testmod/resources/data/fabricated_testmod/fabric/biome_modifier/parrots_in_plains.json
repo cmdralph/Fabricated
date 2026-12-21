@@ -1,0 +1,16 @@
+{
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:false"
+    }
+  ],
+  "type": "fabric:add_spawns",
+  "biomes": "minecraft:plains",
+  "spawners": [
+    {
+      "type": "minecraft:parrot",
+      "count": 1,
+      "weight": 3
+    }
+  ]
+}

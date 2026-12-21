@@ -1,11 +1,13 @@
 package io.github.cmdralph.fabricated.testmod;
 
+import java.util.Optional;
 import java.util.function.Consumer;
 
 import org.jspecify.annotations.Nullable;
 
 import com.mojang.serialization.Lifecycle;
 
+import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.resources.ResourceKey;
@@ -55,6 +57,11 @@ public final class TestCompat {
 
 	static <T> T value(Registry<T> registry, ResourceLocation id) {
 		return registry.get(id);
+	}
+
+	/** The entry's holder in the registry, if it has one. */
+	static <T> Optional<Holder.Reference<T>> holder(Registry<T> registry, ResourceKey<T> key) {
+		return registry.getHolder(key);
 	}
 
 	static ResourceLocation location(ResourceKey<?> key) {
