@@ -526,20 +526,31 @@ class KnownLimitsTest {
 	}
 
 	/**
-	 * SCREEN-3: FancyMenu's condition on vanilla's drawing of the version string in the title screen, which NeoForge 21.1
-	 * draws as its branding lines (the release's line); another version's call, another platform or another mod is none.
+	 * SCREEN-3, SCREEN-4: FancyMenu's condition on vanilla's drawing of the version string in the title screen, which NeoForge
+	 * and Forge draw as their branding lines: up to 1.21.1 a {@code drawString} answering an int (the release's line), on
+	 * 1.21.11 a void one, on 26.x {@code text}, on Forge 47 by SRG's names. Another mod's hook, or the same call hooked in
+	 * another method, is none.
 	 */
 	@Test
-	void fancyMenusTitleScreenVersionTextHookIsNamedOnNeoForge21() {
+	void fancyMenusTitleScreenVersionTextHookIsNamedOnNeoForgeAndForge() {
 		String line = "fancymenu: LEFT_OUT [fancymenu.fabric.mixins.json de.keksuccino.fancymenu.mixin.mixins.fabric.client.MixinFabricTitleScreen]"
 				+ " @WrapWithCondition in render expects @At(\"INVOKE\", target=\"Lnet/minecraft/client/gui/GuiGraphics;drawString(Lnet/minecraft/client/gui/Font;"
 				+ "Ljava/lang/String;III)I\"), which does not occur in that method - NeoForge or this Minecraft version changed the method body; the mod needs an"
 				+ " update or this mixin must be skipped.";
-		String limit = KnownLimits.ofFinding("NeoForge", reported(line));
-		assertTrue(limit != null && limit.endsWith("(SCREEN-3)") && limit.contains("BrandingControl"), limit);
-		assertNull(KnownLimits.ofFinding("Forge", reported(line)));
-		assertNull(KnownLimits.ofFinding("NeoForge", reported(otherMod(line))));
-		assertNull(KnownLimits.ofFinding("NeoForge", reported(line.replace("III)I", "III)V"))), "1.21.11's call isn't the one judged");
+		String later = line.replace("III)I", "III)V");
+		String extract = later.replace("in render expects", "in extractRenderState expects").replace("GuiGraphics;drawString(", "GuiGraphicsExtractor;text(");
+		String forge47 = line.replace("in render expects", "in m_88315_ expects").replace("drawString(", "m_280488_(");
+		for (String named : List.of(line, later, extract, forge47)) {
+			for (String platform : List.of("NeoForge", "Forge")) {
+				String limit = KnownLimits.ofFinding(platform, reported(named));
+				assertTrue(limit != null && limit.endsWith("(SCREEN-3)") && limit.contains("NeoForge and Forge") && limit.contains("BrandingControl"),
+						platform + " " + named + ": " + limit);
+			}
+			assertNull(KnownLimits.ofFinding("Forge", reported(otherMod(named))), named);
+		}
+		assertNull(KnownLimits.ofFinding("NeoForge", reported(line.replace("in render expects", "in renderPanorama expects"))), "another method's hook");
+		assertNull(KnownLimits.ofFinding("Forge", reported(extract.replace("in extractRenderState expects", "in init expects"))), "another method's hook");
+		assertNull(KnownLimits.ofFinding("NeoForge", reported(line.replace("III)I", "IIIZ)I"))), "another overload");
 	}
 
 	@Test
