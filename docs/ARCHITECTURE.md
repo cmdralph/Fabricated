@@ -486,9 +486,9 @@ versions is decided at compile time by which source folders it compiles, plus tw
   (`mc/neoforge/<version>/src/fabricapi`), because upstream's sources differ per version.
   The Forge branches' `mc/forge/<version>` projects are built the same way, from the folders their `shared_sources`
   property lists: `mc/forge-shared` (by Minecraft version groups, such as `1.20.1-26.3` and `26.4+`) and `mc/forge`'s
-  `common`, `common26`, `common26early`, `common26late` and `common263`, with `commonto263` and `common26to263` for the
-  versions to 26.3. Forge 67 (26.4) compiles none of the last two: what they hold, fluids, the registry freeze, model data
-  and the screen draw events, changed there, so 26.4 has its own half.
+  `common`, `common26`, `common26early`, `common26late` and `common263`, with `commonto263`, `common26to263` and
+  `common26lateto263` for the versions to 26.3. Forge 67 (26.4) compiles none of the last three: what they hold, fluids,
+  the registry freeze, model data, the screen draw events and the HUD's methods, changed there, so 26.4 has its own half.
 * **Data.** `META-INF/fabricated/fabric-api-plan.json` (per version: which Fabric API modules are native,
   pass-through or unsupported, and which upstream mixins to skip) and the generated `version.properties` (Minecraft
   version, mapping namespace, Mixin versions, Fabricated's version and build digest). Core reads the plan and `loader`'s `FabricatedInfo` the properties, each validated when parsed. Facts about other
