@@ -3,13 +3,14 @@ package io.github.cmdralph.fabricated.core.mixin;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 import io.github.cmdralph.fabricated.core.bytecode.Annotations;
-import io.github.cmdralph.fabricated.core.mixin.InjectionPoints.Verdict;
 import io.github.cmdralph.fabricated.core.mixin.MixinPreflight.Context;
+import io.github.cmdralph.fabricated.core.mixin.ModHooks.Hook;
 
 import org.objectweb.asm.Handle;
 import org.objectweb.asm.Opcodes;
@@ -41,11 +42,14 @@ import org.objectweb.asm.tree.VarInsnNode;
  * <li>Vanilla calls its method once, outside any loop, and the split method has one other caller: a lambda the
  * constructor makes once (or the constructor's own reference to it), so it runs once where vanilla's part ran.</li>
  * <li>The statement holding each picked instruction is in vanilla's method once and in all the split methods once,
- * with the same locals, in as many loops, beside a statement of vanilla's code around it, and the point picks in the
+ * with the same locals, in as many loops, beside a statement of vanilla's code around it that no jump enters between (or
+ * under the conditions jumping to it), and the point picks in the
  * split method those instructions and no other.</li>
- * <li>The handler takes no local, sugar or {@code @Share}, every other injector of its mixin into vanilla's method
- * moves to the same split method (GlitchCore's keep state with one at the method's start), and one it keeps state with
- * elsewhere applies where it is, in code the game runs.</li>
+ * <li>The handler takes no local, sugar or {@code @Share}, and every other injector of its mixin into vanilla's method
+ * moves to the same split method (GlitchCore's keep state with one at the method's start).</li>
+ * <li>No other injector of the mod's names the split method at the same point ({@link ModHooks}), and it shares no state
+ * of the mod's that either may write with a hook of any of the mod's mixins left in code nothing runs
+ * ({@link HookState}).</li>
  * </ul>
  */
 final class SplitMethods extends PreflightPart {
@@ -58,8 +62,13 @@ final class SplitMethods extends PreflightPart {
 	private String decidedTarget;
 	private Map<String, Move> decided;
 
+	private final ModHooks modHooks;
+	private final HookState state;
+
 	SplitMethods(PreflightClasses classes) {
 		super(classes);
+		this.modHooks = new ModHooks(classes);
+		this.state = new HookState(classes);
 	}
 
 	/** An injector's way from vanilla's method ({@code whole}, as the platform declares it) into a split method. */
@@ -84,52 +93,85 @@ final class SplitMethods extends PreflightPart {
 
 	/**
 	 * Where the handlers of a mixin (name and descriptor) move, decided once, before any of them has moved: a handler
-	 * keeping state with others, or one into the same method, takes them all along or stays.
+	 * keeping state with others, or one into the same method, takes them all along or stays. The mod's other mixins into the
+	 * class are decided with it, as their hooks left behind may set what one of these needs.
 	 */
 	private Map<String, Move> moving(ClassNode mixin, ClassNode target, Context ctx) {
 		if (decidedMixin == mixin && target.name.equals(decidedTarget)) return decided;
-		Map<MethodNode, AnnotationNode> injectors = new HashMap<>();
-		Map<String, Move> moves = new HashMap<>();
-		for (MethodNode handler : mixin.methods) {
-			AnnotationNode injector = Annotations.all(handler).stream().filter(a -> PreflightAsm.isInjector(a.desc)).findFirst().orElse(null);
-			if (injector == null) continue;
-			injectors.put(handler, injector);
-			Move move = PreflightAsm.hasAlternatives(mixin, handler) ? null : move(mixin, handler, injector, target, ctx);
-			if (move != null) moves.put(handler.name + handler.desc, move);
+		Map<ClassNode, Context> mixins = new LinkedHashMap<>();
+		mixins.put(mixin, ctx);
+		modHooks.mixinsInto(target, ctx).forEach((other, named) -> {
+			if (!other.name.equals(mixin.name)) mixins.put(other, named);
+		});
+		List<Hook> hooks = mixins.entrySet().stream().flatMap(e -> ModHooks.hooks(e.getKey(), e.getValue()).stream()).toList();
+		Map<Hook, Move> moves = new HashMap<>();
+		for (Hook hook : hooks) {
+			Move move = PreflightAsm.hasAlternatives(hook.mixin(), hook.handler()) ? null
+					: move(hook.mixin(), hook.handler(), hook.injector(), target, hook.ctx());
+			if (move != null && !modHooks.hookedThere(hook, move.part(), target)) moves.put(hook, move);
 		}
-		Set<String> independent = independentOf(mixin);
-		Map<String, MixinPreflight.StateGroup> groups = stateGroupsOf(mixin);
 		for (boolean changed = true; changed;) {
 			changed = false;
-			for (MethodNode handler : injectors.keySet()) {
-				String key = handler.name + handler.desc;
-				Move move = moves.get(key);
-				if (move == null) continue;
-				MixinPreflight.StateGroup group = groups.get(key);
-				List<MethodNode> parts = partsOf(target, move.whole());
-				boolean stays = injectors.entrySet().stream().anyMatch(other -> {
-					if (other.getKey() == handler) return false;
-					Move theirs = moves.get(other.getKey().name + other.getKey().desc);
-					List<MethodNode> selected = PreflightAsm.selectedMethods(other.getValue(), target, ctx);
-					// Going to the same split method, or there already (SPLIT-2 moved it): the two run together.
-					if (theirs != null && theirs.part() == move.part() || selected.equals(List.of(move.part()))) return false;
-					// Another hook of vanilla's whole method, which SPLIT-2 may have moved into another of its parts.
-					if (ReplacedMethods.mayBeInto(other.getValue(), move.whole(), ctx) || selected.stream().anyMatch(parts::contains)) return true;
-					boolean keepsState = !independent.contains(key) && (group == null || group.handlers().contains(other.getKey().name + other.getKey().desc));
-					// State another hook keeps must still be set: it applies where it is, in a method the game runs.
-					return keepsState && (theirs != null || !ReplacedMethods.appliesWhereItIs(other.getValue(), target, ctx)
-							|| selected.stream().anyMatch(m -> neverRun(target, m, new HashSet<>())));
-				});
-				if (stays) {
-					moves.remove(key);
+			for (Hook hook : hooks) {
+				Move move = moves.get(hook);
+				if (move != null && (heldBack(hook, move, moves, hooks, target) || needsWhatIsLeft(hook, moves, hooks, mixins, target))) {
+					moves.remove(hook);
 					changed = true;
 				}
 			}
 		}
+		Map<String, Move> own = new HashMap<>();
+		moves.forEach((hook, move) -> {
+			if (hook.mixin() == mixin) own.put(hook.handler().name + hook.handler().desc, move);
+		});
 		decidedMixin = mixin;
 		decidedTarget = target.name;
-		decided = moves;
-		return moves;
+		decided = own;
+		return own;
+	}
+
+	/**
+	 * Whether another injector of the hook's mixin keeps it where it is: one into vanilla's whole method, which SPLIT-2 may
+	 * have moved into another of its parts, or into one of those, unless it goes the same way or is there already.
+	 */
+	private static boolean heldBack(Hook hook, Move move, Map<Hook, Move> moves, List<Hook> hooks, ClassNode target) {
+		List<MethodNode> parts = partsOf(target, move.whole());
+		return hooks.stream().anyMatch(other -> {
+			if (other.mixin() != hook.mixin() || other.handler() == hook.handler()) return false;
+			Move theirs = moves.get(other);
+			List<MethodNode> selected = PreflightAsm.selectedMethods(other.injector(), target, other.ctx());
+			// Going to the same split method, or there already (SPLIT-2 moved it): the two run together.
+			if (theirs != null && theirs.part() == move.part() || selected.equals(List.of(move.part()))) return false;
+			return ReplacedMethods.mayBeInto(other.injector(), move.whole(), other.ctx()) || selected.stream().anyMatch(parts::contains);
+		});
+	}
+
+	/**
+	 * Whether the hook shares state of the mod's with a hook left behind, which one of the two may write: one of any of its
+	 * mixins into the class that isn't moved and doesn't apply in code the game runs, or their replacement of a method
+	 * nothing runs.
+	 */
+	private boolean needsWhatIsLeft(Hook hook, Map<Hook, Move> moves, List<Hook> hooks, Map<ClassNode, Context> mixins, ClassNode target) {
+		Set<String> mod = modHooks.classNames(hook.ctx());
+		HookState.Used left = new HookState.Used();
+		for (Hook other : hooks) {
+			if (moves.containsKey(other)) continue;
+			List<MethodNode> selected = PreflightAsm.selectedMethods(other.injector(), target, other.ctx());
+			if (selected.isEmpty() || !ReplacedMethods.appliesWhereItIs(other.injector(), target, other.ctx())
+					|| selected.stream().anyMatch(m -> neverRun(target, m, new HashSet<>()))) {
+				state.follow(other.mixin(), other.handler(), mod, left);
+			}
+		}
+		for (ClassNode mixin : mixins.keySet()) {
+			for (MethodNode method : mixin.methods) {
+				MethodNode replaced = Annotations.find(method, MixinNames.OVERWRITE) == null ? null
+						: PreflightAsm.declared(target, method.name, method.desc);
+				if (replaced != null && neverRun(target, replaced, new HashSet<>())) state.follow(mixin, method, mod, left);
+			}
+		}
+		HookState.Used used = new HookState.Used();
+		state.follow(hook.mixin(), hook.handler(), mod, used);
+		return used.shares(left);
 	}
 
 	/** Where the injector's own points can move, regardless of the mixin's other injectors; null where they can't. */
@@ -142,8 +184,7 @@ final class SplitMethods extends PreflightPart {
 		if (selected.size() != 1) return null;
 		MethodNode whole = selected.get(0);
 		List<MethodNode> parts = partsOf(target, whole);
-		// Where the platform's own method has the points, or they can't be judged, the hook stays.
-		if (parts.isEmpty() || InjectionPoints.pointsIn(ats, slices, whole, ctx) != Verdict.MISSING) return null;
+		if (parts.isEmpty()) return null;
 		ClassNode vanilla = vanillaClass(target.name);
 		MethodNode before = vanilla == null ? null : PreflightAsm.declared(vanilla, whole.name, whole.desc);
 		if (before == null || parts.stream().anyMatch(p -> PreflightAsm.declared(vanilla, p.name, p.desc) != null)) return null;
@@ -235,29 +276,40 @@ final class SplitMethods extends PreflightPart {
 	}
 
 	/** A use of a method: a call of it, or a handle to it an {@code invokedynamic} passes, at an index of {@code from}. */
-	private record Use(MethodNode from, int index, boolean handle) {
+	private record Use(ClassNode in, MethodNode from, int index, boolean handle) {
 	}
 
-	/** Every use of a private method in its class and the classes nested with it. */
-	private List<Use> uses(ClassNode owner, MethodNode method) {
+	/** The class and the classes nested with it; null where one can't be read, as that one may use any private method. */
+	private List<ClassNode> nestOf(ClassNode owner) {
+		ClassNode host = owner.nestHostClass == null ? owner : codeOf(owner.nestHostClass);
+		if (host == null) return null;
+		List<String> members = new ArrayList<>(List.of(host.name));
+		if (host.nestMembers != null) members.addAll(host.nestMembers);
 		List<ClassNode> nest = new ArrayList<>(List.of(owner));
-		if (owner.nestMembers != null) {
-			for (String member : owner.nestMembers) {
-				ClassNode node = codeOf(member);
-				if (node != null) nest.add(node);
-			}
+		for (String member : members) {
+			if (member.equals(owner.name)) continue;
+			ClassNode node = codeOf(member);
+			if (node == null) return null;
+			nest.add(node);
 		}
+		return nest;
+	}
+
+	/** Every use of a private method in its class and the classes nested with it, or null where they can't all be read. */
+	private List<Use> uses(ClassNode owner, MethodNode method) {
+		List<ClassNode> nest = nestOf(owner);
+		if (nest == null) return null;
 		List<Use> uses = new ArrayList<>();
 		for (ClassNode node : nest) {
 			for (MethodNode from : node.methods) {
 				for (int i = 0; i < from.instructions.size(); i++) {
 					AbstractInsnNode insn = from.instructions.get(i);
 					if (insn instanceof MethodInsnNode call && call.owner.equals(owner.name) && call.name.equals(method.name) && call.desc.equals(method.desc)) {
-						uses.add(new Use(from, i, false));
+						uses.add(new Use(node, from, i, false));
 					} else if (insn instanceof InvokeDynamicInsnNode indy) {
 						for (Object argument : indy.bsmArgs) {
 							if (argument instanceof Handle h && h.getOwner().equals(owner.name) && h.getName().equals(method.name)
-									&& h.getDesc().equals(method.desc)) uses.add(new Use(from, i, true));
+									&& h.getDesc().equals(method.desc)) uses.add(new Use(node, from, i, true));
 						}
 					}
 				}
@@ -267,10 +319,11 @@ final class SplitMethods extends PreflightPart {
 	}
 
 	/** Whether no code runs a method: private, and called only by such methods (none hands out a handle to it). */
-	private boolean neverRun(ClassNode owner, MethodNode method, Set<MethodNode> seen) {
+	private boolean neverRun(ClassNode owner, MethodNode method, Set<String> seen) {
 		if ((method.access & Opcodes.ACC_PRIVATE) == 0 || method.name.startsWith("<")) return false;
-		if (!seen.add(method)) return true;
-		return uses(owner, method).stream().allMatch(use -> !use.handle() && neverRun(owner, use.from(), seen));
+		if (!seen.add(owner.name + "." + method.name + method.desc)) return true;
+		List<Use> uses = uses(owner, method);
+		return uses != null && uses.stream().allMatch(use -> !use.handle() && neverRun(use.in(), use.from(), seen));
 	}
 
 	/**
@@ -279,13 +332,16 @@ final class SplitMethods extends PreflightPart {
 	 */
 	private boolean drawnOnce(ClassNode target, MethodNode whole, MethodNode part) {
 		if (!neverRun(target, whole, new HashSet<>())) return false;
-		List<Use> uses = uses(target, part).stream().filter(use -> use.from() != whole).toList();
-		if (uses.size() != 1 || loops(uses.get(0).from(), uses.get(0).index()) != 0) return false;
+		List<Use> all = uses(target, part);
+		if (all == null) return false;
+		List<Use> uses = all.stream().filter(use -> use.from() != whole).toList();
+		if (uses.size() != 1 || uses.get(0).in() != target || loops(uses.get(0).from(), uses.get(0).index()) != 0) return false;
 		Use use = uses.get(0);
 		if (use.handle()) return use.from().name.equals("<init>");
 		if ((use.from().access & Opcodes.ACC_SYNTHETIC) == 0) return false;
 		List<Use> made = uses(target, use.from());
-		return made.size() == 1 && made.get(0).handle() && made.get(0).from().name.equals("<init>") && loops(made.get(0).from(), made.get(0).index()) == 0;
+		return made != null && made.size() == 1 && made.get(0).handle() && made.get(0).in() == target && made.get(0).from().name.equals("<init>")
+				&& loops(made.get(0).from(), made.get(0).index()) == 0;
 	}
 
 	/** How many of a method's loops (its backward jumps) hold the instruction at {@code index}. */
@@ -303,7 +359,7 @@ final class SplitMethods extends PreflightPart {
 
 	/**
 	 * Where vanilla's instruction is among the split methods: its statement is vanilla's once and theirs once, beside a
-	 * statement of vanilla's code around it, in as many loops. Null where it isn't.
+	 * statement of vanilla's code around it or under the same conditions, in as many loops. Null where it isn't.
 	 */
 	private static Place place(Statements was, int instruction, List<Statements> into) {
 		int statement = was.holding(instruction);
@@ -326,11 +382,24 @@ final class SplitMethods extends PreflightPart {
 		for (int side : new int[] {-1, 1}) {
 			int a = statement + side;
 			int b = found + side;
-			around |= a >= 0 && a < was.size() && b >= 0 && b < part.size() && !was.leaves(a) && was.straight(a) && part.straight(b)
-					&& was.tokens(a).equals(part.tokens(b)) && was.sameLocals(a, part, b, new HashMap<>(locals));
+			around |= a >= 0 && a < was.size() && b >= 0 && b < part.size() && !was.leaves(a) && !was.enteredBetween(a, statement)
+					&& !part.enteredBetween(b, found) && alike(was, a, part, b, locals);
+		}
+		// A branch no code falls into is beside the conditions jumping to it.
+		List<Integer> leads = was.leadingTo(statement);
+		List<Integer> theirs = part.leadingTo(found);
+		for (int k = 0; !around && k < leads.size() && leads.size() == theirs.size(); k++) {
+			if (!alike(was, leads.get(k), part, theirs.get(k), locals)) break;
+			around = k + 1 == leads.size();
 		}
 		int counterpart = part.instruction(found, was.offset(statement, instruction));
 		return around && loops(was.method, instruction) == loops(part.method, counterpart) ? new Place(part.method, counterpart) : null;
+	}
+
+	/** Whether two statements read alike, run from their start to their end, and use their locals as {@code locals} has them. */
+	private static boolean alike(Statements was, int statement, Statements part, int found, Map<Integer, Integer> locals) {
+		return was.straight(statement) && part.straight(found) && was.tokens(statement).equals(part.tokens(found))
+				&& was.sameLocals(statement, part, found, new HashMap<>(locals));
 	}
 
 	/** A method's statements: the runs of instructions from an empty operand stack to the next. */
@@ -441,6 +510,34 @@ final class SplitMethods extends PreflightPart {
 				}
 			}
 			return true;
+		}
+
+		/** Whether a jump enters between two statements next to each other, so one may run without the other. */
+		boolean enteredBetween(int one, int other) {
+			List<Integer> first = statements.get(Math.min(one, other));
+			int next = statements.get(Math.max(one, other)).get(0);
+			for (int i = first.get(first.size() - 1) + 1; i < next; i++) {
+				if (entered.contains(method.instructions.get(i))) return true;
+			}
+			return false;
+		}
+
+		/** The statements jumping to the start of one the statement before doesn't run on to. */
+		List<Integer> leadingTo(int statement) {
+			if (statement == 0) return List.of();
+			List<Integer> before = statements.get(statement - 1);
+			int end = before.get(before.size() - 1);
+			int op = method.instructions.get(end).getOpcode();
+			if (op != Opcodes.GOTO && op != Opcodes.ATHROW && !PreflightAsm.isReturn(op)) return List.of();
+			List<AbstractInsnNode> between = new ArrayList<>();
+			for (int i = end + 1; i < statements.get(statement).get(0); i++) between.add(method.instructions.get(i));
+			List<Integer> leading = new ArrayList<>();
+			for (int i = 0; i < size(); i++) {
+				for (int instruction : statements.get(i)) {
+					if (method.instructions.get(instruction) instanceof JumpInsnNode jump && between.contains(jump.label)) leading.add(i);
+				}
+			}
+			return leading;
 		}
 
 		List<String> tokens(int statement) {
