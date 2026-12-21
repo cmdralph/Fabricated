@@ -27,6 +27,20 @@ What changed, and how it was verified, newest first. What is open and what comes
 - **Checked** in CI by `frapi-screen-effect-sprite`, new on NeoForge 26.1.2 to 26.4, which looks at the level and the position the
   model is asked with. The four versions build, and the 26.1.2 and 26.3 servers pass (local run, 2026-12-21).
 
+## 2026-12-21: Ledger logs an item put on a campfire (LOCAL-6), and stems on Forge (SEAM-12)
+
+- **LOCAL-6** (P1), fixed on NeoForge 21.1 to 26.3 and Forge 52 to 66: Ledger's logging of an item put on a campfire was
+  left out. The platforms' `CampfireBlock.useItemOn` no longer holds the block entity in a local where the player's stat is
+  awarded; they keep the campfire cast from it, the same object, which the hook now takes.
+- **SEAM-12** on Forge: vanilla's farmland check in a crop's growth speed goes back for melon and pumpkin stems (1.19.2 to
+  1.21.11) and the pitcher crop (1.20.1 on), so Fabric mods' hooks of it run for them. A stem on 26.x keeps Forge's.
+- **SCREEN-4** (P3): the report says why FancyMenu's title screen condition is left out on NeoForge 1.21.11 to 26.4 and
+  Forge, as it did on NeoForge 1.21.1 (SCREEN-3).
+- **PROVIDER-19** closed. **HANG-1** and **HANG-2** each happened three times by now, read in CI's logs, and are faults to
+  trace; **PRE-27** and **SIG-4** stay open, with what was read of them (`roadmap.md`).
+- **Verified** (local run, 2026-12-21): core's build and tests; pre-flight over the real `CampfireBlock` of NeoForge
+  21.1, 26.1.2 and 26.2 and Forge 52. Ledger and Balm themselves run in extended CI alone.
+
 ## 2026-12-21: chat and early blocks beside Forgified Fabric API on Forge 1.20.1 (CHAT-1, REG-15)
 
 CI's run with Forgified Fabric API found two faults in the entry below before it was merged into `forge-legacy`.

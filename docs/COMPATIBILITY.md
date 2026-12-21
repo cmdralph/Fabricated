@@ -1904,10 +1904,10 @@ What this can't match of Fabric, seen in a reference pack (2026-10-28) and in th
   as a `Screen`, where vanilla's lambdas take a `GuiEventListener`, so a hook replacing that listener with another
   (Architectury's char typed `@ModifyVariable`) can't apply, a known limit the report names (CORPUS-57). Hooks taking
   the listener, and wrappers of its `charTyped` call, apply (LAMBDA-11, LAMBDA-14).
-- **The title screen's version text (1.21.1).** NeoForge 21.1 draws the title screen's version and branding lines
-  itself, one at a time through its `BrandingControl`, where vanilla draws one version string, so a hook of vanilla's
-  drawing of it is left out, a known limit the report names (SCREEN-3): FancyMenu's condition on it doesn't apply, and
-  the title screen shows NeoForge's lines whatever FancyMenu's layout decides for vanilla's.
+- **The title screen's version text.** NeoForge draws the title screen's version and branding lines itself, one at a
+  time through its `BrandingControl`, where vanilla draws one version string, so a hook of vanilla's drawing of it is
+  left out, a known limit the report names (SCREEN-3, SCREEN-4). Forge does the same: FancyMenu's condition on it
+  doesn't apply, and the title screen shows NeoForge's lines whatever FancyMenu's layout decides for vanilla's.
 - **Sinking in water.** NeoForge moves vanilla's `goDownInWater` speed into the fluid type's `sinkInFluid`, which every
   fluid type uses. A Fabric mod's hook of vanilla's water constant there would also act in other mods' fluids, unlike
   on Fabric, so it is left out: Additional Entity Attributes' water-speed attribute (with Apoli and Origins) doesn't
@@ -1915,9 +1915,8 @@ What this can't match of Fabric, seen in a reference pack (2026-10-28) and in th
 - **A value NeoForge's code doesn't keep in a local.** NeoForge compiles the game from its decompiled sources, which
   can hold a value vanilla keeps in a local only until its slot is used again. Ledger's logging of an item put on a
   campfire takes the block entity vanilla's `CampfireBlock.useItemOn` keeps in a local where the player's stat is
-  awarded; NeoForge (21.1 to 26.3) tests it as a campfire and reuses its slot before then, so no local holds it there
-  and the hook is left out (LOCAL-6, which the report names). Forge 52 to 66 do the same. Ledger's logging of the fire
-  an explosion starts works on both:
+  awarded; NeoForge and Forge reuse its slot before then but keep the campfire cast from it, the same object, which
+  Fabricated gives the hook (LOCAL-6). Ledger's logging of the fire an explosion starts works too:
   its hook takes the fire loop's iterator by its type, a local the method's local variable table doesn't name, which
   Fabricated finds where the hook applies as Mixin does, from the method's code (PRE-36).
 
@@ -2813,9 +2812,10 @@ instead.
   Refabricated's rich soil doesn't take cactus, mushrooms or stems' fruit through its hooks. In a crop's growth speed,
   where Forge asks the soil's `canSustainPlant` and `isFertile` in place of vanilla's farmland and moisture checks,
   Fabricated puts those checks back for a crop keeping `mayPlaceOn` and its plant type and a soil keeping both methods,
-  where the default's answer is vanilla's (SEAM-12): Balm's growth speed hooks apply. A stem's and the pitcher crop's
-  growth (not a `CropBlock`), a crop overriding those checks and a soil overriding those methods are asked as Forge has
-  it, without the hooks; for the stems and the pitcher crop the report names it a known limit.
+  where the default's answer is vanilla's (SEAM-12): Balm's growth speed hooks apply. Stems (up to 1.21.11) and the
+  pitcher crop get it too. A stem's growth on 26.x, whose soils are a tag of the stem's own, a crop overriding those
+  checks and a soil overriding those methods are asked as Forge has it, without the hooks; for the 26.x stems the report
+  names it a known limit.
 - **Forge 47's hopper.** Forge 47 replaced vanilla's private `ejectItems` with one of its own, to which only an
   `@Inject` moves (STRUCT-1): Lithium's other hooks there are left out, a known limit the report names (SEAM-14), and
   hoppers eject items as Forge has it, without Lithium's optimisation of it.
@@ -2886,9 +2886,8 @@ instead.
   flammability or caught-fire extension answers for that side, whatever side the mod meant. The call runs Forge's fire
   spread, not vanilla's: Forge 43 and 47 ask the fire's chance where vanilla asks its age, and Forge 47 and 52 to 66 set
   TNT off before the burnt block is replaced (LEAVE-6).
-- **Ledger's campfire logging** (Forge 52 to 66). As on NeoForge, Forge's `CampfireBlock.useItemOn` doesn't keep the
-  block entity in a local where the player's stat is awarded, so Ledger's hook taking it there is left out, and an
-  item put on a campfire isn't logged (LOCAL-6). Its logging of the fire an explosion starts works (PRE-36).
+- **Ledger** (Forge 52 to 66). Its logging of an item put on a campfire (LOCAL-6) and of the fire an explosion starts
+  (PRE-36) work as on NeoForge.
 - **Porting Lib's ports of Forge's hooks** (Forge 47). About 45 of Porting Lib's hooks (in Create and Farmer's Delight
   Refabricated) are left out on Forge 47. They port hooks Forge's own code makes there, where vanilla's code they
   hook is now Forge's, and call Porting Lib's own block and entity interfaces (`CustomFrictionBlock.getFriction`,
