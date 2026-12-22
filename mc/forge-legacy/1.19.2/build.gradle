@@ -27,3 +27,6 @@ testmodDescriptor.testmod << [mixins: ['fabricated-forge-testmod-registries.mixi
 // Forge 43 gives an SRG name, and its code writing the field (src/testmodvanilla, CORPUS-130).
 testmodDescriptor.testmod << [entrypoints: [main: ['io.github.cmdralph.fabricated.forgetest.ForgeOfficialNameWidenerTest']]]
 testmodAccessWidener << 'mutable field net/minecraft/util/profiling/jfr/event/ServerTickTimeEvent averageTickDurationNanos J'
+
+// ENTRY-5: a config registered through Forge Config API Port's API from pre-launch.
+testmodDescriptor.testmod << [entrypoints: [preLaunch: ['io.github.cmdralph.fabricated.forgetest.ForgeEarlyConfigTest']]]

@@ -24,7 +24,6 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.api.DedicatedServerModInitializer;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.impl.loot.table.LootTablesV1Init;
-import net.fabricmc.loader.api.entrypoint.PreLaunchEntrypoint;
 import net.minecraft.data.BuiltinRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.client.event.RegisterClientCommandsEvent;
@@ -44,14 +43,15 @@ import net.minecraftforge.registries.RegisterEvent;
 import net.minecraftforge.registries.RegistryManager;
 
 /**
- * Fabricated's in-game mod on Minecraft Forge 43 (the forge-legacy branch; Forge 47's, ported). It runs the
- * Fabric mods' entrypoints once discovery has handed Forge their files (docs/PORTING.md §7, L3): the pre-launch ones as
- * the mod is constructed, the main ones as registries open, then the dedicated server or the client ones. Fabric
- * Loader runs every initializer from {@code Minecraft}'s constructor on a client, the game instance set, and so does
- * Forge 43's mod loading there ({@code ClientModLoader.begin}), so the client ones run right after the main ones, with
- * the registries still open. Fabric API on Forge's events follows, and {@code /fabricated} ({@link FabricatedCommands}) on
- * Forge's command events. It also adds the Fabric mods discovery didn't load to Forge's loading warnings, which Forge
- * reads once every mod has loaded: the server logs them, the client shows them on its warnings screen.
+ * Fabricated's in-game mod on Minecraft Forge 43 (the forge-legacy branch; Forge 47's, ported). It runs the Fabric
+ * mods' entrypoints once discovery has handed Forge their files (docs/PORTING.md §7, L3): the pre-launch ones before
+ * Forge constructs any mod ({@link PreLaunch}), the main ones as registries open, then the dedicated server or the
+ * client ones. Fabric Loader runs every initializer from {@code Minecraft}'s constructor on a client, the game instance
+ * set, and so does Forge 43's mod loading there ({@code ClientModLoader.begin}), so the client ones run right after the
+ * main ones, with the registries still open. Fabric API on Forge's events follows, and {@code /fabricated}
+ * ({@link FabricatedCommands}) on Forge's command events. It also adds the Fabric mods discovery didn't load to Forge's
+ * loading warnings, which Forge reads once every mod has loaded: the server logs them, the client shows them on its
+ * warnings screen.
  *
  * <p>Fabric mods register their content directly from their initializers. Forge 43 opens vanilla's registries for its
  * registration events only ({@code UNFREEZE_DATA}, then {@code LOAD_REGISTRIES}), and each registry it manages only for
@@ -115,17 +115,15 @@ public final class FabricatedMod {
 		if (client && ours(state, "fabric-key-binding-api-v1")) KeyMappingBridge.register(context.getModEventBus());
 		// Fabric mods' built-in packs enabled by default, once their initializers registered them (see FabricDefaultPacks).
 		if (client && ours(state, FabricDefaultPacks.MODULE)) state.api().afterEntrypoints(FabricDefaultPacks::apply);
-		// Each entrypoint runs with a context class loader that finds Fabric mods' directories, as on Fabric (SCAN-1).
-		EntrypointRunner runner = new EntrypointRunner(state.runtime(), ModDirectoryClassLoader.contextHook(state.runtime()));
-		List<EntrypointRunner.Failure> preLaunch = runner.run("preLaunch", PreLaunchEntrypoint.class, PreLaunchEntrypoint::onPreLaunch);
-		report(state, preLaunch, "pre-launch");
+		// The pre-launch entrypoints ran as Forge made the last Fabric mod's container; if it made none, they run here.
+		PreLaunch.Result preLaunch = PreLaunch.run(state);
 		context.getModEventBus().addListener(EventPriority.HIGHEST, false, RegisterEvent.class, event -> {
 			if (initialized) return;
 			if (event.getRegistryKey().equals(ForgeRegistries.Keys.ATTRIBUTES)) {
 				attributesRegistered = true;
 			} else if (attributesRegistered) {
 				initialized = true;
-				initialize(state, runner, event.getForgeRegistry(), preLaunch, warning);
+				initialize(state, preLaunch.runner(), event.getForgeRegistry(), preLaunch.failures(), warning);
 			}
 		});
 	}
@@ -185,7 +183,7 @@ public final class FabricatedMod {
 		if (!more.isEmpty()) MainEntrypoints.markFailed();
 	}
 
-	private static void report(FabricatedState state, List<EntrypointRunner.Failure> failures, String phase) {
+	static void report(FabricatedState state, List<EntrypointRunner.Failure> failures, String phase) {
 		if (!failures.isEmpty()) MainEntrypoints.markFailed();
 		for (EntrypointRunner.Failure failure : failures) LOGGER.error("Fabric entrypoint failed: {}", failure.describe(), failure.error());
 		LOGGER.info("Fabricated ran the Fabric {} entrypoints of {} mod(s) on Forge ({} failed)", phase, state.mods().size(), failures.size());

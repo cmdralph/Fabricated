@@ -55,6 +55,7 @@ public final class ForgeConfigPortTest {
 
 	/** At the first server tick, Forge's config loading done. */
 	public static void check() {
+		ForgeEarlyConfigTest.check();
 		if (config == null) return;
 		try {
 			String now = values();
