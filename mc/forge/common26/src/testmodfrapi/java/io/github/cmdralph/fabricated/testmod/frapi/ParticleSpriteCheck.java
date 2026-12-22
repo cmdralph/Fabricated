@@ -38,18 +38,18 @@ import net.minecraft.world.phys.AABB;
 /**
  * The terrain block's Fabric model gives a level-aware particle material
  * ({@code FabricBlockStateModel.particleMaterial} with the level), which Forge 64 to 66 ask a model with its model data
- * instead of, and Forge 67 asks itself (PART-4): this check's wrapper of the model calls {@link #asked} as it gives it, which logs once for each
- * place the game asked from. Once the player is in the world, this client makes the block's breaking particles (whose
- * sprite Forge sets again in {@code TerrainParticle.updateSprite}) and a block marker of it, and shows the screen
- * effect inside it: the block is put at the player's eye on this client only, at the end of each client tick until the
- * effect asked, and taken away at the start of the next, before the player moves (a block there would push them out),
- * so only the frames drawn between have it. It replaces what the world spawned the head in where a block can (air,
- * water, the top of tall grass), without updating the neighbours' shapes, so the other half of a tall plant stays as it
- * is. On 26.3 a block blocks the view only where it suffocates, which a tag of blocks says
- * (BlockTags.CAUSES_SUFFOCATION), so the test mod's data puts the block in it. Where the effect never asked, what the
- * check met is logged as the game stops: how often the block was put there, what it first couldn't be put on, whether
- * the effect asked the model's sprite without the level (the game's own call, past Fabricated's), and on Forge 66 what
- * its extraction met ({@code mixin/OverlayProbeMixin}).
+ * instead of, and Forge 67 asks itself (PART-4): this check's wrapper of the model calls {@link #asked} as it gives it,
+ * which logs once for each place the game asked from. Once the player is in the world, this client makes the block's
+ * breaking particles (whose sprite Forge sets again in {@code TerrainParticle.updateSprite}) and a block marker of it,
+ * and shows the screen effect inside it: the block is put at the player's eye on this client only, at the end of each
+ * client tick until the effect asked, and taken away at the start of the next, before the player moves (a block there
+ * would push them out), so only the frames drawn between have it. It replaces what the world spawned the head in (air,
+ * water, tall grass, powder snow; any block without a block entity), without updating the neighbours' shapes, so the
+ * other half of a tall plant stays as it is. On 26.3 a block blocks the view only where it suffocates, which a tag of
+ * blocks says (BlockTags.CAUSES_SUFFOCATION), so the test mod's data puts the block in it. Where the effect never
+ * asked, what the check met is logged as the game stops: how often the block was put there, what it first couldn't be
+ * put on, whether the effect asked the model's sprite without the level (the game's own call, past Fabricated's), and
+ * on Forge 66 what its extraction met ({@code mixin/OverlayProbeMixin}).
  */
 public final class ParticleSpriteCheck {
 	/** Client ticks the screen effect is tried for: 20 seconds. */
@@ -202,7 +202,7 @@ public final class ParticleSpriteCheck {
 		BlockPos eye = BlockPos.containing(player.getEyePosition());
 		BlockState there = level.getBlockState(eye);
 		// Not where the player's chunk hasn't arrived yet.
-		if (!there.canBeReplaced() || !level.setBlock(eye, terrain, KEEP_NEIGHBOURS)) {
+		if (there.hasBlockEntity() || !level.setBlock(eye, terrain, KEEP_NEIGHBOURS)) {
 			if (unplaceable == null) unplaceable = there;
 			return;
 		}
