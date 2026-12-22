@@ -4,6 +4,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.jspecify.annotations.Nullable;
 
+import io.github.cmdralph.fabricated.api.FabricApiModule;
+import io.github.cmdralph.fabricated.api.Fabricated;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
@@ -25,13 +27,15 @@ import net.minecraft.world.level.block.state.BlockState;
  * (a block there would push them out), so only the frames drawn between have it. It replaces what a block can (air,
  * water, the top of tall grass), without updating the neighbours' shapes. From 26.3 a block blocks the view only where
  * it suffocates, which a tag of blocks says, so the test mod's data puts the block in it. Where the effect never asked,
- * the check says so as the game stops.
+ * the check says so as the game stops. With another mod's renderer API (Forgified Fabric API's) Fabricated's hook stands
+ * down, so what NeoForge asks with an empty level is that module's to answer for.
  */
 final class ScreenEffectSpriteCheck {
 	/** Client ticks the screen effect is tried for: 20 seconds. */
 	private static final int TICKS = 400;
 	/** The block is put and taken away for this client's frames only: its neighbours' shapes aren't updated for it. */
 	private static final int KEEP_NEIGHBOURS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+	private static final String MODULE = "fabric-renderer-api-v1";
 	private static final AtomicBoolean REGISTERED = new AtomicBoolean();
 	private static final AtomicBoolean ANSWERED = new AtomicBoolean();
 	// Client thread only.
@@ -64,10 +68,16 @@ final class ScreenEffectSpriteCheck {
 		if (ANSWERED.get() || !fromScreenEffect() || ANSWERED.getAndSet(true)) return;
 		if (level == Minecraft.getInstance().level && pos.equals(placed)) {
 			FrapiTestMod.LOGGER.info("FABRICATED-TEST frapi screen effect sprite OK ({} at {})", state, pos);
+		} else if (level == BlockAndTintGetter.EMPTY && anotherModsModule()) {
+			FrapiTestMod.LOGGER.info("FABRICATED-TEST frapi screen effect sprite SKIPPED: {} is another mod's, which leaves NeoForge's empty level", MODULE);
 		} else {
 			FrapiTestMod.LOGGER.error("FABRICATED-TEST frapi screen effect sprite FAILED: asked with {} at {} for {}, the block put at the eye at {}",
 					level == BlockAndTintGetter.EMPTY ? "an empty level" : level.getClass().getName(), pos, state, placed);
 		}
+	}
+
+	private static boolean anotherModsModule() {
+		return Fabricated.get().flatMap(api -> api.fabricApiModule(MODULE)).map(module -> module.status() == FabricApiModule.Status.PROVIDED_BY_MOD).orElse(false);
 	}
 
 	/** Whether the game asks from the screen effect: from 26.3 it is extracted with the player's state. Walks the stack: test code only. */
