@@ -19,16 +19,17 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * The screen effect inside a Fabric block model takes its level-aware particle material
- * ({@code FabricBlockStateModel.particleMaterial} with the client level and the block's position; PART-5). NeoForge 26.2
- * and 26.3 ask the same method, which NeoForge declares too, with an empty level, so the check is what the model is
- * asked with, not that it is asked: the terrain block's model ({@code FrapiPlatform}'s, which every check of it wraps)
- * tells {@link #asked}. Once the player is in the world, the block is put at the player's eye on this client only, at
- * the end of each client tick until the effect asked, and taken away at the start of the next, before the player moves
- * (a block there would push them out), so only the frames drawn between have it. It replaces what a block can (air,
- * water, the top of tall grass), without updating the neighbours' shapes. From 26.3 a block blocks the view only where
- * it suffocates, which a tag of blocks says, so the test mod's data puts the block in it. Where the effect never asked,
- * the check says so as the game stops. With another mod's renderer API (Forgified Fabric API's) Fabricated's hook stands
- * down, so what NeoForge asks with an empty level is that module's to answer for.
+ * ({@code FabricBlockStateModel.particleMaterial} with the client level and the block's position; PART-5). NeoForge
+ * 26.2 and 26.3 ask the same method, which NeoForge declares too, with an empty level, so the check is what the model
+ * is asked with, not that it is asked: the terrain block's model ({@code FrapiPlatform}'s, which every check of it
+ * wraps) tells {@link #asked}. Once the player is in the world, the block is put at the player's eye on this client
+ * only, at the end of each client tick until the effect asked, and taken away at the start of the next, before the
+ * player moves (a block there would push them out), so only the frames drawn between have it. It replaces any block
+ * without a block entity (the world may spawn the head in water, tall grass or powder snow), without updating the
+ * neighbours' shapes. From 26.3 a block blocks the view only where it suffocates, which a tag of blocks says, so the
+ * test mod's data puts the block in it. Where the effect never asked, the check says so as the game stops. With another
+ * mod's renderer API (Forgified Fabric API's) Fabricated's hook stands down, so what NeoForge asks with an empty level
+ * is that module's to answer for.
  */
 final class ScreenEffectSpriteCheck {
 	/** Client ticks the screen effect is tried for: 20 seconds. */
@@ -94,8 +95,8 @@ final class ScreenEffectSpriteCheck {
 		BlockPos eye = BlockPos.containing(player.getEyePosition());
 		BlockState there = level.getBlockState(eye);
 		Block terrain = BuiltInRegistries.BLOCK.getValue(FrapiTestMod.TERRAIN_BLOCK_ID);
-		// Not where the player's chunk hasn't arrived yet.
-		if (!there.canBeReplaced() || !level.setBlock(eye, terrain.defaultBlockState(), KEEP_NEIGHBOURS)) {
+		// Setting it fails where the player's chunk hasn't arrived yet.
+		if (there.hasBlockEntity() || !level.setBlock(eye, terrain.defaultBlockState(), KEEP_NEIGHBOURS)) {
 			if (unplaceable == null) unplaceable = there;
 			return;
 		}
