@@ -171,8 +171,9 @@ public final class InterfaceInjects {
 		return resolved;
 	}
 
+	/** The handler's name in the target: no other mixin's, whose method of the same name and descriptor Mixin would drop (CORPUS-131). */
 	private static String markedName(ClassNode mixin, MethodNode handler) {
-		return "fabricated$" + mixin.name.substring(mixin.name.lastIndexOf('/') + 1) + "$" + handler.name;
+		return "fabricated$" + mixin.name.replace('/', '_') + "$" + handler.name;
 	}
 
 	/** Whether the method is a handler {@link #mark} made, which Fabricated applies once Mixin has merged it. */

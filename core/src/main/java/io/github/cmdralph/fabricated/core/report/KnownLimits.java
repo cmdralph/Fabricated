@@ -188,14 +188,17 @@ public final class KnownLimits {
 					Pattern.compile("in render expects @At\\(\"INVOKE\", target=\"Lnet/minecraft/client/gui/(?:LayeredDraw;render|Gui;renderBossOverlay)\\("),
 					"NeoForge draws vanilla's HUD as layers of its own, in its own order, so hooks at vanilla's calls drawing it in Gui.render can't"
 							+ " apply; use the mod's NeoForge build (HUD-8)"),
-			// FancyMenu's condition on vanilla's drawing of the version string in TitleScreen.render, which NeoForge 21.1 draws
-			// as its branding lines, each through BrandingControl's callback.
-			Limit.ofMod(Set.of("NeoForge"), mixins("fancymenu.fabric.mixins.json", "de.keksuccino.fancymenu.mixin.mixins.fabric.client", "MixinFabricTitleScreen"),
-					Pattern.compile("^@WrapWithCondition in render expects @At\\(\"INVOKE\", target=\"Lnet/minecraft/client/gui/GuiGraphics;drawString\\("
-							+ "Lnet/minecraft/client/gui/Font;Ljava/lang/String;III\\)I\"\\)"),
-					"NeoForge 21.1 draws the title screen's version and branding lines itself, one at a time through its BrandingControl, where"
-							+ " vanilla draws one version string, so FancyMenu's condition on vanilla's drawing of it can't apply: the title screen"
-							+ " shows NeoForge's lines whatever FancyMenu's layout decides for vanilla's (SCREEN-3)"),
+			// FancyMenu's condition on vanilla's drawing of the version string in TitleScreen.render (26.x: extractRenderState,
+			// GuiGraphicsExtractor.text), which NeoForge and Forge draw as their branding lines, each through BrandingControl's
+			// callback; drawString answers an int up to 1.21.1. Forge 47's game names both methods by SRG's names.
+			Limit.ofMod(Set.of("NeoForge", "Forge"), mixins("fancymenu.fabric.mixins.json", "de.keksuccino.fancymenu.mixin.mixins.fabric.client",
+							"MixinFabricTitleScreen"),
+					Pattern.compile("^@WrapWithCondition in (?:render|m_88315_|extractRenderState) expects @At\\(\"INVOKE\", target=\"Lnet/minecraft/client/gui/"
+							+ "(?:GuiGraphics;(?:drawString|m_280488_)\\(Lnet/minecraft/client/gui/Font;Ljava/lang/String;III\\)[IV]"
+							+ "|GuiGraphicsExtractor;text\\(Lnet/minecraft/client/gui/Font;Ljava/lang/String;III\\)V)\"\\)"),
+					"NeoForge and Forge draw the title screen's version and branding lines themselves, one at a time through their BrandingControl,"
+							+ " where vanilla draws one version string, so FancyMenu's condition on vanilla's drawing of it can't apply: the title screen"
+							+ " shows the platform's lines whatever FancyMenu's layout decides for vanilla's (SCREEN-3)"),
 			// A hook of vanilla's playerWillDestroy call in the server's destroyBlock, which Forge makes from the block state's
 			// onDestroyedByPlayer once the tool is damaged, and Fabricated doesn't put back there: pre-flight's hint names the
 			// server's class (the client's method has the same name on Forge 52 on, and there the call goes back).
@@ -332,17 +335,18 @@ public final class KnownLimits {
 					"NeoForge and Forge ask the soil's canSustainPlant where vanilla checks the soil of a cactus, a mushroom or a stem's fruit,"
 							+ " answering for every kind of plant at once, so hooks of vanilla's checks there can't apply: Farmer's Delight's rich soil"
 							+ " doesn't take cactus, mushrooms or stems' fruit through them (SEAM-12)"),
-			// A hook of vanilla's farmland check in a crop's growth speed on Forge, which Fabricated puts back for the CropBlocks
-			// keeping the checks Forge's canSustainPlant asks: a stem's and the pitcher crop's growth (1.20 on), which make the
-			// method's checks too, are asked as Forge has it. The hook applies, and doesn't run for them. Pre-flight's note that
-			// it puts the call back alone, as the other applied notes' limits match any mod's: not its note of a class a native
-			// mod's mixin keeps as Forge has it, where the hook runs for no crop.
+			// A hook of vanilla's farmland check in a crop's growth speed on Forge 64 to 67, which Fabricated puts back for the
+			// CropBlocks and the pitcher crop keeping the checks Forge's canSustainPlant asks: a stem's growth, which makes the
+			// method's checks too, is asked as Forge has it, its mayPlaceOn taking a soil tag of its own. The hook applies, and
+			// doesn't run for stems. Up to 61 it does, so the note is 26.x's alone, told by the soil tag it names. Pre-flight's
+			// note that it puts the call back, as the other applied notes' limits match any mod's: not its note of a class a
+			// native mod's mixin keeps as Forge has it, where the hook runs for no crop.
 			new Limit(Set.of("Forge"), null,
-					Pattern.compile("^@\\w+ \\S+ hooks \\S+ in (?:getGrowthSpeed|m_52272_), vanilla's call Forge's CropBlock makes through the soil state's"
-							+ " canSustainPlant\\([^)]*\\) instead; Fabricated puts it back there"),
-					"Forge asks the soil's canSustainPlant in a crop's growth speed, which Fabricated answers with vanilla's farmland check for the crops"
-							+ " that are CropBlocks keeping their checks: a stem's growth and, from Minecraft 1.20, the pitcher crop's, which ask the same"
-							+ " method, are asked as Forge has it, so hooks of vanilla's farmland check there don't run for them (SEAM-12)", true),
+					Pattern.compile("^@\\w+ \\S+ hooks \\S+ in getGrowthSpeed, vanilla's call Forge's CropBlock makes through the soil state's"
+							+ " canSustainPlant\\([^)]*\\) instead; Fabricated puts it back there.*#minecraft:grows_crops"),
+					"Forge asks a stem's soil in its growth speed by a tag of the stem's own, besides any farmland block, so vanilla's farmland check"
+							+ " goes back there for crops and the pitcher crop alone: hooks of that check don't run for melon and pumpkin stems (SEAM-12)",
+					true),
 			// FrozenLib's hooks of vanilla's container lookups in the hopper's ejectItems and suckInItems, which NeoForge 21.11 on
 			// makes through a lookup of its own answering a container or an item handler.
 			Limit.ofMod(Set.of("NeoForge"), mixins("mixin/frozenlib.block.mixins.json", "net.frozenblock.lib.block.mixin.storage.hopper", "HopperBlockEntityMixin"),

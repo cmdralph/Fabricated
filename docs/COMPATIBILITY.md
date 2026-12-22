@@ -8,9 +8,8 @@ isn't supported says why, in the notes under the matrix.
 
 ✅ supported, checked by a CI gate · ◐ supported with a gap (note) · ❌ unsupported (note gives the reason) ·
 ⚪ supported, not yet checked in CI · ❔ not checked in CI, and whether it works is unknown (the note says what is
-missing) · — doesn't exist there. In the Forge 26.4 column, which no CI run has covered (note 28), `local run, 2026-12-13`
-marks a server check made on a developer's machine, and `UNVERIFIED in game` one that needs a client, which no one has
-run.
+missing) · — doesn't exist there. `UNVERIFIED in game`, in the sections below, marks what was read in the code and no
+client run has checked.
 
 | | NeoForge 1.21.1 | NeoForge 1.21.11 | NeoForge 26.1.2 | NeoForge 26.2 | NeoForge 26.3 | NeoForge 26.4 (beta) | Forge 1.19.2 (beta) | Forge 1.20.1 | Forge 1.21.1 | Forge 1.21.11 | Forge 26.1.2 | Forge 26.2 | Forge 26.3 | Forge 26.4 (beta) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -20,54 +19,54 @@ run.
 | Minecraft versions the jar requires | `[1.21.1,1.21.2)` | `[1.21.11,1.21.12)` | `[26.1,26.2)` | `[26.2,26.3)` | `[26.3,26.4)` | `[26.4,26.5)` | `[1.19.2,1.19.3)` | `[1.20.1,1.20.2)` | `[1.21.1,1.21.2)` | `[1.21.11,1.21.12)` | `[26.1,26.2)` | `[26.2,26.3)` | `[26.3,26.4)` | `[26.4,26.5)` |
 | Fabric mods' names | Intermediary, remapped | Intermediary, remapped | Mojang | Mojang | Mojang | Mojang | Intermediary, remapped to SRG | Intermediary, remapped to SRG | Intermediary, remapped | Intermediary, remapped | Mojang | Mojang | Mojang | Mojang |
 | **Loading** | | | | | | | | | | | | | | |
-| Discovery, translation, the cache, the report | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ local run, 2026-12-13 |
-| `main`, `client`, `server` and custom entrypoints | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ local run, 2026-12-13, client UNVERIFIED in game |
-| `preLaunch` | ◐ 1 | ◐ 1 | ◐ 1 | ◐ 1 | ◐ 1 | ◐ 1 | ◐ 1 | ◐ 1 | ◐ 1 | ◐ 1 | ◐ 1 | ◐ 1 | ◐ 1 | ◐ 1 local run, 2026-12-13 |
-| Fabric Loader's public API | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ local run, 2026-12-13 |
-| Dependencies, nested jars, packages shared by mods | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ local run, 2026-12-13 |
-| Mixins: pre-flight, its repairs, MixinExtras | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ local run, 2026-12-13, client UNVERIFIED in game |
-| Access wideners, class tweakers, injected interfaces, `@Environment` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ local run, 2026-12-13, client UNVERIFIED in game |
-| `config/fabricated.json` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ local run, 2026-12-13 |
-| The `/fabricated` command | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ local run, 2026-12-13 |
-| Refusals with an error naming the jars (Sinytra Connector, two Fabricated jars) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ local run, 2026-12-13 |
-| A mixin that failed as Mixin applied it left out from the next launch; the [diagnostics block](#troubleshooting-the-diagnostics-block) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ local run, 2026-12-13 |
+| Discovery, translation, the cache, the report | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `main`, `client`, `server` and custom entrypoints | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `preLaunch` | ◐ 1 | ◐ 1 | ◐ 1 | ◐ 1 | ◐ 1 | ◐ 1 | ◐ 1 | ◐ 1 | ◐ 1 | ◐ 1 | ◐ 1 | ◐ 1 | ◐ 1 | ◐ 1 |
+| Fabric Loader's public API | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Dependencies, nested jars, packages shared by mods | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Mixins: pre-flight, its repairs, MixinExtras | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Access wideners, class tweakers, injected interfaces, `@Environment` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `config/fabricated.json` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| The `/fabricated` command | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Refusals with an error naming the jars (Sinytra Connector, two Fabricated jars) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| A mixin that failed as Mixin applied it left out from the next launch; the [diagnostics block](#troubleshooting-the-diagnostics-block) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **Fabric API** | | | | | | | | | | | | | | |
-| Every module of the official jar loads, server and client | ✅ 2 | ✅ 2 | ✅ 2 | ✅ 2 | ✅ 2 | ✅ 2 | ✅ 2 | ✅ 2 | ✅ 2 | ✅ 2 | ✅ 2 | ✅ 2 | ✅ 2 | ⚪ 2 local run, 2026-12-13, client UNVERIFIED in game |
-| Networking: play and configuration payloads | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ local run, 2026-12-13, client UNVERIFIED in game |
+| Every module of the official jar loads, server and client | ✅ 2 | ✅ 2 | ✅ 2 | ✅ 2 | ✅ 2 | ✅ 2 | ✅ 2 | ✅ 2 | ✅ 2 | ✅ 2 | ✅ 2 | ✅ 2 | ✅ 2 | ✅ 2 |
+| Networking: play and configuration payloads | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Networking: login queries | ❌ 3 | ❌ 3 | ❌ 3 | ❌ 3 | ❌ 3 | ❌ 3 | ❔ 3 | ❔ 3 | ❔ 3 | ❔ 3 | ❔ 3 | ❔ 3 | ❔ 3 | ❔ 3 |
-| Registries, registry sync, resource and data packs, load conditions | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ◐ 4 | ◐ 4 | ◐ 4 | ◐ 4 | ◐ 4 | ◐ 4 | ◐ 4 | ◐ 4 local run, 2026-12-13, client UNVERIFIED in game |
-| Item, block, entity, interaction and lifecycle events | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ◐ 4 | ◐ 4 | ◐ 4 | ◐ 4 | ◐ 4 | ◐ 4 | ◐ 4 | ◐ 4 local run, 2026-12-13 |
-| Fabric fluids as the platform's fluid types | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ 26 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ 29 local run, 2026-12-13 |
-| Biome modifications: features, spawns, climate | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ local run, 2026-12-13 |
-| Transfer API and the platform's item and fluid handlers, on blocks and in items | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ◐ 5 | ◐ 5 | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ local run, 2026-12-13 |
+| Registries, registry sync, resource and data packs, load conditions | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ◐ 4 | ◐ 4 | ◐ 4 | ◐ 4 | ◐ 4 | ◐ 4 | ◐ 4 | ◐ 4 |
+| Item, block, entity, interaction and lifecycle events | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ◐ 4 | ◐ 4 | ◐ 4 | ◐ 4 | ◐ 4 | ◐ 4 | ◐ 4 | ◐ 4 |
+| Fabric fluids as the platform's fluid types | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ 26 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ 29 |
+| Biome modifications: features, spawns, climate | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Transfer API and the platform's item and fluid handlers, on blocks and in items | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ◐ 5 | ◐ 5 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Team Reborn Energy and the platform's energy | ⚪ 6 | ⚪ 6 | ⚪ 6 | ⚪ 6 | ⚪ 6 | ⚪ 6 | ❌ 6 | ❌ 6 | ❌ 6 | ❌ 6 | ❌ 6 | ❌ 6 | ❌ 6 | ❌ 6 |
-| Client modules: key mappings, HUD, screens, client commands | ✅ | ◐ 7 | ✅ | ✅ | ✅ | ✅ | ◐ 7 | ◐ 7 | ◐ 7 | ◐ 7 | ✅ | ✅ | ✅ | ⚪ UNVERIFIED in game |
-| Fabric mods' hooks inside the HUD method | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ◐ 8 | ◐ 8 | ✅ | ◐ 8 | ◐ 8 | ◐ 8 | ◐ 8 | ◐ 8 UNVERIFIED in game |
+| Client modules: key mappings, HUD, screens, client commands | ✅ | ◐ 7 | ✅ | ✅ | ✅ | ✅ | ◐ 7 | ◐ 7 | ◐ 7 | ◐ 7 | ✅ | ✅ | ✅ | ✅ |
+| Fabric mods' hooks inside the HUD method | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ◐ 8 | ◐ 8 | ✅ | ◐ 8 | ◐ 8 | ◐ 8 | ◐ 8 | ◐ 8 |
 | Fabric mods' layers added to vanilla's HUD layer stacks in `Gui`'s constructor | ✅ 20 | — | — | — | — | — | — | — | ✅ | — | — | — | — | — |
-| Mod Menu config screens in the platform's mod list | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ UNVERIFIED in game |
-| Fabric mods' plugins for JEI, REI, Jade, WTHIT and Simple Voice Chat | ✅ | ✅ | ✅ | ✅ | ✅ 9 | ✅ 27 | ✅ | ✅ | ✅ 17 | ✅ 17 | ✅ 17 | ✅ 17 | ✅ 17 | ⚪ 30 UNVERIFIED in game |
+| Mod Menu config screens in the platform's mod list | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Fabric mods' plugins for JEI, REI, Jade, WTHIT and Simple Voice Chat | ✅ | ✅ | ✅ | ✅ | ✅ 9 | ✅ 27 | ✅ | ✅ | ✅ 17 | ✅ 17 | ✅ 17 | ✅ 17 | ✅ 17 | ✅ 30 |
 | Platform mods' properties as Fabric custom values, and the reverse | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ | ⚪ | ⚪ | ⚪ | ⚪ | ⚪ | ⚪ | ⚪ |
 | **Fabric's renderer API and models** | | | | | | | | | | | | | | |
-| Model loading: plugins, modifiers, Fabric model formats | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ 23 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ UNVERIFIED in game |
-| Fabric block models in chunk sections, and nested in vanilla models | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ UNVERIFIED in game |
-| Moving blocks and the breaking overlay | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ UNVERIFIED in game |
-| Fabric item models | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ UNVERIFIED in game |
-| Blocks drawn as entities (a minecart's block) | ◐ 10 | ✅ | ✅ | ✅ | ✅ | ✅ | ◐ 10 | ◐ 10 | ⚪ | ✅ | ✅ | ✅ | ✅ | ⚪ UNVERIFIED in game |
-| A model that throws is drawn by the platform from then on | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ UNVERIFIED in game |
-| Level-aware particle sprites | ⚪ | ⚪ | ◐ 11 | ◐ 11 | ◐ 11 | ◐ 11 | ⚪ | ⚪ | ⚪ | ✅ | ✅ | ✅ | ✅ | ⚪ UNVERIFIED in game |
-| Another registered renderer (Sodium's, Forgified Fabric API's) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ◐ 22 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ 30 UNVERIFIED in game |
+| Model loading: plugins, modifiers, Fabric model formats | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ 23 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Fabric block models in chunk sections, and nested in vanilla models | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Moving blocks and the breaking overlay | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Fabric item models | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Blocks drawn as entities (a minecart's block) | ◐ 10 | ✅ | ✅ | ✅ | ✅ | ✅ | ◐ 10 | ◐ 10 | ⚪ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| A model that throws is drawn by the platform from then on | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Level-aware particle sprites | ⚪ | ⚪ | ✅ | ✅ 11 | ✅ 11 | ✅ | ⚪ | ⚪ | ⚪ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Another registered renderer (Sodium's, Forgified Fabric API's) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ◐ 22 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ 30 |
 | **Other mods** | | | | | | | | | | | | | | |
 | Forgified Fabric API beside Fabricated | ✅ 12 | — | ✅ 12 | ✅ 12 | — | — 12 | — | ✅ 12 | ❌ 13 | ❌ 13 | ❌ 13 | ❌ 13 | ❌ 13 | ❔ 13 |
 | Sodium and Iris for the platform | ✅ 21 | ✅ 21 | ✅ | ✅ | ✅ | ✅ 27 | — 14 | — 14 | — 14 | — 14 | — 14 | — 14 | — 14 | — 14 |
-| The Fabric builds of Sodium and Iris, with a shader pack | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ 27 | ◐ 22 | ✅ 19 | ✅ 19 | ✅ 19 | ✅ 19 | ✅ 19 | ✅ 19 | ⚪ 30 UNVERIFIED in game |
-| Essential's Fabric build | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ UNVERIFIED in game |
-| malilib, MiniHUD, Tweakeroo, Litematica | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ UNVERIFIED in game |
-| Flashback | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — | — | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ UNVERIFIED in game |
+| The Fabric builds of Sodium and Iris, with a shader pack | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ 27 | ◐ 22 | ✅ 19 | ✅ 19 | ✅ 19 | ✅ 19 | ✅ 19 | ✅ 19 | ⚪ 30 |
+| Essential's Fabric build | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ 28 |
+| malilib, MiniHUD, Tweakeroo, Litematica | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ 28 |
+| Flashback | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — | — | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ 28 |
 | OneConfig and PolyPlus | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 |
 | Continuity (connected textures through the renderer API) | ✅ | ✅ | ✅ | ✅ | ✅ | — 27 | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 | ❔ 18 |
-| Popular Fabric mods (the corpora) | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 24 | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 | ⚪ UNVERIFIED in game |
+| Popular Fabric mods (the corpora) | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 24 | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 | ◐ 15 | ⚪ 28 |
 | **Tests** | | | | | | | | | | | | | | |
-| One test-mod suite for every loader with this Minecraft version | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ 16 | ✅ 16 | ✅ 16 | ✅ 16 | ✅ 16 | ✅ 16 | ✅ 16 | ⚪ 16 local run, 2026-12-13, client UNVERIFIED in game |
+| One test-mod suite for every loader with this Minecraft version | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ 16 | ✅ 16 | ✅ 16 | ✅ 16 | ✅ 16 | ✅ 16 | ✅ 16 | ✅ 16 |
 
 Notes:
 
@@ -94,8 +93,8 @@ Notes:
 9. WTHIT has no build for 26.3; the other plugin hosts are checked. On 26.4 see note 27.
 10. A minecart's block comes from vanilla's quads, as upstream draws it on these versions, so a model with only Fabric
     quads is invisible there, as on Fabric.
-11. Seen from inside a block, the screen effect takes the model's plain particle sprite, not Fabric's level-aware one
-    (PART-5).
+11. Seen from inside a block, the screen effect takes a Fabric model's level-aware particle sprite through a hook of
+    Fabricated's, where NeoForge 26.1.2 and 26.4 ask for it themselves (PART-5).
 12. Forgified Fabric API's modules are used as they are, and Fabricated's copies of them stand down. What its modules do
     differently is theirs (*Mods that bring Fabric API or Fabric Loader*). It has no build for NeoForge
     1.21.11, 26.3 or 26.4.
@@ -159,18 +158,17 @@ Notes:
     for NeoForge (there is no Iris build for NeoForge 26.4) and the Fabric builds of Sodium and Iris. Continuity has no
     build for it (2026-12-17).
 28. Fabricated's 26.4 on Forge is a beta, as on NeoForge: it builds against Forge 67.0.6 (Java 25), the pin, with Fabric
-    API 0.169.4+26.4, and CI has not run on it yet, so every cell of this column is ⚪ or worse, the server cells
-    included (`local run, 2026-12-17`: made locally on the pin with the test mods alone and with Fabric API's jar, each to be
-    replaced by CI's result). No client has run in a game, and every client cell says `UNVERIFIED in game`.
-    Forge 26.3's pin moved to Fabric API 0.169.4+26.3 as well: CI's last runs there used 0.164.0, and the new pin has had
-    local server runs only, so that column's cells are CI's of 0.164.0 until CI runs again.
+    API 0.169.4+26.4. CI's servers and clients (the test mods alone, with Fabric API's jar and with Simple Voice Chat) pass
+    on it since run 50895447010 (2026-12-21). The cells still ⚪ need an extended run, which 26.4 on Forge hasn't had:
+    Sodium and Iris, Essential, malilib's mods, Flashback and the corpora. Forge 26.3's pin moved to Fabric API
+    0.169.4+26.3 as well, and the same run passed on it.
 29. Forge 67 keeps Forge's fluid types, but a fluid is one class on it, with no flowing half. Fabric's fluids are
     Forge's fluid types as before, from a fluid type of Fabricated's own (`FabricFluidType`), and the hooks upstream
     makes for a Fabric fluid's drowning and a boat's floating are left out, as Forge asks its fluid type for those
     (*Minecraft 26.4 on Forge*).
 30. For 26.4 CI is set up to run Simple Voice Chat's Forge build as the plugin host (Modrinth has no Forge build of
-    JEI, REI, Jade, EMI or WTHIT for it) and the Fabric builds of Sodium and Iris, the pair
-    NeoForge 26.4 pins; none of these runs has been made. Sodium and Iris have no Forge builds.
+    JEI, REI, Jade, EMI or WTHIT for it), whose run passes, and in extended runs the Fabric builds of Sodium and Iris, the
+    pair NeoForge 26.4 pins, whose run hasn't been made. Sodium and Iris have no Forge builds.
 
 ## How CI tests it
 
@@ -573,8 +571,9 @@ sync payloads' does, sent no data the second time; vanilla's encoder now writes 
 |---|---|
 | `PayloadTypeRegistry` (play and configuration, both directions) | `RegisterPayloadHandlersEvent` registrar (`optional()`) |
 | Global and per-connection receivers, `PacketContext` (26.x API) | payload handlers, dispatched by connection |
-| `canSend` / `getSendable` | NeoForge's channel negotiation (`hasChannel`) |
-| `ServerPlayConnectionEvents`, channel `REGISTER` events | `PlayerLoggedIn/OutEvent` |
+| `canSend` / `getSendable` | NeoForge's channel negotiation (`hasChannel`), with the other side's later register and unregister packets applied (NET-19) |
+| `ServerPlayConnectionEvents`, channel `REGISTER` / `UNREGISTER` events | `PlayerLoggedIn/OutEvent`; NeoForge's handling of `minecraft:register` and `minecraft:unregister` (NET-19) |
+| A register or unregister packet a mod makes itself (`RegistrationPayload`) | `MinecraftRegisterPayload`, `MinecraftUnregisterPayload` (NET-18, NET-20) |
 | `ServerConfigurationConnectionEvents.BEFORE_CONFIGURE/CONFIGURE`, `addTask`, `completeTask` | `RegisterConfigurationTasksEvent`, `finishCurrentTask` |
 | `EntityTrackingEvents` | `PlayerEvent.StartTracking/StopTracking` |
 | `ServerPlayNetworking.reconfigure` | vanilla `switchToConfig()` |
@@ -584,10 +583,20 @@ Not supported: **login queries** (`ServerLoginNetworking`, `ClientLoginNetworkin
 login-phase hooks. The API links, so mods load, but login receivers are never called; mods should use the
 configuration phase instead (Fabric's own recommendation since 1.20.2).
 
+**Channels announced after the join.** A channel event carries the names of its packet, in no particular order. A name over
+128 characters isn't taken (Fabric closes the connection). Announced channels past 8192 are ignored, where Fabric closes
+the connection. Where NeoForge limits the channels announced itself (`maxAdhocChannelLimit`, 2048 by default), passing
+that limit disconnects first: NeoForge 21.1.265, 26.3.0.95 and 26.4.0.34 have the limit, 21.11.45, 26.1.2.116 and
+26.2.0.90 don't. An unregister that names `minecraft:register`, as NeoForge's at the end of a phase does, is ignored, so
+`canSend` is wrongly yes only if the other side withdraws a channel together with `minecraft:register`. Channels
+announced by `c:register` in play fire no event. The client's join event also lists `minecraft:register`,
+`minecraft:unregister` and NeoForge's query channel, as a Fabric client's does on a NeoForge server.
+
 **The largest size given to `registerLarge`** (1.21.11 and later) is enforced as a payload is decoded, by Fabric's rule:
 a larger one closes the connection before the mod's codec reads it. Unlike on Fabric, NeoForge has joined the payload's
 parts by then, up to its own limit (`splitPacketMaxSizeLimitMb`), and a payload a mod sends over its own size is sent. A
-type registered without a size has NeoForge's limit alone, where Fabric takes no more than one packet (NET-17).
+type registered without a size has NeoForge's limit alone, where Fabric takes no more than one packet (NET-17). With
+Forgified Fabric API installed its own networking module is used, which keeps the size and doesn't enforce it (PROVIDER-24).
 
 Configuration-phase `DISCONNECT` events
 fire when a connection closes during configuration, from the configuration listener's `onDisconnect` on the server or
@@ -1105,8 +1114,9 @@ left out: a model translucent at some positions counts as translucent everywhere
 bridge, as for any added interface). On 26.1.2, where upstream's check of a mesh
 model's sprites takes the parameters of vanilla's `SimpleModelWrapper.bake` (NeoForge moved the code into its own
 overload), a mesh model using sprites from outside the block atlas is not rejected; on 26.2 and 26.3 the check
-follows the code into NeoForge's overload. On 26.1.2, 26.2 and 26.3 the block overlay seen from inside a Fabric block
-uses the block's plain particle sprite, not its level-aware one (PART-5).
+follows the code into NeoForge's overload. The block overlay seen from inside a Fabric block uses its level-aware
+particle sprite: NeoForge 26.1.2 and 26.4 ask for it themselves, and Fabricated does on 26.2 and 26.3 (PART-5), but not
+beside Forgified Fabric API on 26.2, whose own renderer module is used and leaves the default sprite there.
 
 A Fabric block model that throws while it is drawn (in a chunk section, as a moving block, with the breaking overlay,
 as a block an entity carries, or while its parts are made from its quads) fails alone, on every version: that block is
@@ -1904,10 +1914,10 @@ What this can't match of Fabric, seen in a reference pack (2026-10-28) and in th
   as a `Screen`, where vanilla's lambdas take a `GuiEventListener`, so a hook replacing that listener with another
   (Architectury's char typed `@ModifyVariable`) can't apply, a known limit the report names (CORPUS-57). Hooks taking
   the listener, and wrappers of its `charTyped` call, apply (LAMBDA-11, LAMBDA-14).
-- **The title screen's version text (1.21.1).** NeoForge 21.1 draws the title screen's version and branding lines
-  itself, one at a time through its `BrandingControl`, where vanilla draws one version string, so a hook of vanilla's
-  drawing of it is left out, a known limit the report names (SCREEN-3): FancyMenu's condition on it doesn't apply, and
-  the title screen shows NeoForge's lines whatever FancyMenu's layout decides for vanilla's.
+- **The title screen's version text.** NeoForge draws the title screen's version and branding lines itself, one at a
+  time through its `BrandingControl`, where vanilla draws one version string, so a hook of vanilla's drawing of it is
+  left out, a known limit the report names (SCREEN-3, SCREEN-4). Forge does the same: FancyMenu's condition on it
+  doesn't apply, and the title screen shows NeoForge's lines whatever FancyMenu's layout decides for vanilla's.
 - **Sinking in water.** NeoForge moves vanilla's `goDownInWater` speed into the fluid type's `sinkInFluid`, which every
   fluid type uses. A Fabric mod's hook of vanilla's water constant there would also act in other mods' fluids, unlike
   on Fabric, so it is left out: Additional Entity Attributes' water-speed attribute (with Apoli and Origins) doesn't
@@ -1915,9 +1925,8 @@ What this can't match of Fabric, seen in a reference pack (2026-10-28) and in th
 - **A value NeoForge's code doesn't keep in a local.** NeoForge compiles the game from its decompiled sources, which
   can hold a value vanilla keeps in a local only until its slot is used again. Ledger's logging of an item put on a
   campfire takes the block entity vanilla's `CampfireBlock.useItemOn` keeps in a local where the player's stat is
-  awarded; NeoForge (21.1 to 26.3) tests it as a campfire and reuses its slot before then, so no local holds it there
-  and the hook is left out (LOCAL-6, which the report names). Forge 52 to 66 do the same. Ledger's logging of the fire
-  an explosion starts works on both:
+  awarded; NeoForge and Forge reuse its slot before then but keep the campfire cast from it, the same object, which
+  Fabricated gives the hook (LOCAL-6). Ledger's logging of the fire an explosion starts works too:
   its hook takes the fire loop's iterator by its type, a local the method's local variable table doesn't name, which
   Fabricated finds where the hook applies as Mixin does, from the method's code (PRE-36).
 
@@ -1998,13 +2007,13 @@ or be turned off, on the client. The 26.3 column is that run's, with Fabric API 
 0.169.4+26.3, whose only new module there, `fabric-mod-protocol-api-v1`, the table lists, and whose server report from a
 local run (2026-12-13) changes no other cell. The 26.4 column (Forge 67.0.6, Fabric API 0.169.4+26.4) is the server
 report of such a local run (2026-12-17) with Fabric API's jar, and for the modules that act on the client alone, each module's plan
-(`fabric-api-plan.json`), which no client has run: it is `UNVERIFIED in game` there.
+(`fabric-api-plan.json`): CI's client run with that jar passes (50895447010), its report not compared cell by cell.
 
 **What "Forge 61 to 66" and "all five" mean here.** A statement below that names Forge 61 to 66, or "all five" versions,
 with Fabric API and a server or client run, records what CI ran or what was read in those versions' code. Forge 67
-(Minecraft 26.4) builds the same shared code, except where *Minecraft 26.4 on Forge* says it differs, but no CI run has
-covered it, no client has run in a game on it, and Forge 67's own code hasn't been read for each statement that
-describes Forge's: read each as unchecked for Forge 67 unless that subsection or a statement's version range names 67. A
+(Minecraft 26.4) builds the same shared code, except where *Minecraft 26.4 on Forge* says it differs, and CI's server
+and client runs gate there too, but no extended run has covered it, and Forge 67's own code hasn't been read for each
+statement that describes Forge's: read each as unchecked for Forge 67 unless that subsection or a statement's version range names 67. A
 range that ends at 67, as the Mixin versions' do, is the code's.
 
 How to read it: as the NeoForge table, and
@@ -2309,7 +2318,12 @@ by the server runs (the colours, screens, key mappings and config screens by the
   loads that class right after. A data pack registry a Fabric mod makes through `DynamicRegistries` loads its entries
   from `data/<namespace>/<registry namespace>/<path>`, Forge's path and Fabric's (REG-11). With Forgified Fabric API,
   a registry a Fabric initializer builds with `FabricRegistryBuilder` joins the root registry, and one it makes through
-  `DynamicRegistries` is a data pack registry, synced, as with Fabric API's jar (PROVIDER-20, PROVIDER-21).
+  `DynamicRegistries` is a data pack registry, synced, as with Fabric API's jar (PROVIDER-20, PROVIDER-21). A block or
+  an item built and registered that early is taken too, with either and without Fabric API (REG-15).
+- **Chat decorators with Forgified Fabric API (Forge 47):** its own `fabric-message-api-v1` decorates ordinary chat, as a
+  listener of Forge's chat event, and Fabricated leaves it to it (CHAT-1). A Fabric mod's decorator runs on the worker
+  thread Forge posts that event on, and before the Forge mods that listen after it; with Fabric API's jar it runs on the
+  server's thread, after the event.
 - **Recipe slots on the network (Forge 52, 61 to 66):** an empty optional ingredient, a shaped recipe's empty slot, is sent
   as vanilla sends it, an empty item list, and read back as empty (server run; CORPUS-83). Forge's patch of vanilla's
   codec threw writing it, so with Fabric API, whose recipe sync sends the recipes Fabric mods' clients need, a shaped
@@ -2695,10 +2709,9 @@ What else differs on Forge, for Fabric mods in general:
 
 ### Minecraft 26.4 on Forge
 
-26.4 runs Fabric API 0.169.4 on Forge 67.0.6 (Java 25), a version Fabricated builds in beta with no CI run (note 28 of
-the matrix): its server checks were run locally on it (2026-12-17), with the test mods alone and with Fabric API's jar, and no
-client has run in a game, so what is said of the client here is read in the code, `UNVERIFIED in game`. The native
-modules are the three of 26.3 (`fabric-api-base`, `fabric-loot-api-v3`, `fabric-key-mapping-api-v1`), and the rest load
+26.4 runs Fabric API 0.169.4 on Forge 67.0.6 (Java 25), a version Fabricated builds in beta (note 28 of the matrix).
+CI's servers and clients pass on it, with the test mods alone and with Fabric API's jar (run 50895447010, 2026-12-21);
+what those runs don't check of the client is read in the code, and marked `UNVERIFIED in game`. The native modules are the three of 26.3 (`fabric-api-base`, `fabric-loot-api-v3`, `fabric-key-mapping-api-v1`), and the rest load
 from the official jar; no module is disabled on the server or by the plan. These are the differences for a Fabric mod
 from Forge 66 (26.3); [MIXINS.md](MIXINS.md) lists the configs and their mixins:
 
@@ -2724,20 +2737,20 @@ from Forge 66 (26.3); [MIXINS.md](MIXINS.md) lists the configs and their mixins:
   `BuiltInRegistriesBuilderAccessor`, `MappedRegistryFrozenAccessor`). On a client Fabric
   API's freeze of the client's registries runs at the end of the `Minecraft` constructor, before Forge's own, which then
   finds them frozen; the hook would leave Fabric API's out if Forge's came first, where it would throw (read in the
-  sources, `UNVERIFIED in game`).
-- **Renderer** (`fabric-renderer-api-v1`, with `fabric-model-loading-api-v1` and `fabric-renderer-indigo`, client,
-  `UNVERIFIED in game`): from 67.0.3, the first build the jar takes, Forge declares the level-aware
+  sources; the client run with Fabric API's jar passes, its freeze hook run after the initializers).
+- **Renderer** (`fabric-renderer-api-v1`, with `fabric-model-loading-api-v1` and `fabric-renderer-indigo`; client run
+  with the renderer API test mod): from 67.0.3, the first build the jar takes, Forge declares the level-aware
   `particleMaterial(BlockAndTintGetter, BlockPos, BlockState)` itself, so the hooks that asked it on 26.1.2 to 26.3 (`BlockMarkerParticleMixin`, `TerrainParticleSpriteMixin`) are
   only on those versions, and upstream's `particleMaterial` of `MultiPartModel` and `WeightedVariants`,
   `BlockMarkerMixin` and `LevelExtractorMixin` are left out. Three mixins are Fabricated's own: `MultiPartParticleMixin`
   and `MultiPartFirstModelMixin` (the first selector's model answers, as on Fabric: Forge asks the first one selected
   and throws when none is) and `ScreenEffectParticleMixin` (the overlay of a block the player is inside is level-aware,
   for every model).
-- **Breaking overlay** (client, `UNVERIFIED in game`): Forge 67 collects a breaking block's parts as it extracts the
+- **Breaking overlay** (client run): Forge 67 collects a breaking block's parts as it extracts the
   frame, beside which upstream's hook would draw a mesh of the same quads. With the renderer API installed a plain model
   is drawn from Forge's parts alone and a Fabric model from its quads alone, through the guard for a model that throws
   (`BreakingPartsMixin`, `BreakingOverlayMixin`).
-- **HUD elements** (client, `UNVERIFIED in game`): they are drawn from Forge's layers as on Forge 61 to 66, through a
+- **HUD elements** (client run; `info_bar_foreground` `UNVERIFIED in game`): they are drawn from Forge's layers as on Forge 61 to 66, through a
   `HudBridge` of 26.4's own, as a Fabric element takes the graphics alone there. On 26.3 and 26.4 Fabric's
   `info_bar_foreground` element (the locator bar's waypoint icons and arrows) is Forge's contextual info layer.
 - **Creative inventory** (`fabric-creative-tab-api-v1`, client, `UNVERIFIED in game`): Forge's screen doesn't ask
@@ -2809,9 +2822,10 @@ instead.
   Refabricated's rich soil doesn't take cactus, mushrooms or stems' fruit through its hooks. In a crop's growth speed,
   where Forge asks the soil's `canSustainPlant` and `isFertile` in place of vanilla's farmland and moisture checks,
   Fabricated puts those checks back for a crop keeping `mayPlaceOn` and its plant type and a soil keeping both methods,
-  where the default's answer is vanilla's (SEAM-12): Balm's growth speed hooks apply. A stem's and the pitcher crop's
-  growth (not a `CropBlock`), a crop overriding those checks and a soil overriding those methods are asked as Forge has
-  it, without the hooks; for the stems and the pitcher crop the report names it a known limit.
+  where the default's answer is vanilla's (SEAM-12): Balm's growth speed hooks apply. Stems (up to 1.21.11) and the
+  pitcher crop get it too. A stem's growth on 26.x, whose soils are a tag of the stem's own, a crop overriding those
+  checks and a soil overriding those methods are asked as Forge has it, without the hooks; for the 26.x stems the report
+  names it a known limit.
 - **Forge 47's hopper.** Forge 47 replaced vanilla's private `ejectItems` with one of its own, to which only an
   `@Inject` moves (STRUCT-1): Lithium's other hooks there are left out, a known limit the report names (SEAM-14), and
   hoppers eject items as Forge has it, without Lithium's optimisation of it.
@@ -2882,9 +2896,8 @@ instead.
   flammability or caught-fire extension answers for that side, whatever side the mod meant. The call runs Forge's fire
   spread, not vanilla's: Forge 43 and 47 ask the fire's chance where vanilla asks its age, and Forge 47 and 52 to 66 set
   TNT off before the burnt block is replaced (LEAVE-6).
-- **Ledger's campfire logging** (Forge 52 to 66). As on NeoForge, Forge's `CampfireBlock.useItemOn` doesn't keep the
-  block entity in a local where the player's stat is awarded, so Ledger's hook taking it there is left out, and an
-  item put on a campfire isn't logged (LOCAL-6). Its logging of the fire an explosion starts works (PRE-36).
+- **Ledger** (Forge 52 to 66). Its logging of an item put on a campfire (LOCAL-6) and of the fire an explosion starts
+  (PRE-36) work as on NeoForge.
 - **Porting Lib's ports of Forge's hooks** (Forge 47). About 45 of Porting Lib's hooks (in Create and Farmer's Delight
   Refabricated) are left out on Forge 47. They port hooks Forge's own code makes there, where vanilla's code they
   hook is now Forge's, and call Porting Lib's own block and entity interfaces (`CustomFrictionBlock.getFriction`,

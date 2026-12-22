@@ -1,5 +1,6 @@
 package io.github.cmdralph.fabricated.testmod;
 
+import java.util.Map;
 import java.util.function.BiFunction;
 
 import net.fabricmc.fabric.api.message.v1.ServerMessageDecoratorEvent;
@@ -9,6 +10,9 @@ import net.minecraft.server.level.ServerPlayer;
 
 /** The chat decorator as 1.21.1 and later have it, for {@link ChatDecoratorTest}: it answers the decorated message. */
 final class ChatTestCompat {
+	/** What another mod's fabric-message-api-v1 answers differently, as its source reads (PROVIDER-8). */
+	static final Map<String, String> PROVIDERS_ANSWERS = Map.of();
+
 	private ChatTestCompat() {
 	}
 

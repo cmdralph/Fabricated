@@ -1,5 +1,6 @@
 package io.github.cmdralph.fabricated.testmod;
 
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BiFunction;
 
@@ -10,6 +11,12 @@ import net.minecraft.server.level.ServerPlayer;
 
 /** The chat decorator as 1.19.2 and 1.20.1 have it, for {@link ChatDecoratorTest}: it answers a future of the decorated message. */
 final class ChatTestCompat {
+	/**
+	 * What another mod's fabric-message-api-v1 answers differently, as its source reads (PROVIDER-8): Forgified Fabric
+	 * API's for 1.20.1 decorates ordinary chat as a listener of Forge's chat event, which Forge posts on a worker thread.
+	 */
+	static final Map<String, String> PROVIDERS_ANSWERS = Map.of(ChatDecoratorTest.OFF_THREAD, "it decorates in Forge's chat event, on the thread Forge posts it on");
+
 	private ChatTestCompat() {
 	}
 
