@@ -28,12 +28,15 @@ import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.MethodNode;
 
-/** {@link SplitMethods}: hooks at a method of vanilla's the platform split into methods it draws one at a time (HUD-9). */
+/** {@link SplitMethods}: hooks of vanilla's {@code Gui.renderPlayerHealth}, which NeoForge 21.1 split into its layers' methods (HUD-9). */
 class SplitMethodsTest {
-	private static final String HUD = "net/minecraft/client/Hud";
-	private static final String GRAPHICS = "net/minecraft/client/Graphics";
+	private static final String HUD = "net/minecraft/client/gui/Gui";
+	private static final String GRAPHICS = "net/minecraft/client/gui/GuiGraphics";
 	private static final String FRAME = "(L" + GRAPHICS + ";)V";
-	private static final String STATUS = "status" + FRAME;
+	/** The parameters of the methods drawing what belongs to a frame's time. */
+	private static final String TICKED = "(L" + GRAPHICS + ";Lnet/minecraft/client/DeltaTracker;)V";
+	private static final String AIR_LEVEL = "renderAirLevel" + FRAME;
+	private static final String STATUS = "renderPlayerHealth" + FRAME;
 	private static final String MIXIN = "com/example/mixin/Bubbles";
 	private static final String START = "com/example/mixin/Start";
 	private static final String STATE = "com/example/State";
@@ -49,56 +52,34 @@ class SplitMethodsTest {
 	/** How the platform's class differs from the one that splits vanilla's method. */
 	private enum Platform {
 		SPLIT,
+		/** The method that was split draws something itself. */
+		WHOLE_DRAWS,
+		/** It calls one part less, which the class doesn't declare. */
+		PART_MISSING,
+		/** The class has no renderHotbarAndDecorations, as NeoForge 21.11's. */
+		NO_DECORATIONS,
 		/** Another of the methods draws the bubble too. */
 		BUBBLE_TWICE,
-		/** The split method is called again, by the constructor's other lambda. */
-		DRAWN_TWICE,
-		/** A public method still runs the method that was split. */
-		STILL_RUN,
 		/** The split method draws another sprite. */
 		OTHER_SPRITE,
-		/** The split method draws the bubble in a loop. */
-		LOOPED,
 		/** The split method draws another sprite before the bubble. */
 		EXTRA_BUBBLE,
 		/** The split method draws the bubble with no statement of vanilla's beside it. */
 		ALONE,
-		/** The split method draws the bubble on no condition, after the statement before it. */
-		GUARDED_BEFORE,
-		/** Vanilla does, where the split method draws it on the condition of the statement before it. */
-		VANILLA_GUARDED_BEFORE,
 		/** Vanilla and the split method draw one of two bubbles, in the branches of a condition. */
 		BRANCHES,
 		/** The same, with the branches the other way round. */
 		BRANCHES_SWAPPED,
-		/** The same, on a condition on another of the method's values. */
-		BRANCHES_OTHER_LOCAL,
 		/** The same, on two conditions, the first of them another. */
 		BRANCHES_COMPOUND,
 		/** Vanilla and the split method draw the second bubble past a return, on another condition. */
 		PAST_RETURN,
 		/** Vanilla and the split method draw the bubble after a loop, with nothing else of vanilla's beside it. */
 		AFTER_LOOP,
-		/** The same, the split method's loop counting in other steps. */
-		AFTER_OTHER_LOOP,
 		/** The split method draws the bubble with another of the method's values. */
 		OTHER_LOCAL,
-		/** Vanilla calls its method twice. */
-		VANILLA_CALLS_TWICE,
-		/** Vanilla calls its method in a loop. */
-		VANILLA_CALLS_IN_LOOP,
 		/** Vanilla draws the bubble twice. */
-		VANILLA_DRAWS_TWICE,
-		/** Vanilla declares the split method too. */
-		VANILLA_HAS_PART,
-		/** The split method is public. */
-		PUBLIC_PART,
-		/** The constructor hands out the split method's lambda twice. */
-		LAMBDA_TWICE,
-		/** A class nested in the game's runs the method that was split, through a private method of its own. */
-		NESTED_RUN,
-		/** A class nested in the game's can't be read. */
-		NEST_UNREAD
+		VANILLA_DRAWS_TWICE
 	}
 
 	@Test
@@ -115,10 +96,10 @@ class SplitMethodsTest {
 
 		assertEquals(Set.of(MIXIN + ".class"), repaired.keySet(), notes.toString());
 		for (String handler : List.of("sprite", "supply")) {
-			assertEquals(List.of("air" + FRAME), selectors(repaired.get(MIXIN + ".class"), handler), notes.toString());
+			assertEquals(List.of(AIR_LEVEL), selectors(repaired.get(MIXIN + ".class"), handler), notes.toString());
 		}
 		assertTrue(notes.stream().anyMatch(n -> n.message().contains("@WrapOperation sprite targets " + STATUS
-				+ ", which NeoForge split into methods of its own that it draws one at a time; air" + FRAME) && n.message().endsWith("(HUD-9)")), notes.toString());
+				+ ", which NeoForge split into methods of its own that it draws one at a time; " + AIR_LEVEL) && n.message().endsWith("(HUD-9)")), notes.toString());
 		mod.put(MIXIN, repaired.get(MIXIN + ".class"));
 		assertTrue(preflight(mod, Platform.SPLIT, true).check("test.mixins.json", config(), Refmap.EMPTY, Set.of()).stream()
 				.noneMatch(f -> f.severity() != Severity.INFO), "the hooks fit the split method");
@@ -126,7 +107,7 @@ class SplitMethodsTest {
 
 	@Test
 	void aHookIntoAnotherMethodSharingNothingDoesNotHoldTheOthersBack() throws Exception {
-		assertEquals(List.of("air" + FRAME), moved(Platform.SPLIT, true, cw -> {
+		assertEquals(List.of(AIR_LEVEL), moved(Platform.SPLIT, true, cw -> {
 			wrapBubble(cw, "sprite", null);
 			head(cw, "other", "<init>", null);
 		}));
@@ -134,7 +115,7 @@ class SplitMethodsTest {
 
 	@Test
 	void aHookOfVanillasWholeMethodInAnotherPartHoldsTheOthersBackWhicheverComesFirst() throws Exception {
-		// The food's hook moves to the health layer (SPLIT-2, whose lambda only hands its parameter on).
+		// The food's hook moves to the food layer (SPLIT-2, whose lambda only hands its parameter on).
 		for (boolean first : new boolean[] {true, false}) {
 			assertEquals(List.of(), moved(Platform.SPLIT, true, cw -> {
 				if (first) food(cw, "food");
@@ -149,18 +130,18 @@ class SplitMethodsTest {
 		// GlitchCore's keep state with a hook at vanilla's method's start, which the platform's split method never runs.
 		assertEquals(List.of(), moved(Platform.SPLIT, true, cw -> {
 			cw.visitField(Opcodes.ACC_PRIVATE, "kept", "I", null, null).visitEnd();
-			head(cw, "capture", "status", "kept");
+			head(cw, "capture", "renderPlayerHealth", "kept");
 			wrapBubble(cw, "sprite", "kept");
 		}));
 		// So does one without a field of the mixin's: the mod's hooks of vanilla's method apply together or not at all.
 		assertEquals(List.of(), moved(Platform.SPLIT, true, cw -> {
-			head(cw, "start", "status", null);
+			head(cw, "start", "renderPlayerHealth", null);
 			wrapBubble(cw, "sprite", null);
 		}));
 		// State kept with a hook of a method the game never runs isn't set.
 		assertEquals(List.of(), moved(Platform.SPLIT, true, cw -> {
 			cw.visitField(Opcodes.ACC_PRIVATE, "kept", "I", null, null).visitEnd();
-			head(cw, "capture", "decorations", "kept");
+			head(cw, "capture", "renderHotbarAndDecorations", "kept");
 			wrapBubble(cw, "sprite", "kept");
 		}));
 	}
@@ -171,7 +152,7 @@ class SplitMethodsTest {
 		assertEquals(List.of(), moved(Platform.SPLIT, true, cw -> {
 			MethodVisitor mv = cw.visitMethod(Opcodes.ACC_PRIVATE, "sprite", "(" + CALLBACK_INFO + ")V", null, null);
 			AnnotationVisitor ann = mv.visitAnnotation(INJECT, false);
-			injector(ann, "status", BLIT);
+			injector(ann, "renderPlayerHealth", BLIT);
 			ann.visit("cancellable", true);
 			ann.visitEnd();
 			code(mv, (String) null);
@@ -179,9 +160,9 @@ class SplitMethodsTest {
 	}
 
 	@Test
-	void aMethodThatIsAPartTwiceOrRunsOtherwiseThanOnceAFrameKeepsItsHooks() throws Exception {
+	void anotherShapeOfTheClassKeepsItsHooks() throws Exception {
 		Consumer<ClassWriter> wrap = cw -> wrapBubble(cw, "sprite", null);
-		for (Platform platform : List.of(Platform.BUBBLE_TWICE, Platform.DRAWN_TWICE, Platform.STILL_RUN, Platform.OTHER_SPRITE, Platform.LOOPED)) {
+		for (Platform platform : List.of(Platform.WHOLE_DRAWS, Platform.PART_MISSING, Platform.NO_DECORATIONS)) {
 			assertEquals(List.of(), moved(platform, true, wrap), platform.name());
 		}
 		assertEquals(List.of(), moved(Platform.SPLIT, false, wrap), "without vanilla's classes");
@@ -193,25 +174,98 @@ class SplitMethodsTest {
 		Consumer<MethodVisitor> writes = mv -> staticField(mv, Opcodes.PUTSTATIC, "drawing");
 		Consumer<ClassWriter> wrap = cw -> wrap(cw, "sprite", null, reads);
 		// Another mixin of the mod sets it at the start of vanilla's method, which nothing runs.
-		assertEquals(List.of(), movedWith(Map.of(START, mixin(START, cw -> start(cw, "status", writes))), wrap));
+		assertEquals(List.of(), movedWith(Map.of(START, mixin(START, cw -> start(cw, "renderPlayerHealth", writes))), wrap));
 		// So does a hook of the same mixin in another method nothing runs.
 		assertEquals(List.of(), moved(Platform.SPLIT, true, cw -> {
-			start(cw, "decorations", writes);
+			start(cw, "renderHotbarAndDecorations", writes);
 			wrap.accept(cw);
 		}));
 		// Set or read by a method of the mixin's that the hook calls.
 		assertEquals(List.of(), movedWith(Map.of(START, mixin(START, cw -> {
 			code(cw.visitMethod(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC, "begin", "()V", null, null), writes);
-			start(cw, "status", mv -> mv.visitMethodInsn(Opcodes.INVOKESTATIC, START, "begin", "()V", false));
+			start(cw, "renderPlayerHealth", mv -> mv.visitMethodInsn(Opcodes.INVOKESTATIC, START, "begin", "()V", false));
 		})), wrap));
 		// The hook left behind only reads it: what the moved one sets would never be undone.
-		assertEquals(List.of(), movedWith(Map.of(START, mixin(START, cw -> start(cw, "status", reads))), cw -> wrap(cw, "sprite", null, writes)));
+		assertEquals(List.of(), movedWith(Map.of(START, mixin(START, cw -> start(cw, "renderPlayerHealth", reads))), cw -> wrap(cw, "sprite", null, writes)));
 		// Neither writes it.
-		assertEquals(List.of("air" + FRAME), movedWith(Map.of(START, mixin(START, cw -> start(cw, "status", reads))), wrap));
+		assertEquals(List.of(AIR_LEVEL), movedWith(Map.of(START, mixin(START, cw -> start(cw, "renderPlayerHealth", reads))), wrap));
 		// Set where the game runs, or another field: nothing the hook needs is left behind.
-		assertEquals(List.of("air" + FRAME), movedWith(Map.of(START, mixin(START, cw -> start(cw, "<init>", writes))), wrap));
-		assertEquals(List.of("air" + FRAME), movedWith(Map.of(START, mixin(START, cw -> start(cw, "status",
+		assertEquals(List.of(AIR_LEVEL), movedWith(Map.of(START, mixin(START, cw -> start(cw, "<init>", writes))), wrap));
+		assertEquals(List.of(AIR_LEVEL), movedWith(Map.of(START, mixin(START, cw -> start(cw, "renderPlayerHealth",
 				mv -> staticField(mv, Opcodes.PUTSTATIC, "other")))), wrap));
+	}
+
+	@Test
+	void aHookReadingStateSetInAnObjectOrALambdaStays() throws Exception {
+		// The mixin's own array, filled at the start of a method nothing runs: neither hook sets the field itself.
+		Consumer<MethodVisitor> array = mv -> {
+			mv.visitVarInsn(Opcodes.ALOAD, 0);
+			mv.visitFieldInsn(Opcodes.GETFIELD, MIXIN, "rows", "[I");
+			mv.visitInsn(Opcodes.ICONST_0);
+		};
+		assertEquals(List.of(), moved(Platform.SPLIT, true, cw -> {
+			cw.visitField(Opcodes.ACC_PRIVATE | Opcodes.ACC_FINAL, "rows", "[I", null, null).visitEnd();
+			start(cw, "renderHotbarAndDecorations", mv -> {
+				array.accept(mv);
+				mv.visitInsn(Opcodes.ICONST_1);
+				mv.visitInsn(Opcodes.IASTORE);
+			});
+			wrap(cw, "sprite", null, mv -> {
+				array.accept(mv);
+				mv.visitInsn(Opcodes.IALOAD);
+				mv.visitInsn(Opcodes.POP);
+			});
+		}));
+		// A ThreadLocal of the mod's, set in the same mixin or another.
+		Consumer<MethodVisitor> sets = mv -> {
+			held(mv, STATE, "Ljava/lang/ThreadLocal;");
+			mv.visitInsn(Opcodes.ACONST_NULL);
+			mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "java/lang/ThreadLocal", "set", "(Ljava/lang/Object;)V", false);
+		};
+		Consumer<MethodVisitor> gets = mv -> {
+			held(mv, STATE, "Ljava/lang/ThreadLocal;");
+			mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "java/lang/ThreadLocal", "get", "()Ljava/lang/Object;", false);
+			mv.visitInsn(Opcodes.POP);
+		};
+		assertEquals(List.of(), moved(Platform.SPLIT, true, cw -> {
+			start(cw, "renderHotbarAndDecorations", sets);
+			wrap(cw, "sprite", null, gets);
+		}));
+		assertEquals(List.of(), movedWith(Map.of(START, mixin(START, cw -> start(cw, "renderPlayerHealth", sets))), cw -> wrap(cw, "sprite", null, gets)));
+		// A field set in the handler's lambda, or read in a lambda of a method the handler calls.
+		Consumer<MethodVisitor> reads = mv -> staticField(mv, Opcodes.GETSTATIC, "drawing");
+		assertEquals(List.of(), moved(Platform.SPLIT, true, cw -> {
+			lambda(cw, "lambda$start$0", mv -> staticField(mv, Opcodes.PUTSTATIC, "drawing"));
+			start(cw, "renderHotbarAndDecorations", mv -> runs(mv, "lambda$start$0"));
+			wrap(cw, "sprite", null, reads);
+		}));
+		assertEquals(List.of(), moved(Platform.SPLIT, true, cw -> {
+			lambda(cw, "lambda$draw$0", reads);
+			lambda(cw, "draw", mv -> runs(mv, "lambda$draw$0"));
+			start(cw, "renderHotbarAndDecorations", mv -> staticField(mv, Opcodes.PUTSTATIC, "drawing"));
+			wrap(cw, "sprite", null, mv -> mv.visitMethodInsn(Opcodes.INVOKESTATIC, MIXIN, "draw", "()V", false));
+		}));
+		// A string can't change, and a field of the JDK's is none of the mod's state.
+		for (String[] field : new String[][] {{STATE, "Ljava/lang/String;"}, {"java/util/Locale", "Ljava/util/Locale;"}}) {
+			Consumer<MethodVisitor> uses = mv -> {
+				held(mv, field[0], field[1]);
+				mv.visitInsn(Opcodes.POP);
+			};
+			assertEquals(List.of(AIR_LEVEL), moved(Platform.SPLIT, true, cw -> {
+				start(cw, "renderHotbarAndDecorations", uses);
+				wrap(cw, "sprite", null, uses);
+			}), field[1]);
+		}
+	}
+
+	@Test
+	void aHookReadingStateThatAHookThatCannotApplySetsStays() throws Exception {
+		Consumer<ClassWriter> reads = cw -> wrap(cw, "sprite", null, mv -> staticField(mv, Opcodes.GETSTATIC, "drawing"));
+		for (String call : List.of("gone", "food")) {
+			assertEquals(call.equals("gone") ? List.of() : List.of(AIR_LEVEL), movedWith(Map.of(START, mixin(START, cw -> inject(cw, "layers",
+					List.of("renderFoodLevel"), List.of("L" + GRAPHICS + ";" + call + "()V"), mv -> staticField(mv, Opcodes.PUTSTATIC, "drawing"),
+					ann -> { }, false))), reads), call);
+		}
 	}
 
 	@Test
@@ -219,16 +273,16 @@ class SplitMethodsTest {
 		// The other mixin's wrapper would move, but for what the hook at the start sets; this one needs what it sets.
 		byte[] other = mixin(START, cw -> {
 			wrap(cw, "wrapper", null, mv -> staticField(mv, Opcodes.PUTSTATIC, "drawing"));
-			start(cw, "decorations", mv -> { });
+			start(cw, "renderHotbarAndDecorations", mv -> { });
 		});
 		Consumer<ClassWriter> reads = cw -> wrap(cw, "sprite", null, mv -> staticField(mv, Opcodes.GETSTATIC, "drawing"));
-		assertEquals(List.of("air" + FRAME), movedWith(Map.of(START, other), reads));
+		assertEquals(List.of(AIR_LEVEL), movedWith(Map.of(START, other), reads));
 		byte[] stays = mixin(START, cw -> {
 			wrap(cw, "wrapper", null, mv -> {
 				staticField(mv, Opcodes.PUTSTATIC, "drawing");
 				staticField(mv, Opcodes.GETSTATIC, "other");
 			});
-			start(cw, "decorations", mv -> staticField(mv, Opcodes.PUTSTATIC, "other"));
+			start(cw, "renderHotbarAndDecorations", mv -> staticField(mv, Opcodes.PUTSTATIC, "other"));
 		});
 		assertEquals(List.of(), movedWith(Map.of(START, stays), reads));
 	}
@@ -238,48 +292,49 @@ class SplitMethodsTest {
 		// The mod's own hook for the platform, without a group: moving vanilla's one there would apply both at the call.
 		assertEquals(List.of(), moved(Platform.SPLIT, true, cw -> {
 			wrapBubble(cw, "sprite", null);
-			wrap(cw, "spriteNeo", "air" + FRAME, mv -> { });
+			wrap(cw, "spriteNeo", AIR_LEVEL, mv -> { });
+		}));
+		// However it names the call: vanilla's hook is sliced or has an ordinal, the platform's neither.
+		assertEquals(List.of(), moved(Platform.BRANCHES, true, cw -> {
+			ordinal(cw, "sprite", 0);
+			wrap(cw, "spriteNeo", AIR_LEVEL, mv -> { });
+		}));
+		// In another mixin of the mod too.
+		assertEquals(List.of(), movedWith(Map.of(START, mixin(START, cw -> wrap(cw, "spriteNeo", AIR_LEVEL, mv -> { }))),
+				cw -> wrapBubble(cw, "sprite", null)));
+		// The other of the two bubbles is another call.
+		assertEquals(List.of(AIR_LEVEL), moved(Platform.BRANCHES, true, cw -> {
+			ordinal(cw, "sprite", 0);
+			ordinal(cw, "spriteNeo", AIR_LEVEL, 1);
 		}));
 		// A hook of the split method at another point is another hook.
-		assertEquals(List.of("air" + FRAME), moved(Platform.SPLIT, true, cw -> {
+		assertEquals(List.of(AIR_LEVEL), moved(Platform.SPLIT, true, cw -> {
 			wrapBubble(cw, "sprite", null);
-			start(cw, "air", mv -> { });
+			start(cw, "renderAirLevel", mv -> { });
 		}));
 	}
 
 	@Test
 	void aStatementReachedOtherwiseThanInVanillasCodeKeepsItsHooks() throws Exception {
-		assertEquals(List.of(), moved(Platform.GUARDED_BEFORE, true, cw -> wrapBubble(cw, "sprite", null)));
-		assertEquals(List.of(), moved(Platform.VANILLA_GUARDED_BEFORE, true, cw -> wrapBubble(cw, "sprite", null)));
 		// Each branch of a condition is known by the condition leading to it: Apoli's two sprites.
 		for (int ordinal = 0; ordinal < 2; ordinal++) {
 			int nth = ordinal;
-			assertEquals(List.of("air" + FRAME), moved(Platform.BRANCHES, true, cw -> ordinal(cw, "sprite", nth)), "ordinal " + nth);
+			assertEquals(List.of(AIR_LEVEL), moved(Platform.BRANCHES, true, cw -> ordinal(cw, "sprite", nth)), "ordinal " + nth);
 			assertEquals(List.of(), moved(Platform.BRANCHES_SWAPPED, true, cw -> ordinal(cw, "sprite", nth)), "swapped, ordinal " + nth);
 		}
-		for (Platform platform : List.of(Platform.BRANCHES_OTHER_LOCAL, Platform.BRANCHES_COMPOUND, Platform.PAST_RETURN)) {
-			for (int ordinal = 0; ordinal < 2; ordinal++) {
-				int nth = ordinal;
-				assertEquals(List.of(), moved(platform, true, cw -> ordinal(cw, "sprite", nth)), platform + ", ordinal " + nth);
-			}
+		// Past a goto or a return the conditions leading to it all count.
+		for (Platform platform : List.of(Platform.BRANCHES_COMPOUND, Platform.PAST_RETURN)) {
+			assertEquals(List.of(), moved(platform, true, cw -> ordinal(cw, "sprite", 1)), platform.name());
 		}
-		// What follows a loop is known by the loop's condition, its counter's steps included: vanilla's disableBlend call.
-		assertEquals(List.of("air" + FRAME), moved(Platform.AFTER_LOOP, true, cw -> wrapBubble(cw, "sprite", null)));
-		assertEquals(List.of(), moved(Platform.AFTER_OTHER_LOOP, true, cw -> wrapBubble(cw, "sprite", null)));
+		// What follows a loop is known by the loop's condition: vanilla's disableBlend call.
+		assertEquals(List.of(AIR_LEVEL), moved(Platform.AFTER_LOOP, true, cw -> wrapBubble(cw, "sprite", null)));
 	}
 
 	@Test
-	void aMethodThatAClassNestedInTheGamesRunsKeepsItsHooks() throws Exception {
-		assertEquals(List.of(), moved(Platform.NESTED_RUN, true, cw -> wrapBubble(cw, "sprite", null)));
-		assertEquals(List.of(), moved(Platform.NEST_UNREAD, true, cw -> wrapBubble(cw, "sprite", null)));
-	}
-
-	@Test
-	void theStatementMustBeVanillasAndRunAsOften() throws Exception {
+	void theStatementMustBeVanillas() throws Exception {
 		assertEquals(List.of(), moved(Platform.EXTRA_BUBBLE, true, cw -> ordinal(cw, "sprite", 0)), "the point picks another call there");
 		assertEquals(List.of(), moved(Platform.VANILLA_DRAWS_TWICE, true, cw -> ordinal(cw, "sprite", 0)), "twice in vanilla's");
-		for (Platform platform : List.of(Platform.ALONE, Platform.OTHER_LOCAL, Platform.VANILLA_CALLS_TWICE, Platform.VANILLA_CALLS_IN_LOOP,
-				Platform.VANILLA_HAS_PART, Platform.PUBLIC_PART, Platform.LAMBDA_TWICE)) {
+		for (Platform platform : List.of(Platform.ALONE, Platform.BUBBLE_TWICE, Platform.OTHER_SPRITE, Platform.OTHER_LOCAL)) {
 			assertEquals(List.of(), moved(platform, true, cw -> wrapBubble(cw, "sprite", null)), platform.name());
 		}
 	}
@@ -300,9 +355,9 @@ class SplitMethodsTest {
 		assertEquals(List.of(), moved(Platform.SPLIT, true, cw -> inject(cw, "sprite", List.of(STATUS), List.of(BLIT, "L" + GRAPHICS + ";food()V"),
 				mv -> { }, ann -> { }, false)));
 		// A game value the mixin shadows is none of the mod's state.
-		assertEquals(List.of("air" + FRAME), moved(Platform.SPLIT, true, cw -> {
+		assertEquals(List.of(AIR_LEVEL), moved(Platform.SPLIT, true, cw -> {
 			cw.visitField(Opcodes.ACC_PRIVATE, "height", "I", null, null).visitAnnotation("Lorg/spongepowered/asm/mixin/Shadow;", false).visitEnd();
-			start(cw, "decorations", mv -> {
+			start(cw, "renderHotbarAndDecorations", mv -> {
 				mv.visitVarInsn(Opcodes.ALOAD, 0);
 				mv.visitFieldInsn(Opcodes.GETFIELD, MIXIN, "height", "I");
 				mv.visitInsn(Opcodes.POP);
@@ -333,7 +388,7 @@ class SplitMethodsTest {
 		Map<String, byte[]> repaired = preflight(mod, platform, vanilla).repairs("test.mixins.json", config, Refmap.EMPTY, Set.of(), new ArrayList<>());
 		byte[] changed = repaired.get(MIXIN + ".class");
 		List<Object> selectors = changed == null ? List.of() : selectors(changed, "sprite");
-		return selectors.equals(List.of(STATUS)) || selectors.equals(List.of("status")) ? List.of() : selectors;
+		return selectors.equals(List.of(STATUS)) || selectors.equals(List.of("renderPlayerHealth")) ? List.of() : selectors;
 	}
 
 	private static List<Object> selectors(byte[] mixin, String handler) {
@@ -346,7 +401,7 @@ class SplitMethodsTest {
 	}
 
 	private static MixinPreflight preflight(Map<String, byte[]> mod, Platform platform, boolean vanilla) {
-		Map<String, byte[]> game = platform == Platform.NESTED_RUN ? Map.of(HUD, hud(false, platform), HUD + "$1", nested()) : Map.of(HUD, hud(false, platform));
+		Map<String, byte[]> game = Map.of(HUD, hud(false, platform));
 		Map<String, byte[]> original = vanilla ? Map.of(HUD, hud(true, platform)) : Map.of();
 		return new MixinPreflight(new ClassIndex(game::get), InstalledClasses.NONE, mod::get, ClassBytesSource.EMPTY, false, true, original::get,
 				"NeoForge");
@@ -359,76 +414,75 @@ class SplitMethodsTest {
 	// --- The game's class ------------------------------------------------------------------------------------------------
 
 	/**
-	 * Vanilla's HUD draws the player's status in one method: the air bubble where the air is short, then the food. The
-	 * platform's calls a method for each, which its constructor's lambdas call, and no longer runs the one method.
+	 * A stand-in for the game's Gui. Vanilla's draws the player's status in one method: the air bubble where the air is
+	 * short, then the food. The platform's calls a method for each, which its constructor's lambdas call, and no longer runs
+	 * the one method.
 	 */
 	private static byte[] hud(boolean vanilla, Platform platform) {
 		ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
 		cw.visit(Opcodes.V17, Opcodes.ACC_PUBLIC, HUD, null, "java/lang/Object", null);
-		if (platform == Platform.NESTED_RUN && !vanilla) cw.visitNestMember(HUD + "$1");
-		if (platform == Platform.NEST_UNREAD && !vanilla) cw.visitNestMember(HUD + "$2");
 		MethodVisitor init = cw.visitMethod(Opcodes.ACC_PUBLIC, "<init>", "()V", null, null);
 		init.visitCode();
 		init.visitVarInsn(Opcodes.ALOAD, 0);
 		init.visitMethodInsn(Opcodes.INVOKESPECIAL, "java/lang/Object", "<init>", "()V", false);
-		if (!vanilla) {
-			for (String lambda : platform == Platform.LAMBDA_TWICE ? List.of("lambda$new$0", "lambda$new$1", "lambda$new$1")
-					: List.of("lambda$new$0", "lambda$new$1")) {
-				init.visitVarInsn(Opcodes.ALOAD, 0);
-				init.visitInvokeDynamicInsn("accept", "(L" + HUD + ";)Ljava/util/function/Consumer;",
-						new Handle(Opcodes.H_INVOKESTATIC, "java/lang/invoke/LambdaMetafactory", "metafactory", "()V", false),
-						Type.getType("(Ljava/lang/Object;)V"), new Handle(Opcodes.H_INVOKEVIRTUAL, HUD, lambda, FRAME, false), Type.getType(FRAME));
-				init.visitInsn(Opcodes.POP);
-			}
+		List<String> parts = platform == Platform.PART_MISSING ? List.of("renderHealthLevel", "renderFoodLevel", "renderAirLevel")
+				: List.of("renderHealthLevel", "renderArmorLevel", "renderFoodLevel", "renderAirLevel");
+		for (int i = 0; !vanilla && i < parts.size(); i++) {
+			init.visitVarInsn(Opcodes.ALOAD, 0);
+			init.visitInvokeDynamicInsn("accept", "(L" + HUD + ";)Ljava/util/function/Consumer;",
+					new Handle(Opcodes.H_INVOKESTATIC, "java/lang/invoke/LambdaMetafactory", "metafactory", "()V", false),
+					Type.getType("(Ljava/lang/Object;)V"), new Handle(Opcodes.H_INVOKEVIRTUAL, HUD, "lambda$new$" + i, FRAME, false), Type.getType(FRAME));
+			init.visitInsn(Opcodes.POP);
 		}
-		init.visitInsn(Opcodes.RETURN);
-		init.visitMaxs(0, 0);
-		init.visitEnd();
-		if (vanilla && platform == Platform.VANILLA_CALLS_TWICE) {
-			calls(cw, "decorations", Opcodes.ACC_PRIVATE, "status", "status");
-		} else if (vanilla && platform == Platform.VANILLA_CALLS_IN_LOOP) {
-			MethodVisitor mv = method(cw, Opcodes.ACC_PRIVATE, "decorations");
-			Label again = new Label();
-			mv.visitLabel(again);
-			mv.visitVarInsn(Opcodes.ALOAD, 0);
-			mv.visitVarInsn(Opcodes.ALOAD, 1);
-			mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, HUD, "status", FRAME, false);
-			mv.visitVarInsn(Opcodes.ALOAD, 0);
-			mv.visitFieldInsn(Opcodes.GETFIELD, HUD, "hurts", "Z");
-			mv.visitJumpInsn(Opcodes.IFNE, again);
-			done(mv);
-		} else {
-			calls(cw, "decorations", Opcodes.ACC_PRIVATE, "status");
+		done(init);
+		if (vanilla || platform != Platform.NO_DECORATIONS) {
+			ticked(cw, "renderHotbarAndDecorations", "maybeRenderPlayerHealth", TICKED);
+			ticked(cw, "maybeRenderPlayerHealth", "renderPlayerHealth", FRAME);
 		}
-		if (vanilla && platform == Platform.VANILLA_HAS_PART) done(method(cw, Opcodes.ACC_PRIVATE, "air"));
-		if (platform == Platform.STILL_RUN && !vanilla) calls(cw, "render", Opcodes.ACC_PUBLIC, "decorations");
+		done(method(cw, Opcodes.ACC_PRIVATE, "renderSelectedItemName"));
+		MethodVisitor rows = cw.visitMethod(Opcodes.ACC_PRIVATE, "getVisibleVehicleHeartRows", "(I)I", null, null);
+		rows.visitCode();
+		rows.visitVarInsn(Opcodes.ILOAD, 1);
+		rows.visitInsn(Opcodes.IRETURN);
+		rows.visitMaxs(0, 0);
+		rows.visitEnd();
 		if (vanilla) {
-			MethodVisitor status = method(cw, Opcodes.ACC_PRIVATE, "status");
+			MethodVisitor status = method(cw, Opcodes.ACC_PRIVATE, "renderPlayerHealth");
 			status.visitLabel(air(status, false, platform));
 			food(status);
 			done(status);
 			return finish(cw);
 		}
-		calls(cw, "status", Opcodes.ACC_PRIVATE, "health", "air");
-		MethodVisitor health = method(cw, Opcodes.ACC_PRIVATE, "health");
-		if (platform == Platform.BUBBLE_TWICE) bubble(health, "SPRITE", 1);
-		food(health);
-		done(health);
-		MethodVisitor air = method(cw, platform == Platform.PUBLIC_PART ? Opcodes.ACC_PUBLIC : Opcodes.ACC_PRIVATE, "air");
-		air.visitLabel(air(air, true, platform));
-		done(air);
-		calls(cw, "lambda$new$0", Opcodes.ACC_PRIVATE | Opcodes.ACC_SYNTHETIC, platform == Platform.DRAWN_TWICE ? "air" : "health");
-		// NeoForge's air layer is drawn only while the player can be hurt: more than handing its parameter on.
-		MethodVisitor layer = method(cw, Opcodes.ACC_PRIVATE | Opcodes.ACC_SYNTHETIC, "lambda$new$1");
-		Label hidden = new Label();
-		layer.visitVarInsn(Opcodes.ALOAD, 0);
-		layer.visitFieldInsn(Opcodes.GETFIELD, HUD, "hurts", "Z");
-		layer.visitJumpInsn(Opcodes.IFEQ, hidden);
-		layer.visitVarInsn(Opcodes.ALOAD, 0);
-		layer.visitVarInsn(Opcodes.ALOAD, 1);
-		layer.visitMethodInsn(Opcodes.INVOKEVIRTUAL, HUD, "air", FRAME, false);
-		layer.visitLabel(hidden);
-		done(layer);
+		MethodVisitor whole = method(cw, Opcodes.ACC_PRIVATE, "renderPlayerHealth");
+		parts.forEach(part -> call(whole, part, FRAME, 1));
+		if (platform == Platform.WHOLE_DRAWS) {
+			whole.visitVarInsn(Opcodes.ALOAD, 1);
+			whole.visitMethodInsn(Opcodes.INVOKEVIRTUAL, GRAPHICS, "drawn", "()V", false);
+		}
+		done(whole);
+		for (int i = 0; i < parts.size(); i++) {
+			MethodVisitor part = method(cw, Opcodes.ACC_PRIVATE, parts.get(i));
+			switch (parts.get(i)) {
+				case "renderHealthLevel" -> {
+					if (platform == Platform.BUBBLE_TWICE) bubble(part, "SPRITE", 1);
+				}
+				case "renderFoodLevel" -> food(part);
+				case "renderAirLevel" -> part.visitLabel(air(part, true, platform));
+				default -> { }
+			}
+			done(part);
+			MethodVisitor layer = method(cw, Opcodes.ACC_PRIVATE | Opcodes.ACC_SYNTHETIC, "lambda$new$" + i);
+			Label hidden = new Label();
+			// NeoForge's air layer is drawn only while the player can be hurt: more than handing its parameter on.
+			if (parts.get(i).equals("renderAirLevel")) {
+				layer.visitVarInsn(Opcodes.ALOAD, 0);
+				layer.visitFieldInsn(Opcodes.GETFIELD, HUD, "hurts", "Z");
+				layer.visitJumpInsn(Opcodes.IFEQ, hidden);
+			}
+			call(layer, parts.get(i), FRAME, 1);
+			layer.visitLabel(hidden);
+			done(layer);
+		}
 		return finish(cw);
 	}
 
@@ -449,15 +503,18 @@ class SplitMethodsTest {
 		mv.visitEnd();
 	}
 
-	/** A method only calling each of {@code called}, handing on its parameter. */
-	private static void calls(ClassWriter cw, String name, int access, String... called) {
-		MethodVisitor mv = method(cw, access, name);
-		for (String method : called) {
-			mv.visitVarInsn(Opcodes.ALOAD, 0);
-			mv.visitVarInsn(Opcodes.ALOAD, 1);
-			mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, HUD, method, FRAME, false);
-		}
+	/** A method of the HUD's taking the frame's time too that only calls {@code called}, handing on its parameters. */
+	private static void ticked(ClassWriter cw, String name, String called, String desc) {
+		MethodVisitor mv = cw.visitMethod(Opcodes.ACC_PRIVATE, name, TICKED, null, null);
+		mv.visitCode();
+		call(mv, called, desc, Type.getArgumentTypes(desc).length);
 		done(mv);
+	}
+
+	/** A call of a method of the HUD's with the first {@code parameters} of the caller's. */
+	private static void call(MethodVisitor mv, String name, String desc, int parameters) {
+		for (int slot = 0; slot <= parameters; slot++) mv.visitVarInsn(Opcodes.ALOAD, slot);
+		mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, HUD, name, desc, false);
 	}
 
 	/** The air supply and, where it is short, the bubble at vanilla's or the platform's y; returns the label after it. */
@@ -510,7 +567,7 @@ class SplitMethodsTest {
 				mv.visitFieldInsn(Opcodes.GETFIELD, HUD, split ? "shown" : "hurts", "Z");
 				mv.visitJumpInsn(Opcodes.IFNE, first);
 			}
-			mv.visitVarInsn(Opcodes.ILOAD, split && platform == Platform.BRANCHES_OTHER_LOCAL ? 3 : 4);
+			mv.visitVarInsn(Opcodes.ILOAD, 4);
 			mv.visitJumpInsn(Opcodes.IFEQ, other);
 			mv.visitLabel(first);
 			bubble(mv, swapped ? "BURSTING" : "SPRITE", 5);
@@ -520,7 +577,7 @@ class SplitMethodsTest {
 			mv.visitLabel(drawn);
 			return end;
 		}
-		if (platform == Platform.AFTER_LOOP || platform == Platform.AFTER_OTHER_LOOP) {
+		if (platform == Platform.AFTER_LOOP) {
 			Label next = new Label();
 			Label out = new Label();
 			mv.visitInsn(Opcodes.ICONST_0);
@@ -529,7 +586,7 @@ class SplitMethodsTest {
 			mv.visitVarInsn(Opcodes.ILOAD, 6);
 			mv.visitVarInsn(Opcodes.ILOAD, 4);
 			mv.visitJumpInsn(Opcodes.IF_ICMPGE, out);
-			mv.visitIincInsn(6, split && platform == Platform.AFTER_OTHER_LOOP ? 2 : 1);
+			mv.visitIincInsn(6, 1);
 			mv.visitJumpInsn(Opcodes.GOTO, next);
 			mv.visitLabel(out);
 			bubble(mv, "SPRITE", 5);
@@ -537,10 +594,6 @@ class SplitMethodsTest {
 		}
 		mv.visitVarInsn(Opcodes.ALOAD, 1);
 		mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, GRAPHICS, split && platform == Platform.ALONE ? "other" : "blend", "()V", false);
-		boolean guarded = platform == (split ? Platform.GUARDED_BEFORE : Platform.VANILLA_GUARDED_BEFORE);
-		if (guarded) mv.visitLabel(end);
-		Label again = new Label();
-		if (split && platform == Platform.LOOPED) mv.visitLabel(again);
 		if (split && platform == Platform.OTHER_LOCAL) {
 			mv.visitVarInsn(Opcodes.ALOAD, 2);
 			mv.visitFieldInsn(Opcodes.GETSTATIC, HUD, "SPRITE", "Ljava/lang/Object;");
@@ -549,16 +602,12 @@ class SplitMethodsTest {
 		} else {
 			bubble(mv, split && platform == Platform.OTHER_SPRITE ? "OTHER" : "SPRITE", 5);
 		}
-		if (split && platform == Platform.LOOPED) {
-			mv.visitVarInsn(Opcodes.ILOAD, 5);
-			mv.visitJumpInsn(Opcodes.IFNE, again);
-		}
 		if (!split && platform == Platform.VANILLA_DRAWS_TWICE) {
 			mv.visitVarInsn(Opcodes.ALOAD, 1);
 			mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, GRAPHICS, "blend", "()V", false);
 			bubble(mv, "SPRITE", 5);
 		}
-		return guarded ? new Label() : end;
+		return end;
 	}
 
 	private static void bubble(MethodVisitor mv, String sprite, int y) {
@@ -568,33 +617,29 @@ class SplitMethodsTest {
 		mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, GRAPHICS, "blit", "(Ljava/lang/Object;I)V", false);
 	}
 
-	/** An anonymous class of the HUD's, whose public draw() runs the method that was split through a private method. */
-	private static byte[] nested() {
-		ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
-		cw.visit(Opcodes.V17, 0, HUD + "$1", null, "java/lang/Object", null);
-		cw.visitNestHost(HUD);
-		String desc = "(L" + HUD + ";L" + GRAPHICS + ";)V";
-		MethodVisitor draw = cw.visitMethod(Opcodes.ACC_PUBLIC, "draw", desc, null, null);
-		draw.visitCode();
-		draw.visitVarInsn(Opcodes.ALOAD, 0);
-		draw.visitVarInsn(Opcodes.ALOAD, 1);
-		draw.visitVarInsn(Opcodes.ALOAD, 2);
-		draw.visitMethodInsn(Opcodes.INVOKEVIRTUAL, HUD + "$1", "go", desc, false);
-		done(draw);
-		MethodVisitor go = cw.visitMethod(Opcodes.ACC_PRIVATE, "go", desc, null, null);
-		go.visitCode();
-		go.visitVarInsn(Opcodes.ALOAD, 1);
-		go.visitVarInsn(Opcodes.ALOAD, 2);
-		go.visitMethodInsn(Opcodes.INVOKEVIRTUAL, HUD, "status", FRAME, false);
-		done(go);
-		return finish(cw);
-	}
-
 	/** A read or a write of a flag of the mod's, kept outside its mixins. */
 	private static void staticField(MethodVisitor mv, int opcode, String name) {
 		if (opcode == Opcodes.PUTSTATIC) mv.visitInsn(Opcodes.ICONST_1);
 		mv.visitFieldInsn(opcode, STATE, name, "I");
 		if (opcode == Opcodes.GETSTATIC) mv.visitInsn(Opcodes.POP);
+	}
+
+	/** Reads a static field holding an object. */
+	private static void held(MethodVisitor mv, String owner, String desc) {
+		mv.visitFieldInsn(Opcodes.GETSTATIC, owner, "HELD", desc);
+	}
+
+	/** A static method of the mixin's own, as a lambda's body is. */
+	private static void lambda(ClassWriter cw, String name, Consumer<MethodVisitor> body) {
+		code(cw.visitMethod(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC, name, "()V", null, null), body);
+	}
+
+	/** Makes a Runnable of a {@link #lambda} and runs it. */
+	private static void runs(MethodVisitor mv, String lambda) {
+		mv.visitInvokeDynamicInsn("run", "()Ljava/lang/Runnable;",
+				new Handle(Opcodes.H_INVOKESTATIC, "java/lang/invoke/LambdaMetafactory", "metafactory", "()V", false),
+				Type.getType("()V"), new Handle(Opcodes.H_INVOKESTATIC, MIXIN, lambda, "()V", false), Type.getType("()V"));
+		mv.visitMethodInsn(Opcodes.INVOKEINTERFACE, "java/lang/Runnable", "run", "()V", true);
 	}
 
 	private static void food(MethodVisitor mv) {
@@ -663,10 +708,14 @@ class SplitMethodsTest {
 
 	/** A wrapper of vanilla's {@code nth} bubble. */
 	private static void ordinal(ClassWriter cw, String handler, int nth) {
+		ordinal(cw, handler, STATUS, nth);
+	}
+
+	private static void ordinal(ClassWriter cw, String handler, String method, int nth) {
 		MethodVisitor mv = cw.visitMethod(Opcodes.ACC_PRIVATE, handler, WRAP_DESC, null, null);
 		AnnotationVisitor ann = mv.visitAnnotation(WRAP_OPERATION, false);
 		AnnotationVisitor methods = ann.visitArray("method");
-		methods.visit(null, STATUS);
+		methods.visit(null, method);
 		methods.visitEnd();
 		AnnotationVisitor ats = ann.visitArray("at");
 		AnnotationVisitor at = ats.visitAnnotation(null, "Lorg/spongepowered/asm/mixin/injection/At;");
@@ -722,7 +771,7 @@ class SplitMethodsTest {
 	private static void modifyAir(ClassWriter cw, String handler, boolean local) {
 		MethodVisitor mv = cw.visitMethod(Opcodes.ACC_PRIVATE, handler, local ? "(II)I" : "(IL" + GRAPHICS + ";)I", null, null);
 		AnnotationVisitor ann = mv.visitAnnotation(MODIFY_VALUE, false);
-		injector(ann, "status", AIR);
+		injector(ann, "renderPlayerHealth", AIR);
 		ann.visitEnd();
 		if (local) mv.visitParameterAnnotation(1, "Lcom/llamalad7/mixinextras/sugar/Local;", false).visitEnd();
 		mv.visitCode();
@@ -735,7 +784,7 @@ class SplitMethodsTest {
 	private static void food(ClassWriter cw, String handler) {
 		MethodVisitor mv = cw.visitMethod(Opcodes.ACC_PRIVATE, handler, "(" + CALLBACK_INFO + ")V", null, null);
 		AnnotationVisitor ann = mv.visitAnnotation(INJECT, false);
-		injector(ann, "status", "L" + GRAPHICS + ";food()V");
+		injector(ann, "renderPlayerHealth", "L" + GRAPHICS + ";food()V");
 		ann.visitEnd();
 		code(mv, (String) null);
 	}

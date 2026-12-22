@@ -435,7 +435,7 @@ final class ReplacedMethods extends PreflightPart {
 	}
 
 	/** Whether every method an injector selects has its points (and it selects one). */
-	static boolean appliesWhereItIs(AnnotationNode injector, ClassNode target, Context ctx) {
+	private static boolean appliesWhereItIs(AnnotationNode injector, ClassNode target, Context ctx) {
 		List<MethodNode> methods = PreflightAsm.selectedMethods(injector, target, ctx);
 		List<AnnotationNode> ats = Annotations.list(Annotations.value(injector, "at"));
 		List<AnnotationNode> slices = Annotations.list(Annotations.value(injector, "slice"));
