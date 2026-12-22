@@ -2130,7 +2130,7 @@ Versions: 26.1.2, 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabricated.tes
 | client | OverlayProbeMixin | common26 (26.1.2,26.2,26.3,26.4) | n.m.client.renderer.extract.LevelExtractor (`targets`) (@Pseudo) | @Inject → fabricatedTest$overlayFound | "getOverlayBlock" | RETURN | — | require=0 |
 | client | ScreenClickWrapperMixin | common26 (26.1.2,26.2,26.3,26.4) | n.m.client.MouseHandler | @WrapOperation → fabricatedTest$clicked, fabricatedTest$released (wrappers of the screen's mouseClicked and mouseReleased, as Architectury's; pre-flight points them at Forge's ForgeEventFactoryClient hooks, which take the mouse's position too, through bridges putting it back, LAMBDA-14) | "onButton" | INVOKE `L…/Screen;mouseClicked(L…/MouseButtonEvent;Z)Z`, `L…/Screen;mouseReleased(L…/MouseButtonEvent;)Z` | — | default |
 
-## Forge 43 and 47 (`forge-legacy`): 164 mixins in 21 configs
+## Forge 43 and 47 (`forge-legacy`): 166 mixins in 21 configs
 
 | Config file | Package | Versions | Sections | defaultRequire | overwrites.requireAnnotations | plugin |
 |---|---|---|---|---|---|---|
@@ -2143,8 +2143,8 @@ Versions: 26.1.2, 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabricated.tes
 | `mc/forge-legacy/common/src/main/resources/fabricated-forge-frapi.mixins.json` | `io.github.cmdralph.fabricated.forge.rendering.mixin` | 1.19.2, 1.20.1 | client 6 | 1 | — | `FrapiMixinPlugin` |
 | `mc/forge-legacy/common/src/main/resources/fabricated-forge-interaction.mixins.json` | `io.github.cmdralph.fabricated.forge.interaction.mixin` | 1.19.2, 1.20.1 | mixins 1 | 1 | — | none |
 | `mc/forge-legacy/common/src/main/resources/fabricated-forge-item.mixins.json` | `io.github.cmdralph.fabricated.forge.item.mixin` | 1.19.2, 1.20.1 | mixins 2 | 1 | — | none |
-| `mc/forge-legacy/common/src/testmod/resources/fabricated-forge-testmod.mixins.json` | `io.github.cmdralph.fabricated.forgetest.mixin` | 1.19.2, 1.20.1 | mixins 12, client 5 | 1 | — | none |
-| `mc/forge-legacy/1.19.2/src/testmod/resources/fabricated-forge-testmod-registries.mixins.json` | `io.github.cmdralph.fabricated.forgetest.mixin` | 1.19.2 | mixins 2 | 1 | — | none |
+| `mc/forge-legacy/common/src/testmod/resources/fabricated-forge-testmod.mixins.json` | `io.github.cmdralph.fabricated.forgetest.mixin` | 1.19.2, 1.20.1 | mixins 13, client 5 | 1 | — | none |
+| `mc/forge-legacy/1.19.2/src/testmod/resources/fabricated-forge-testmod-registries.mixins.json` | `io.github.cmdralph.fabricated.forgetest.mixin` | 1.19.2 | mixins 3 | 1 | — | none |
 | `mc/forge-legacy/1.19.2/src/main/resources/fabricated-forge.mixins.json` | `io.github.cmdralph.fabricated.forge.mixin` | 1.19.2 | mixins 36, client 8 | 1 | — | `FabricatedMixinPlugin` |
 | `mc/forge-legacy/1.20.1/src/main/resources/fabricated-forge.mixins.json` | `io.github.cmdralph.fabricated.forge.mixin` | 1.20.1 | mixins 34, client 4 | 1 | — | `FabricatedMixinPlugin` |
 | `mc/forge-legacy/common/src/main/resources/fabricated-keybinding.mixins.json` | `net.fabricmc.fabric.mixin.client.keybinding` | 1.19.2, 1.20.1 | client 1 | 1 | — | none |
@@ -2294,7 +2294,8 @@ Versions: 1.19.2 · package `io.github.cmdralph.fabricated.forgetest.mixin` · r
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
 | mixins | BiomeSourceShadowHookMixin | 1.19.2 (1.19.2) | n.m.world.level.biome.BiomeSource | @Inject → fabricatedForgeTest$read (a hook at possibleBiomes()'s start reading vanilla's set through a @Shadow, as Fabric API 0.77's End hook does upstream); @Shadow field_20643 remap=false | "possibleBiomes" | HEAD | — | default |
-| mixins | RegistryAccessCopyMixin | 1.19.2 (1.19.2) | n.m.core.RegistryAccess (an interface mixin) | @ModifyArg → fabricatedForgeTest$copy (vanilla's map of the data pack registries copied as the class loads, as BCLib's is, adding no registry, as a new one needs a built-in registry of its own, CORPUS-128) | "<clinit>" | INVOKE `L…/Util;make(L…/Supplier;)L…/Object;` | — | default |
+| mixins | BuiltinRegistriesAddMixin | 1.19.2 (1.19.2) | n.m.data.BuiltinRegistries | @Inject → fabricatedForgeTest$add (the built-in registry behind RegistryAccessCopyMixin's, with one entry, as BCLib adds its own, CORPUS-128); @Shadow WRITABLE_REGISTRY | "<clinit>" | INVOKE `L…/BuiltinRegistries;registerSimple(L…/ResourceKey;L…/BuiltinRegistries$RegistryBootstrap;)L…/Registry;` | 0 | default |
+| mixins | RegistryAccessCopyMixin | 1.19.2 (1.19.2) | n.m.core.RegistryAccess (an interface mixin) | @ModifyArg → fabricatedForgeTest$copy (vanilla's map of the data pack registries copied as the class loads, a registry of the mod's own first, as BCLib's is, CORPUS-128) | "<clinit>" | INVOKE `L…/Util;make(L…/Supplier;)L…/Object;` | — | default |
 
 ### `mc/forge-legacy/common/src/testmod/resources/fabricated-forge-testmod.mixins.json`
 
@@ -2308,6 +2309,8 @@ Written in Mojang's names; the test mod's jar names them in Intermediary's, its 
 | mixins | BiomeGenerationSettingsAccessor | mc/forge-legacy/common (1.19.2, 1.20.1) | n.m.world.level.biome.BiomeGenerationSettings | @Accessor → fabricatedtest$setFeatureSet (no `@Mutable`: BIOME-6's check) | "featureSet" |  | — | default |
 | mixins | CommandsMixin | mc/forge-shared/1.19.2-1.21.1 (1.19.2, 1.20.1) | n.m.commands.Commands | @Inject → fabricatedForgeTest$beforeSetConsumer; @Unique fields fabricatedForgeTest$logged, fabricatedForgeTest$constructionLogged | "<init>" | INVOKE `L…/CommandDispatcher;setConsumer(L…/ResultConsumer;)V` remap=false | — | default |
 | mixins | CommandsMixin | mc/forge-shared/1.19.2-1.21.1 (1.19.2, 1.20.1) | n.m.commands.Commands | @Inject → fabricatedForgeTest$afterDispatcher | "<init>" | INVOKE `L…/CommandDispatcher;<init>()V` shift=BY by=2 | — | default |
+| mixins | ConnectionReasonMixin | mc/forge-legacy/common (1.19.2, 1.20.1) | n.m.network.Connection | @Inject → fabricatedForgeTest$fault (logs what a connection's handler threw, with its stack trace, CORPUS-131) | "exceptionCaught" | HEAD | — | default |
+| mixins | ConnectionReasonMixin | mc/forge-legacy/common (1.19.2, 1.20.1) | n.m.network.Connection | @Inject → fabricatedForgeTest$closed (logs why a connection closes, CORPUS-131) | "disconnect(Lnet/minecraft/network/chat/Component;)V" | HEAD | — | default |
 | mixins | ContainerInterfaceMixin | mc/forge-legacy/common (1.19.2, 1.20.1) | n.m.world.Container (an interface mixin: INTERFACE-1's checks) | @Inject → fabricatedForgeTest$beforeGetItem | "countItem" | INVOKE `L…/Container;getItem(I)L…/ItemStack;` locals=CAPTURE_FAILHARD | — | default |
 | mixins | ContainerInterfaceMixin | mc/forge-legacy/common (1.19.2, 1.20.1) | n.m.world.Container (an interface mixin: INTERFACE-1's checks) | @WrapOperation → fabricatedForgeTest$tenfold | "countItem" | INVOKE `L…/ItemStack;getCount()I` | — | default |
 | mixins | ContainerInterfaceMixin | mc/forge-legacy/common (1.19.2, 1.20.1) | n.m.world.Container (an interface mixin: INTERFACE-1's checks) | @Redirect → fabricatedForgeTest$test | "hasAnyMatching" | INVOKE `L…/Predicate;test(L…/Object;)Z` @Local | — | default |

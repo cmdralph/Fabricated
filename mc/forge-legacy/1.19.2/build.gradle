@@ -20,7 +20,8 @@ testmodDescriptor.testmod << [entrypoints: [main: ['io.github.cmdralph.fabricate
         'io.github.cmdralph.fabricated.forgetest.ForgePossibleBiomesTest',
         'io.github.cmdralph.fabricated.forgetest.ForgeDataPackRegistriesTest'],
         client: ['io.github.cmdralph.fabricated.forgetest.ForgeModelLoaderClient', 'io.github.cmdralph.fabricated.forgetest.ForgeItemPropertiesClient']]]
-// Its mixin copying vanilla's map of the data pack registries, as BCLib's does, which Forge 43 keeps a view of its own (CORPUS-128).
+// Its mixins adding a data pack registry to vanilla's map and to the built-in registries, as BCLib's do: Forge 43 keeps
+// a view of its own of that map (CORPUS-128).
 testmodDescriptor.testmod << [mixins: ['fabricated-forge-testmod-registries.mixins.json']]
 // Its access widener's line naming a field of a class the official jar keeps unobfuscated by its official name, which
 // Forge 43 gives an SRG name, and its code writing the field (src/testmodvanilla, CORPUS-130).
