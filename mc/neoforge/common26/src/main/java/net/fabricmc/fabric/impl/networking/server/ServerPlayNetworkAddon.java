@@ -1,6 +1,7 @@
 package net.fabricmc.fabric.impl.networking.server;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
@@ -12,6 +13,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 
+import net.fabricmc.fabric.api.networking.v1.ClientboundPlayChannelEvents;
 import net.fabricmc.fabric.api.networking.v1.PacketSender;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.context.PacketContext;
@@ -26,13 +28,13 @@ public final class ServerPlayNetworkAddon extends ChanneledNetworkAddon<ServerPl
 	private boolean requestedReconfigure;
 
 	ServerPlayNetworkAddon(ServerGamePacketListenerImpl listener) {
-		super(ServerNetworkingImpl.PLAY, listener.getConnection());
+		super(ServerNetworkingImpl.PLAY, listener.getConnection(), false);
 		this.listener = listener;
 	}
 
 	/** Channels the client accepts, as negotiated by NeoForge, among the payloads Fabric mods registered. */
 	@Override
-	public Set<Identifier> getSendableChannels() {
+	protected Set<Identifier> negotiatedChannels() {
 		// Channels are negotiated before the play phase, so this is worked out once.
 		Set<Identifier> channels = this.sendable;
 		if (channels == null) {
@@ -43,6 +45,16 @@ public final class ServerPlayNetworkAddon extends ChanneledNetworkAddon<ServerPl
 			this.sendable = channels = Set.copyOf(found);
 		}
 		return channels;
+	}
+
+	/** A register or unregister packet of the client's, as upstream takes it: {@code canSend} changes at once, the event fires on the server's thread. */
+	public void receiveRegistration(boolean register, List<Identifier> channels) {
+		if (!changeChannels(register, channels)) return;
+		MinecraftServer server = this.listener.player.level().getServer();
+		server.execute(() -> {
+			if (register) ClientboundPlayChannelEvents.REGISTER.invoker().onChannelRegister(this.listener, this, server, channels);
+			else ClientboundPlayChannelEvents.UNREGISTER.invoker().onChannelUnregister(this.listener, this, server, channels);
+		});
 	}
 
 	@Override

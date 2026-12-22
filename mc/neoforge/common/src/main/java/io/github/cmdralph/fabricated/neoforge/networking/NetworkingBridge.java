@@ -11,15 +11,19 @@ import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import io.github.cmdralph.fabricated.core.runtime.AnnouncedChannels;
 import io.github.cmdralph.fabricated.neoforge.mixin.NetworkRegistryAccessor;
 import net.fabricmc.fabric.api.networking.v1.EntityTrackingEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerConfigurationConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerConfigurationNetworking;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.impl.networking.PayloadTypeRegistryImpl;
+import net.fabricmc.fabric.impl.networking.client.ClientNetworkingImpl;
 import net.fabricmc.fabric.impl.networking.server.ServerNetworkingImpl;
 import net.fabricmc.fabric.impl.networking.server.ServerPlayNetworkAddon;
+import net.minecraft.network.Connection;
 import net.minecraft.network.ConnectionProtocol;
+import net.minecraft.network.PacketListener;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
@@ -50,8 +54,8 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 /**
  * Native {@code fabric-networking-api-v1}: Fabric payload types become optional NeoForge
  * payloads, incoming payloads are dispatched to Fabric's receivers, and Fabric's connection, channel and
- * entity-tracking events fire from NeoForge's events. NeoForge negotiates which channels each side accepts, so
- * Fabric's {@code canSend} reflects that negotiation.
+ * entity-tracking events fire from NeoForge's events. NeoForge negotiates which channels each side accepts, which
+ * Fabric's {@code canSend} reflects until the other side's register and unregister packets change it (NET-19).
  *
  * <p>Not supported: Fabric login queries ({@code ServerLoginNetworking}, {@code ClientLoginNetworking}).
  */
@@ -81,7 +85,7 @@ public final class NetworkingBridge {
 			// The client learns which of them the server receives as Fabric announces channels, which NeoForge records.
 			Set<Identifier> vanilla = vanillaNamespaceIds(FabricPayloads.SERVERBOUND_PLAY);
 			if (!vanilla.isEmpty()) listener.send(new ClientboundCustomPayloadPacket(new MinecraftRegisterPayload(vanilla)));
-			List<Identifier> channels = List.copyOf(addon.getSendableChannels());
+			List<Identifier> channels = addon.announceSendable();
 			if (!channels.isEmpty()) FabricPayloads.announceChannels(listener, addon, server, channels);
 		});
 		bus.addListener(PlayerEvent.PlayerLoggedOutEvent.class, e -> {
@@ -97,6 +101,27 @@ public final class NetworkingBridge {
 		});
 
 		if (dist.isClient()) ClientNetworkingBridge.register();
+	}
+
+	/**
+	 * A {@code minecraft:register} or {@code unregister} packet of the other side's, on the network thread (see
+	 * {@code NetworkRegistryMixin}): Fabric's {@code canSend} and channel events follow it (NET-19). Not an unregister
+	 * that names {@code minecraft:register} itself: with it NeoForge drops a phase's channels as the phase ends, among
+	 * them ids the next phase has too, which a client receives already in play.
+	 */
+	public static void receiveRegistration(Connection connection, boolean register, Set<Identifier> channels) {
+		if (!register && channels.contains(MinecraftRegisterPayload.ID)) return;
+		PacketListener listener = connection.getPacketListener();
+		// A name too long for Fabric API is not taken, so no event names it either.
+		List<Identifier> ids = channels.stream().filter(AnnouncedChannels::fits).toList();
+		// The client's class only where the connection is a client's.
+		if (connection.getReceiving() == PacketFlow.CLIENTBOUND) {
+			ClientNetworkingImpl.receiveRegistration(listener, register, ids);
+		} else if (listener instanceof ServerGamePacketListenerImpl play) {
+			ServerNetworkingImpl.getAddon(play).receiveRegistration(register, ids);
+		} else if (listener instanceof ServerConfigurationPacketListenerImpl configuration) {
+			ServerNetworkingImpl.getAddon(configuration).receiveRegistration(register, ids);
+		}
 	}
 
 	/** Called when a connection closes during configuration (see {@code ServerCommonPacketListenerDisconnectMixin}). */

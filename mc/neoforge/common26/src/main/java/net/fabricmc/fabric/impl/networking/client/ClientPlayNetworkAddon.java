@@ -1,6 +1,7 @@
 package net.fabricmc.fabric.impl.networking.client;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
@@ -13,6 +14,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.networking.v1.ServerboundPlayChannelEvents;
 import net.fabricmc.fabric.api.networking.v1.PacketSender;
 import net.fabricmc.fabric.api.networking.v1.context.PacketContext;
 import net.fabricmc.fabric.api.networking.v1.context.PacketContextProvider;
@@ -25,12 +27,12 @@ public final class ClientPlayNetworkAddon extends ChanneledNetworkAddon<ClientPl
 	private final ClientPacketListener listener;
 
 	ClientPlayNetworkAddon(ClientPacketListener listener) {
-		super(ClientNetworkingImpl.PLAY, listener.getConnection());
+		super(ClientNetworkingImpl.PLAY, listener.getConnection(), false);
 		this.listener = listener;
 	}
 
 	@Override
-	public Set<Identifier> getSendableChannels() {
+	protected Set<Identifier> negotiatedChannels() {
 		// Channels are negotiated before the play phase, so this is worked out once.
 		Set<Identifier> channels = this.sendable;
 		if (channels == null) {
@@ -41,6 +43,16 @@ public final class ClientPlayNetworkAddon extends ChanneledNetworkAddon<ClientPl
 			this.sendable = channels = Set.copyOf(found);
 		}
 		return channels;
+	}
+
+	/** A register or unregister packet of the server's, as upstream takes it: {@code canSend} changes at once, the event fires on the client's thread. */
+	public void receiveRegistration(boolean register, List<Identifier> channels) {
+		if (!changeChannels(register, channels)) return;
+		Minecraft client = Minecraft.getInstance();
+		client.execute(() -> {
+			if (register) ServerboundPlayChannelEvents.REGISTER.invoker().onChannelRegister(this.listener, this, client, channels);
+			else ServerboundPlayChannelEvents.UNREGISTER.invoker().onChannelUnregister(this.listener, this, client, channels);
+		});
 	}
 
 	@Override

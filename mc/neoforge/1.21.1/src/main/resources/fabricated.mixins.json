@@ -52,6 +52,7 @@
     "GenericPacketSplitterMeasureMixin",
     "PacketEncoderMeasuredMixin",
     "NetworkRegistryMixin",
+    "RegistrationPayloadPacketMixin",
     "MenuProviderMixin",
     "ServerPlayerMenuMixin",
     "SimpleMenuProviderMixin",

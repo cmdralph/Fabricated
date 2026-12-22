@@ -571,8 +571,9 @@ sync payloads' does, sent no data the second time; vanilla's encoder now writes 
 |---|---|
 | `PayloadTypeRegistry` (play and configuration, both directions) | `RegisterPayloadHandlersEvent` registrar (`optional()`) |
 | Global and per-connection receivers, `PacketContext` (26.x API) | payload handlers, dispatched by connection |
-| `canSend` / `getSendable` | NeoForge's channel negotiation (`hasChannel`) |
-| `ServerPlayConnectionEvents`, channel `REGISTER` events | `PlayerLoggedIn/OutEvent` |
+| `canSend` / `getSendable` | NeoForge's channel negotiation (`hasChannel`), with the other side's later register and unregister packets applied (NET-19) |
+| `ServerPlayConnectionEvents`, channel `REGISTER` / `UNREGISTER` events | `PlayerLoggedIn/OutEvent`; NeoForge's handling of `minecraft:register` and `minecraft:unregister` (NET-19) |
+| A register or unregister packet a mod makes itself (`RegistrationPayload`) | `MinecraftRegisterPayload`, `MinecraftUnregisterPayload` (NET-18, NET-20) |
 | `ServerConfigurationConnectionEvents.BEFORE_CONFIGURE/CONFIGURE`, `addTask`, `completeTask` | `RegisterConfigurationTasksEvent`, `finishCurrentTask` |
 | `EntityTrackingEvents` | `PlayerEvent.StartTracking/StopTracking` |
 | `ServerPlayNetworking.reconfigure` | vanilla `switchToConfig()` |
@@ -582,10 +583,20 @@ Not supported: **login queries** (`ServerLoginNetworking`, `ClientLoginNetworkin
 login-phase hooks. The API links, so mods load, but login receivers are never called; mods should use the
 configuration phase instead (Fabric's own recommendation since 1.20.2).
 
+**Channels announced after the join.** A channel event carries the names of its packet, in no particular order. A name over
+128 characters isn't taken (Fabric closes the connection). Announced channels past 8192 are ignored, where Fabric closes
+the connection. Where NeoForge limits the channels announced itself (`maxAdhocChannelLimit`, 2048 by default), passing
+that limit disconnects first: NeoForge 21.1.265, 26.3.0.95 and 26.4.0.34 have the limit, 21.11.45, 26.1.2.116 and
+26.2.0.90 don't. An unregister that names `minecraft:register`, as NeoForge's at the end of a phase does, is ignored, so
+`canSend` is wrongly yes only if the other side withdraws a channel together with `minecraft:register`. Channels
+announced by `c:register` in play fire no event. The client's join event also lists `minecraft:register`,
+`minecraft:unregister` and NeoForge's query channel, as a Fabric client's does on a NeoForge server.
+
 **The largest size given to `registerLarge`** (1.21.11 and later) is enforced as a payload is decoded, by Fabric's rule:
 a larger one closes the connection before the mod's codec reads it. Unlike on Fabric, NeoForge has joined the payload's
 parts by then, up to its own limit (`splitPacketMaxSizeLimitMb`), and a payload a mod sends over its own size is sent. A
-type registered without a size has NeoForge's limit alone, where Fabric takes no more than one packet (NET-17).
+type registered without a size has NeoForge's limit alone, where Fabric takes no more than one packet (NET-17). With
+Forgified Fabric API installed its own networking module is used, which keeps the size and doesn't enforce it (PROVIDER-24).
 
 Configuration-phase `DISCONNECT` events
 fire when a connection closes during configuration, from the configuration listener's `onDisconnect` on the server or
