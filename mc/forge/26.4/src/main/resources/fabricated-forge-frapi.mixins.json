@@ -8,5 +8,8 @@
     "WeightedVariantsMixin", "EntityBlockModelMixin", "ScreenEffectParticleMixin", "BlockStateModelDefaultMixin"],
   "injectors": {
     "defaultRequire": 1
+  },
+  "overwrites": {
+    "requireAnnotations": true
   }
 }

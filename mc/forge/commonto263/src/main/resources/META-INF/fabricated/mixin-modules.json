@@ -18,6 +18,7 @@
     "fabricated-forge-item.mixins.json": ["fabric-item-api-v1"],
     "fabricated-forge-loot.mixins.json": ["fabric-loot-api-v3"],
     "fabricated-forge-particle.mixins.json": ["fabric-particles-v1"],
+    "fabricated-forge-recipe-conditions.mixins.json": ["fabric-resource-conditions-api-v1"],
     "fabricated-forge-screen.mixins.json": ["fabric-screen-api-v1"],
     "fabricated-forge-screen-chars.mixins.json": ["fabric-screen-api-v1"]
   },
@@ -37,6 +38,7 @@
     "IngredientJsonCodecMixin": [],
     "IngredientNetworkCodecMixin": [],
     "LivingEntityFluidTravelMixin": [],
+    "MappedRegistryEarlyWriteMixin": [],
     "MappedRegistryPendingHoldersMixin": [],
     "MobBucketItemBridgeMixin": [],
     "MinecraftCloseMixin": [],

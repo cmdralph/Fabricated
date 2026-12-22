@@ -30,3 +30,6 @@ def configPortApiJar = tasks.register('configPortApiJar', Jar) {
 dependencies {
     testmodCompileOnly files(configPortApiJar)
 }
+
+// ENTRY-5: a config registered through Forge Config API Port's API from pre-launch.
+testmodDescriptor.testmod << [entrypoints: [preLaunch: ['io.github.cmdralph.fabricated.forgetest.ForgeEarlyConfigTest']]]

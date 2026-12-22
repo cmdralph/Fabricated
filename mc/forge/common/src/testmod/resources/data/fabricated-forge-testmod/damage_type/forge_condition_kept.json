@@ -1,0 +1,12 @@
+{
+  "forge:condition": {
+    "type": "forge:and",
+    "values": [
+      {"type": "forge:mod_loaded", "modid": "fabric_resource_conditions_api_v1"},
+      {"type": "fabric:registry_contains", "registry": "minecraft:item", "values": ["minecraft:dirt"]}
+    ]
+  },
+  "message_id": "fabricated_forge_condition_kept",
+  "exhaustion": 0.0,
+  "scaling": "never"
+}

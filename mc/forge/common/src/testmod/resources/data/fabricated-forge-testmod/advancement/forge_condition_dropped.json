@@ -1,0 +1,8 @@
+{
+  "forge:condition": {"type": "fabric:registry_contains", "registry": "minecraft:item", "values": ["fabricated-forge-testmod:missing"]},
+  "criteria": {
+    "tick": {
+      "trigger": "minecraft:tick"
+    }
+  }
+}

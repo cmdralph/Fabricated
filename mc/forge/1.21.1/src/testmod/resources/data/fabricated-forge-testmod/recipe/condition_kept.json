@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "forge:condition": {
+    "type": "forge:and",
+    "values": [
+      {
+        "type": "forge:mod_loaded",
+        "modid": "fabric_resource_conditions_api_v1"
+      },
+      {
+        "type": "fabricated-forge-testmod:enabled",
+        "value": true
+      }
+    ]
+  },
+  "ingredients": [
+    {
+      "item": "minecraft:dirt"
+    },
+    {
+      "item": "minecraft:gravel"
+    }
+  ],
+  "result": {
+    "id": "minecraft:coarse_dirt"
+  }
+}

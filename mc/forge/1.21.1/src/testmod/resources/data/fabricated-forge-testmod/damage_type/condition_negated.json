@@ -1,0 +1,6 @@
+{
+  "forge:condition": {"type": "forge:not", "value": {"type": "fabric:registry_contains", "registry": "minecraft:item", "values": ["minecraft:dirt"]}},
+  "message_id": "fabricated_condition_negated",
+  "exhaustion": 0.0,
+  "scaling": "never"
+}

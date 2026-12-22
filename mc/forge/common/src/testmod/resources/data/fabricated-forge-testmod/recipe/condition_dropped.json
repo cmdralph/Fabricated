@@ -1,0 +1,6 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "forge:condition": {"type": "fabric:registry_contains", "registry": "minecraft:item", "values": ["fabricated-forge-testmod:missing"]},
+  "ingredients": ["minecraft:dirt", "minecraft:sand"],
+  "result": {"id": "minecraft:coarse_dirt"}
+}
