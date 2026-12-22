@@ -1,5 +1,7 @@
 package net.fabricmc.fabric.impl.networking.client;
 
+import java.util.List;
+
 import org.jspecify.annotations.Nullable;
 
 import io.github.cmdralph.fabricated.neoforge.networking.NetworkAddons;
@@ -8,16 +10,17 @@ import net.minecraft.client.multiplayer.ClientConfigurationPacketListenerImpl;
 import net.minecraft.client.multiplayer.ClientHandshakePacketListenerImpl;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.Connection;
+import net.minecraft.network.PacketListener;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.common.ServerCommonPacketListener;
 import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
 
 import net.fabricmc.fabric.api.client.networking.v1.ClientConfigurationNetworking;
 import net.fabricmc.fabric.api.client.networking.v1.ClientLoginNetworking;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.impl.networking.GlobalReceiverRegistry;
-import net.fabricmc.fabric.impl.networking.RegistrationPayload;
 
 /** Fabricated implementation of Fabric's client-side networking state, driven by NeoForge's payload system. */
 public final class ClientNetworkingImpl {
@@ -42,6 +45,12 @@ public final class ClientNetworkingImpl {
 		return NetworkAddons.get(listener, ClientLoginNetworkAddon.class, l -> new ClientLoginNetworkAddon());
 	}
 
+	/** A register or unregister packet the server sent on {@code listener}'s connection (NET-19), on the network thread. */
+	public static void receiveRegistration(PacketListener listener, boolean register, List<Identifier> channels) {
+		if (listener instanceof ClientPacketListener play) getAddon(play).receiveRegistration(register, channels);
+		else if (listener instanceof ClientConfigurationPacketListenerImpl configuration) getAddon(configuration).receiveRegistration(register, channels);
+	}
+
 	public static @Nullable ClientPlayNetworkAddon getClientPlayAddon() {
 		ClientPacketListener connection = Minecraft.getInstance().getConnection();
 		return connection != null ? getAddon(connection) : null;
@@ -58,7 +67,7 @@ public final class ClientNetworkingImpl {
 	}
 
 	public static Packet<ServerCommonPacketListener> createServerboundPacket(CustomPacketPayload payload) {
-		return new ServerboundCustomPayloadPacket(RegistrationPayload.toPlatform(payload));
+		return new ServerboundCustomPayloadPacket(payload);
 	}
 
 	/** Called by Fabricated when a configuration phase starts and ends on the client. */

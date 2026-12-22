@@ -14,7 +14,8 @@ import net.neoforged.neoforge.network.payload.MinecraftUnregisterPayload;
 /**
  * Fabric API's payload of the {@code minecraft:register} and {@code minecraft:unregister} packets, which mods build
  * themselves to announce channels (PolyPlus as the client joins; NET-18). These packets are NeoForge's here, whose
- * codecs take its own payloads only, so {@link #toPlatform} exchanges it as Fabric's networking API makes the packet.
+ * codecs take its own payloads only, so {@link #toPlatform} exchanges it as a packet is made with it
+ * ({@code RegistrationPayloadPacketMixin}; NET-20).
  */
 public record RegistrationPayload(Type<RegistrationPayload> id, List<Identifier> channels) implements CustomPacketPayload {
 	public static final Type<RegistrationPayload> REGISTER = new Type<>(MinecraftRegisterPayload.TYPE.id());

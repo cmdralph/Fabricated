@@ -73,6 +73,7 @@
     "PacketEncoderContextMixin",
     "GenericPacketSplitterContextMixin",
     "NetworkRegistryMixin",
+    "RegistrationPayloadPacketMixin",
     "MenuProviderMixin",
     "ServerPlayerMenuMixin",
     "SimpleMenuProviderMixin",

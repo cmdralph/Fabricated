@@ -18,7 +18,6 @@ import net.fabricmc.fabric.api.networking.v1.ServerConfigurationNetworking;
 import net.fabricmc.fabric.api.networking.v1.ServerLoginNetworking;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.impl.networking.GlobalReceiverRegistry;
-import net.fabricmc.fabric.impl.networking.RegistrationPayload;
 import net.fabricmc.fabric.impl.networking.UntrackedPacketListener;
 
 /** Fabricated implementation of Fabric's server-side networking state, driven by NeoForge's payload system. */
@@ -51,6 +50,6 @@ public final class ServerNetworkingImpl {
 	}
 
 	public static Packet<ClientCommonPacketListener> createClientboundPacket(CustomPacketPayload payload) {
-		return new ClientboundCustomPayloadPacket(RegistrationPayload.toPlatform(payload));
+		return new ClientboundCustomPayloadPacket(payload);
 	}
 }

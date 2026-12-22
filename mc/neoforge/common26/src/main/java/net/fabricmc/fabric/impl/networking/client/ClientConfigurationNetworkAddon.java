@@ -1,6 +1,7 @@
 package net.fabricmc.fabric.impl.networking.client;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import net.minecraft.client.Minecraft;
@@ -10,6 +11,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 
 import net.fabricmc.fabric.api.client.networking.v1.ClientConfigurationNetworking;
+import net.fabricmc.fabric.api.client.networking.v1.ServerboundConfigurationChannelEvents;
 import net.fabricmc.fabric.api.networking.v1.PacketSender;
 import net.fabricmc.fabric.api.networking.v1.context.PacketContext;
 import net.fabricmc.fabric.api.networking.v1.context.PacketContextProvider;
@@ -26,12 +28,22 @@ public final class ClientConfigurationNetworkAddon extends ChanneledNetworkAddon
 	}
 
 	@Override
-	public Set<Identifier> getSendableChannels() {
+	protected Set<Identifier> negotiatedChannels() {
 		Set<Identifier> channels = new HashSet<>();
 		for (Identifier id : PayloadTypeRegistryImpl.SERVERBOUND_CONFIGURATION.ids()) {
 			if (this.listener.hasChannel(id)) channels.add(id);
 		}
 		return channels;
+	}
+
+	/** A register or unregister packet of the server's, as upstream takes it: {@code canSend} changes at once, the event fires on the client's thread. */
+	public void receiveRegistration(boolean register, List<Identifier> channels) {
+		if (!changeChannels(register, channels)) return;
+		Minecraft client = Minecraft.getInstance();
+		client.execute(() -> {
+			if (register) ServerboundConfigurationChannelEvents.REGISTER.invoker().onChannelRegister(this.listener, this, client, channels);
+			else ServerboundConfigurationChannelEvents.UNREGISTER.invoker().onChannelUnregister(this.listener, this, client, channels);
+		});
 	}
 
 	@Override

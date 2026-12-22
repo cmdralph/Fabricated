@@ -64,6 +64,7 @@
     "GenericPacketSplitterLimitMixin",
     "PacketEncoderMeasuredMixin",
     "NetworkRegistryMixin",
+    "RegistrationPayloadPacketMixin",
     "MenuProviderMixin",
     "ServerPlayerMenuMixin",
     "SimpleMenuProviderMixin",

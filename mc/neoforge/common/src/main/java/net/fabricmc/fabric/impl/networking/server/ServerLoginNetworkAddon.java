@@ -1,7 +1,5 @@
 package net.fabricmc.fabric.impl.networking.server;
 
-import java.util.Set;
-
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -21,11 +19,6 @@ import net.fabricmc.fabric.mixin.networking.accessor.ServerLoginPacketListenerIm
 public final class ServerLoginNetworkAddon extends ChanneledNetworkAddon<ServerLoginNetworking.LoginQueryResponseHandler> implements LoginPacketSender {
 	ServerLoginNetworkAddon(ServerLoginPacketListenerImpl listener) {
 		super(ServerNetworkingImpl.LOGIN, ((ServerLoginPacketListenerImplAccessor) listener).getConnection());
-	}
-
-	@Override
-	public Set<Identifier> getSendableChannels() {
-		return Set.of();
 	}
 
 	@Override
