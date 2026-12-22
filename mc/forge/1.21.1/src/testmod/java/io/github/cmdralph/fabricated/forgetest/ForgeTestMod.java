@@ -35,9 +35,10 @@ import net.minecraftforge.eventbus.api.EventPriority;
  * ({@link ForgeConditionsTest}), ingredients on the network ({@link ForgeIngredientCodecTest}), and Forge 47's checks
  * the two share (mc/forge-shared/1.20.1-1.21.1): Fabric mods' language files ({@link ForgeLanguageTest}), their port
  * of Forge's drop capture ({@link ForgeDropCaptureTest}), their accessor of a mob bucket's entity type
- * ({@link ForgeMobBucketTest}), and the content registries module's fuels ({@link ForgeFuelTest}) and oxidizable
- * blocks ({@link ForgeOxidizableTest}); on a client, Fabric mods' accessor of the particle engine's providers
- * ({@link ForgeParticleClient}).
+ * ({@link ForgeMobBucketTest}), and the content registries module's fuels ({@link ForgeFuelTest}), brewing recipes
+ * ({@link ForgeBrewingTest}) and oxidizable blocks ({@link ForgeOxidizableTest}), and a Fabric resource condition named
+ * in Forge's condition field {@code forge:condition} ({@link ForgeRecipeConditionTest}); on a client, Fabric mods' accessor of the
+ * particle engine's providers ({@link ForgeParticleClient}).
  */
 public final class ForgeTestMod implements ModInitializer {
 	/** The namespace of the content and data of Forge's half. */
@@ -58,6 +59,8 @@ public final class ForgeTestMod implements ModInitializer {
 		run("damage listeners", "fabric-entity-events-v1", ForgeDamageTest::register);
 		run("config port", null, ForgeConfigPortTest::register);
 		run("fuel registration", "fabric-content-registries-v0", ForgeFuelTest::register);
+		run("brewing recipe registration", "fabric-content-registries-v0", ForgeBrewingTest::register);
+		run("recipe condition registration", "fabric-resource-conditions-api-v1", ForgeRecipeConditionTest::register);
 		run("oxidizable blocks", "fabric-content-registries-v0", ForgeOxidizableTest::check);
 		ServerTickEvents.END_SERVER_TICK.register(new ServerTickEvents.EndTick() {
 			private boolean checked;
@@ -90,6 +93,8 @@ public final class ForgeTestMod implements ModInitializer {
 		run("drop capture check", null, () -> ForgeDropCaptureTest.check(level));
 		run("mob bucket accessor check", null, ForgeMobBucketTest::check);
 		run("fuel check", "fabric-content-registries-v0", ForgeFuelTest::check);
+		run("brewing recipe check", "fabric-content-registries-v0", () -> ForgeBrewingTest.check(server));
+		run("recipe condition check", "fabric-resource-conditions-api-v1", () -> ForgeRecipeConditionTest.check(server));
 		if (FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT) {
 			run("colour provider check", "fabric-rendering-v1", ForgeColorTest::check);
 			run("particle providers check", null, ForgeParticleClient::check);

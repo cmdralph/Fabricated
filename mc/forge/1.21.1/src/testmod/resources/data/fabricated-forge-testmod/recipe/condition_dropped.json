@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "forge:condition": {
+    "type": "fabricated-forge-testmod:enabled",
+    "value": false
+  },
+  "ingredients": [
+    {
+      "item": "minecraft:dirt"
+    },
+    {
+      "item": "minecraft:sand"
+    }
+  ],
+  "result": {
+    "id": "minecraft:coarse_dirt"
+  }
+}

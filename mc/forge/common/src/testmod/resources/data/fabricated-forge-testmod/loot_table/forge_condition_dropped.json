@@ -1,0 +1,4 @@
+{
+  "forge:condition": {"type": "fabric:registry_contains", "registry": "minecraft:item", "values": ["fabricated-forge-testmod:missing"]},
+  "pools": [{"rolls": 1, "entries": [{"type": "minecraft:item", "name": "minecraft:dirt"}]}]
+}

@@ -55,6 +55,7 @@ public final class ForgeConfigPortTest {
 
 	/** At the first server tick, Forge's config loading done. */
 	static void check() {
+		ForgeEarlyConfigTest.check();
 		if (config == null) return;
 		String now = values();
 		Path file = FabricLoader.getInstance().getConfigDir().resolve(FILE);

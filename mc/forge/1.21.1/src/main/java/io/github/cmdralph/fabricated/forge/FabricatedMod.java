@@ -22,7 +22,6 @@ import io.github.cmdralph.fabricated.loader.ForgeLoaderHooks;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.api.DedicatedServerModInitializer;
 import net.fabricmc.api.ModInitializer;
-import net.fabricmc.loader.api.entrypoint.PreLaunchEntrypoint;
 import net.minecraft.core.MappedRegistry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -44,13 +43,13 @@ import net.minecraftforge.registries.RegistryManager;
 
 /**
  * Fabricated's in-game mod on Minecraft Forge 52 (Minecraft 1.21.1). It runs the Fabric mods' entrypoints once
- * discovery has handed Forge their files: the pre-launch ones as the mod is constructed, the main ones as registries
- * open, then the dedicated server or the client ones, as on Forge 47 and 61 to 66. Forge 52's event bus is Forge 47's
- * (EventBus 6: listeners on {@link MinecraftForge#EVENT_BUS} and the mod's own bus), its game Forge 61's in most of
- * what Fabricated hooks (Mojang's names, no SRG). The rest of Fabric API on Forge's events follows: its loot and key
- * binding APIs are native ({@code forge.loot}, {@code forge.keymapping}), Fabric's sleep time event answers Forge's
- * ({@link SleepEvents}), and {@code /fabricated} ({@link FabricatedCommands}) is on Forge's command events. It also adds
- * the Fabric mods discovery didn't load to Forge's loading warnings.
+ * discovery has handed Forge their files: the pre-launch ones before Forge constructs any mod ({@link PreLaunch}), the
+ * main ones as registries open, then the dedicated server or the client ones, as on Forge 47 and 61 to 66. Forge 52's
+ * event bus is Forge 47's (EventBus 6: listeners on {@link MinecraftForge#EVENT_BUS} and the mod's own bus), its game
+ * Forge 61's in most of what Fabricated hooks (Mojang's names, no SRG). The rest of Fabric API on Forge's events
+ * follows: its loot and key binding APIs are native ({@code forge.loot}, {@code forge.keymapping}), Fabric's sleep time
+ * event answers Forge's ({@link SleepEvents}), and {@code /fabricated} ({@link FabricatedCommands}) is on Forge's
+ * command events. It also adds the Fabric mods discovery didn't load to Forge's loading warnings.
  *
  * <p>Fabric mods register their content directly from their initializers. Forge opens vanilla's registries for its
  * registration events only, and each registry it manages only for that registry's own event (read in Forge 52's
@@ -102,17 +101,15 @@ public final class FabricatedMod {
 			// Fabric mods' built-in packs enabled by default, once their initializers registered them (CORPUS-104).
 			if (ours(state, FabricDefaultPacks.MODULE)) state.api().afterEntrypoints(FabricDefaultPacks::apply);
 		}
-		// Each entrypoint runs with a context class loader that finds Fabric mods' directories, as on Fabric (SCAN-1).
-		EntrypointRunner runner = new EntrypointRunner(state.runtime(), ModDirectoryClassLoader.contextHook(state.runtime()));
-		List<EntrypointRunner.Failure> preLaunch = runner.run("preLaunch", PreLaunchEntrypoint.class, PreLaunchEntrypoint::onPreLaunch);
-		report(state, preLaunch, "pre-launch");
+		// The pre-launch entrypoints ran as Forge made the last Fabric mod's container; if it made none, they run here.
+		PreLaunch.Result preLaunch = PreLaunch.run(state);
 		modBus.addListener(EventPriority.HIGHEST, false, RegisterEvent.class, event -> {
 			if (initialized) return;
 			if (event.getRegistryKey().equals(ForgeRegistries.Keys.ATTRIBUTES)) {
 				attributesRegistered = true;
 			} else if (attributesRegistered) {
 				initialized = true;
-				initialize(state, runner, event.getForgeRegistry(), preLaunch, warning);
+				initialize(state, preLaunch.runner(), event.getForgeRegistry(), preLaunch.failures(), warning);
 			}
 		});
 	}
@@ -172,7 +169,7 @@ public final class FabricatedMod {
 		if (!more.isEmpty()) MainEntrypoints.markFailed();
 	}
 
-	private static void report(FabricatedState state, List<EntrypointRunner.Failure> failures, String phase) {
+	static void report(FabricatedState state, List<EntrypointRunner.Failure> failures, String phase) {
 		if (!failures.isEmpty()) MainEntrypoints.markFailed();
 		for (EntrypointRunner.Failure failure : failures) LOGGER.error("Fabric entrypoint failed: {}", failure.describe(), failure.error());
 		LOGGER.info("Fabricated ran the Fabric {} entrypoints of {} mod(s) on Forge ({} failed)", phase, state.mods().size(), failures.size());

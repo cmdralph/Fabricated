@@ -26,7 +26,8 @@ import net.minecraftforge.event.AttachCapabilitiesEvent;
  * module's block break events
  * ({@link ForgeBlockBreakTest}), the entity events module's sleep ({@link ForgeSleepTest}) and damage
  * ({@link ForgeDamageTest}) events, the resource conditions module's load conditions in data files and registry entries
- * ({@link ForgeConditionsTest}), a Fabric mod's stable registry entries ({@link ForgePackTest}), ingredients on the
+ * ({@link ForgeConditionsTest}) and its conditions in Forge's {@code forge:condition}
+ * ({@link ForgeRecipeConditionTest}), a Fabric mod's stable registry entries ({@link ForgePackTest}), ingredients on the
  * network ({@link ForgeIngredientCodecTest}), the registry sync module's aliases ({@link ForgeRegistryAliasTest}) and
  * entry added events ({@link ForgeRegistryEntryAddedTest}), a Fabric mod's accessor of a mob bucket's entity type
  * ({@link ForgeMobBucketTest}), and on a client the colour providers ({@link ForgeColorTest}) and the key mapping
@@ -67,6 +68,7 @@ public final class ForgeTestMod implements ModInitializer {
 		ForgeLootProviderTest.check();
 		run("default attribute check", "fabric-object-builder-api-v1", ForgeAttributeTest::check);
 		run("load conditions check", "fabric-resource-conditions-api-v1", () -> ForgeConditionsTest.check(server));
+		run("recipe condition check", "fabric-resource-conditions-api-v1", () -> ForgeRecipeConditionTest.check(server));
 		run("mod pack data check", null, () -> ForgePackTest.check(server));
 		run("ingredient check", null, () -> ForgeIngredientCodecTest.check(server));
 		run("command check", "fabric-command-api-v2", () -> ForgeCommandTest.check(server));

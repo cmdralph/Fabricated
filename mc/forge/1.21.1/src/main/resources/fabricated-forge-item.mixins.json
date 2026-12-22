@@ -6,5 +6,8 @@
   "mixins": ["ItemForgeHooksMixin", "ItemEnchantingHookMixin", "ItemRecipeRemainderMixin", "ItemBuiltComponentsMixin"],
   "injectors": {
     "defaultRequire": 1
+  },
+  "overwrites": {
+    "requireAnnotations": true
   }
 }

@@ -4,8 +4,11 @@
   "package": "io.github.cmdralph.fabricated.forge.mixin",
   "plugin": "io.github.cmdralph.fabricated.forge.FabricatedMixinPlugin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["DefaultAttributeCopyMixin", "FluidTypeMixin", "MappedRegistryPendingHoldersMixin", "NamespacedWrapperPendingHoldersMixin", "NamespacedWrapperEarlyWriteMixin", "ForgeHooksChatDecoratorMixin", "NamespacedWrapperAliasMixin", "NamespacedWrapperEntryAddedMixin", "ForgeRegistryEntryAddedMixin", "ForgeRegistryRekeyMixin", "BuiltInRegistriesFreezeMixin", "BuiltinRegistryBuilderInvoker", "BuiltInRegistriesBuilderAccessor", "MappedRegistryFrozenAccessor", "GameDataFreezeMixin", "TagFileRemoveMixin", "IngredientNetworkCodecMixin", "ForgePayloadEncodeMixin", "ResourcePackLoaderKnownPackMixin", "MobBucketItemBridgeMixin", "PlayerListViewMixin", "PoiTypesMixin", "PackRepositorySourcesMixin", "PackOverlaysMixin", "BiomeWeatherWriteMixin", "BiomeClimateAccessor", "ModifiableBiomeInfoAccessor", "IngredientJsonCodecMixin"],
+  "mixins": ["DefaultAttributeCopyMixin", "FluidTypeMixin", "MappedRegistryEarlyWriteMixin", "MappedRegistryPendingHoldersMixin", "NamespacedWrapperPendingHoldersMixin", "NamespacedWrapperEarlyWriteMixin", "ForgeHooksChatDecoratorMixin", "NamespacedWrapperAliasMixin", "NamespacedWrapperEntryAddedMixin", "ForgeRegistryEntryAddedMixin", "ForgeRegistryRekeyMixin", "BuiltInRegistriesFreezeMixin", "BuiltinRegistryBuilderInvoker", "BuiltInRegistriesBuilderAccessor", "MappedRegistryFrozenAccessor", "GameDataFreezeMixin", "TagFileRemoveMixin", "IngredientNetworkCodecMixin", "ForgePayloadEncodeMixin", "ResourcePackLoaderKnownPackMixin", "MobBucketItemBridgeMixin", "PlayerListViewMixin", "PoiTypesMixin", "PackRepositorySourcesMixin", "PackOverlaysMixin", "BiomeWeatherWriteMixin", "BiomeClimateAccessor", "ModifiableBiomeInfoAccessor", "IngredientJsonCodecMixin"],
   "injectors": {
     "defaultRequire": 1
+  },
+  "overwrites": {
+    "requireAnnotations": true
   }
 }

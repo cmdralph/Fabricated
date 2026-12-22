@@ -70,8 +70,10 @@ client run has checked.
 
 Notes:
 
-1. `preLaunch` runs right before `main`, not before the game's classes load as on Fabric: running it earlier would load
-   mods' classes before the platform builds their containers. Mods doing class loader work there are unsupported.
+1. `preLaunch` doesn't run before the game's classes load as on Fabric: running it that early would load mods' classes
+   before the platform builds their containers. NeoForge runs it right before `main`; Forge runs it as it makes the last
+   Fabric mod's container, before it constructs any mod, its own mod list not filled yet. Mods doing class loader work
+   there are unsupported.
 2. Fabric's game tests (`fabric-gametest-api-v1`, `client-gametest`) are development tools and aren't loaded. Data
    generation's classes load, and it generates nothing unless `fabric-api.datagen` is set. A module's hooks that the
    platform's code can't take are left out and named in the report (*Mixins NeoForge's code can't take* below, and
@@ -103,7 +105,7 @@ Notes:
 14. Sodium and Iris have no Forge builds for these versions.
 15. CI runs two corpora of popular Fabric mods, the main one and an advanced one of mods with deep hooks, on a server
     and a client of every version, as informational runs (`ci/runs.tsv`). On NeoForge every corpus server starts, and
-    every client reaches its world but where a mod's own behaviour holds it (CORPUS-66). On 26.4 the main corpus's
+    every client reaches its world (Origins' screen, which waits for a choice, is closed for it, CORPUS-66). On 26.4 the main corpus's
     stopped on Traveler's Backpack in CI's runs of 2026-12-17; it is fixed (CFG-5). On Forge the stops the
     advanced corpus found are fixed, some checked on local runs only (`roadmap.md`, *Unverified*), and one mod, Wover
     Story, fails on Forge 66 (REG-13, a known limit); what the runs still show is in `roadmap.md`'s *Compatibility
@@ -144,8 +146,8 @@ Notes:
     drew the HUD, its access widener's entries for the game's unobfuscated rendering classes left out: they now apply,
     UNVERIFIED in game (CORPUS-130).
     The advanced corpus server makes its world with BCLib 2.1, BetterNether and BetterEnd (CORPUS-128), Better Combat's
-    main entrypoint failing beside First-person Model, as on Fabric (CORPUS-120); the advanced client's integrated
-    server makes its world, and the client is disconnected as it joins it (CORPUS-131). What failed Wilder Wild,
+    main entrypoint failing beside First-person Model, as on Fabric (CORPUS-120); the advanced client
+    joins its world and leaves it (CORPUS-131). What failed Wilder Wild,
     BetterNether, BetterEnd, Friends and Foes, TerraBlender, Better Mineshafts and seven mods' client entrypoints there
     is fixed (CORPUS-117 to CORPUS-119, CORPUS-123, CORPUS-125 to CORPUS-128). The known limits and the open ones are
     under *Unsupported on Forge*.
@@ -1384,8 +1386,9 @@ Fabricated reports itself as Fabric Loader 0.20.1, whose public API is 0.19.5's,
 Kotlin's), mod containers and metadata, versions and predicates, the object share, and the mapping resolver
 (intermediary to Mojang names on 1.21.11). As on Fabric, every declared language adapter is created before any Fabric
 mod's mixin plugin loads (some mods declare one only to run code that early). `preLaunch` entrypoints run later than
-on Fabric: first of the entrypoints, right before `main`, where NeoForge has built the mods' containers (Fabric runs
-them before the game's classes load). That stays so for the beta: Sodium's driver checks there would come
+on Fabric, which runs them before the game's classes load: on NeoForge first of the entrypoints, right before `main`,
+where it has built the mods' containers; on Forge as it makes the last Fabric mod's container, before it constructs any
+mod, on the thread that starts mod loading (ENTRY-5), its mod list not filled yet. That stays so for the beta: Sodium's driver checks there would come
 after NeoForge's early window made its GL context either way.
 
 Every mod has a root path, as on Fabric (mods take the first without checking): Minecraft's is the game's file, Java's
@@ -2996,7 +2999,7 @@ Modrinth in CI (never redistributed):
   systems, camera, sound, replays, server tools), on a server and a client of its own, so that one stopping the game
   can't hide the main corpus's results. Informational, as the main corpus is.
 - **On v0.6.0-beta's release head** every corpus server starts, and every corpus client but 1.21.1's advanced one
-  reaches its world: that one stays on Origins' screen (CORPUS-66). A client with Xaero's World Map can also hang as
+  reaches its world: that one stayed on Origins' screen, which CI now closes (CORPUS-66). A client with Xaero's World Map can also hang as
   mc-runtime-test stops it (CORPUS-48: in the v0.6.0-beta.3 release's run, 43969894764, the corpus clients of
   NeoForge 21.1, 26.1.2 and 26.3 and Forge 52, 64 and 65). Both are the mods' own.
 - **Sodium and Iris for NeoForge** with Fabric API and the renderer test mod: gated on 26.x, with and without CI's

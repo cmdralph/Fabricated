@@ -69,6 +69,20 @@ if (project.namespace == 'INTERMEDIARY') {
 testmodDescriptor.testmod << [entrypoints: [main: ['io.github.cmdralph.fabricated.forgetest.ForgeTestMod'],
         client: ['io.github.cmdralph.fabricated.forgetest.ForgeTestClient']], mixins: ['fabricated-forge-testmod.mixins.json'],
         jars: [[file: 'META-INF/jars/fabricated-forge-nested.jar']]]
+// ENTRY-5: where its pre-launch entrypoint runs, checked by every Forge line alike.
+testmodDescriptor.testmod << [entrypoints: [preLaunch: ['io.github.cmdralph.fabricated.forgetest.ForgePreLaunchTest']]]
+// Its class that throws from pre-launch is a mod of its own, which only a run naming it takes (ci/runs.tsv's
+// testmod:prelaunch).
+tasks.withType(Jar).matching { it.name == 'testmodJar' }.configureEach { exclude 'io/github/cmdralph/fabricated/forgetest/prelaunch/**' }
+def preLaunchTestmodJar = tasks.register('testmodPreLaunchJar', Jar) {
+    archiveFileName = 'fabricated-testmod-prelaunch.jar'
+    destinationDirectory = layout.buildDirectory.dir('testmods')
+    from(sourceSets.testmod.output.classesDirs) { include 'io/github/cmdralph/fabricated/forgetest/prelaunch/**' }
+    from(rootProject.file('mc/forge-shared/src/testmodprelaunch/resources'))
+    dependsOn tasks.named('compileTestmodJava')
+}
+// mc.gradle registers testmods after it applies this script.
+tasks.matching { it.name == 'testmods' }.configureEach { dependsOn preLaunchTestmodJar }
 // sharedSources holds GStrings, which no String equals.
 def sharedSourcePaths = sharedSources*.toString()
 // Forge's half of the renderer test mod, where the version has one (Forge 61 to 67, not Forge 52).
@@ -88,6 +102,34 @@ expandProps.forge_version_range = project.forge_version_range
 tasks.named('processResources', ProcessResources) {
     filesMatching('META-INF/mods.toml') { expand(expandProps) }
 }
+
+// --- A Fabric mod that depends on nothing but the game, writing to the registries before Forge opens them -----------
+// ci/runs.tsv's testmod:early, in the run with Fabric API (server) and the one without (server-no-fabric-api): a
+// server's registries are frozen at its pre-launch entrypoint either way. A jar of its own, as it must load without
+// Fabric API; only the runs naming it add it (ci/forge-shared/platform.sh's server_testmods leaves it out).
+sourceSets {
+    testmodearly {
+        sharedSources.each {
+            java.srcDir rootProject.file("$it/src/testmodearly/java")
+            resources.srcDir rootProject.file("$it/src/testmodearly/resources")
+        }
+    }
+}
+gameDependencies(sourceSets.testmodearly)
+dependencies {
+    testmodearlyCompileOnly project(':fabric-loader-api')
+}
+tasks.named('processTestmodearlyResources', ProcessResources) {
+    inputs.properties(expandProps)
+    filesMatching('fabric.mod.json') { expand(expandProps) }
+}
+def earlyTestmodJar = tasks.register('testmodEarlyJar', Jar) {
+    archiveFileName = 'fabricated-testmod-early.jar'
+    destinationDirectory = layout.buildDirectory.dir('testmods')
+    from sourceSets.testmodearly.output
+}
+// mc.gradle registers testmods after it applies this script.
+tasks.matching { it.name == 'testmods' }.configureEach { dependsOn earlyTestmodJar }
 
 // --- MixinExtras for Fabric mods: nested in the in-game mod (mc/forge-mixinextras.gradle) --------------------------
 apply from: rootProject.file('mc/forge-mixinextras.gradle')
