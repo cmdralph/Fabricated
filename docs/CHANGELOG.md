@@ -17,6 +17,8 @@ What changed, and how it was verified, newest first. What is open and what comes
   game method stops the launch. Forge 43's and 47's own configs are still to do.
 - **HANG-2** closed: Minecraft 1.21.1's own fault, gone by 1.21.11. A stopping server can wait for itself to unload a chunk
   that was called back; the three hangs seen in CI were all on 1.21.1.
+- **HUD-9** leaves the open findings for the roadmap's *Not in this pass*: hooks of Apoli and Puzzles Lib in the health
+  drawing NeoForge split up stay a known limit the report names. The repair tried could move a hook without what it needs.
 - **CI**: Forge's fast matrix starts a server without Fabric API, and a small test mod writes to registries from pre-launch.
 
 ## 2026-12-21: PolyPlus 2.7.11 joins a world on NeoForge, channels announced after the join (NET-18, NET-19, NET-20)
