@@ -15,7 +15,7 @@ Path shorthands: `N/` = `io/github/cmdralph/fabricated/neoforge/`, `n.m.` = `net
 Fabricated-owned (shipped in `game-mod.jar`, registered in `mc/neoforge/common/src/main/resources/META-INF/neoforge.mods.toml`;
 a version's own configs come in through `version_mixin_configs` in its `gradle.properties`: every version's
 `fabricated-biome.mixins.json`, on 1.21.1 also `fabricated-entity-events`, `fabricated-object-builder` and
-`fabricated-particles`, from 1.21.11 `fabricated-resource-loader`, and on 26.4 also `fabricated-block-fluid`). Each version takes a config from its own folder, else from the shared folder its
+`fabricated-particles`, from 1.21.11 `fabricated-resource-loader`, on 26.2 and 26.3 also `fabricated-screen-effect`, and on 26.4 also `fabricated-block-fluid`). Each version takes a config from its own folder, else from the shared folder its
 `shared_sources` lists that has it (26.4 has its own `fabricated.mixins.json`, `fabricated-biome`, `fabricated-content-registries`, `fabricated-transfer`
 and `fabricated-block-fluid`; the `fabricated.mixins.json` and `fabricated-transfer` of 26.1.2, 26.2 and 26.3 are `common26to263`'s):
 
@@ -51,13 +51,15 @@ and `fabricated-block-fluid`; the `fabricated.mixins.json` and `fabricated-trans
 | `mc/neoforge/1.21.1/src/main/resources/fabricated-renderer.mixins.json` | `io.github.cmdralph.fabricated.neoforge.rendering.mixin` | 1.21.1, only with `fabric_renderer_api_v1` (FML `requiredMods`) | client 8 | 1 | true | none |
 | `mc/neoforge/1.21.11/src/main/resources/fabricated-renderer.mixins.json` | same | 1.21.11, only with `fabric_renderer_api_v1` (FML `requiredMods`) | client 5 | 1 | true | none |
 | `mc/neoforge/common26/src/main/resources/fabricated-renderer.mixins.json` | same | 26.1.2, 26.2, 26.3, 26.4, only with `fabric_renderer_api_v1` (FML `requiredMods`) | client 4 | 1 | true | none |
+| `mc/neoforge/26.2/src/main/resources/fabricated-screen-effect.mixins.json` | `io.github.cmdralph.fabricated.neoforge.screeneffect.mixin` | 26.2 | client 1 | 1 | true | none |
+| `mc/neoforge/26.3/src/main/resources/fabricated-screen-effect.mixins.json` | same | 26.3 | client 1 | 1 | true | none |
 | `mc/neoforge/1.21.1/src/main/resources/fabricated-transfer.mixins.json` | `net.fabricmc.fabric.mixin.transfer` | 1.21.1 | mixins 14 | 1 | true | none |
 | `mc/neoforge/1.21.11/src/main/resources/fabricated-transfer.mixins.json` | same | 1.21.11 | mixins 16 | 1 | true | none |
 | `mc/neoforge/common26to263/src/main/resources/fabricated-transfer.mixins.json` | same | 26.1.2, 26.2, 26.3 | mixins 17 | 1 | true | none |
 | `mc/neoforge/26.4/src/main/resources/fabricated-transfer.mixins.json` | same | 26.4 | mixins 19 (`mixinextras.minVersion 0.5.0`) | 1 | true | none |
 
 All have `"required": true`, `compatibilityLevel JAVA_21`, no `minVersion`, no config-level `priority`, no `refmap`, no `server` section.
-Mixin classes per version (entries of all that version's configs, `mixins` and `client`, counted 2026-12-14): 1.21.1 = 146, 1.21.11 = 155, 26.1.2 = 178, 26.2 = 177, 26.3 = 166, 26.4 = 171. The orphan check
+Mixin classes per version (entries of all that version's configs, `mixins` and `client`, counted 2026-12-21): 1.21.1 = 146, 1.21.11 = 155, 26.1.2 = 178, 26.2 = 178, 26.3 = 167, 26.4 = 171. The orphan check
 (every listed class resolves to exactly one file for each version, and no `@Mixin` class is compiled into a version
 without being listed) was last run on 2026-12-13: every listed class resolves to one file, and 1.21.1 compiles one
 `mc/neoforge/common` mixin that none of its configs lists, `content.registry.WorkAtComposterAccessor` (it lists its own
@@ -743,6 +745,14 @@ Versions: 26.2 · package `net.fabricmc.fabric.mixin.content.registry` · requir
 | mixins | FabricatedComposterBlockMixin | common26early (26.1.2,26.2) | n.m.world.level.block.ComposterBlock | @ModifyReturnValue → fabricated$tableChance | "getValue(L…/ItemStack;)F" | RETURN | — | default |
 | mixins | FabricatedDataMapHooksMixin | common26early (26.1.2,26.2) | neo.common.DataMapHooks | @WrapOperation → fabricated$fuelEvents | "populateFuelValues" | INVOKE `L…/FuelValues$Builder;build()L…/FuelValues;`  sugar:@Local(argsOnly = true),@Local(argsOnly = true) | — | default |
 
+### `mc/neoforge/26.2/src/main/resources/fabricated-screen-effect.mixins.json`
+
+Versions: 26.2 · package `io.github.cmdralph.fabricated.neoforge.screeneffect.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true · registered through `version_mixin_configs` in `mc/neoforge/26.2/gradle.properties`; names no type of Fabric's renderer API, and stands down with `fabric-renderer-api-v1` (`mixin-modules.json`)
+
+| Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
+|---|---|---|---|---|---|---|---|---|
+| client | ScreenEffectParticleMixin | 26.2 (26.2) | n.m.client.renderer.ScreenEffectRenderer | @WrapOperation → fabricated$levelAwareMaterial | "submit" | INVOKE `L…/BlockStateModelSet;getParticleMaterial(L…/BlockState;)L…/Material$Baked;`  sugar:@Local | — | require=0 |
+
 ### `mc/neoforge/26.3/src/main/resources/fabricated-biome.mixins.json`
 
 Versions: 26.3 · package `net.fabricmc.fabric.mixin.biome` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true · registered through `version_mixin_configs` in `mc/neoforge/26.3/gradle.properties`; `neoforge.mods.toml` describes it as fabric-biome-api-v1's biome source mixins, unchanged from upstream
@@ -798,6 +808,14 @@ Versions: 26.3 · package `net.fabricmc.fabric.mixin.content.registry` · requir
 | mixins | FabricatedDataMapHooksMixin | common263 (26.3,26.4) | neo.common.DataMapHooks | @ModifyReturnValue → fabricated$previousStage | "getPreviousOxidizedStage" | RETURN | — | default |
 | mixins | FabricatedDataMapHooksMixin | common263 (26.3,26.4) | neo.common.DataMapHooks | @ModifyReturnValue → fabricated$waxed | "getBlockWaxed" | RETURN | — | default |
 | mixins | FabricatedDataMapHooksMixin | common263 (26.3,26.4) | neo.common.DataMapHooks | @ModifyReturnValue → fabricated$unwaxed | "getBlockUnwaxed" | RETURN | — | default |
+
+### `mc/neoforge/26.3/src/main/resources/fabricated-screen-effect.mixins.json`
+
+Versions: 26.3 · package `io.github.cmdralph.fabricated.neoforge.screeneffect.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true · registered through `version_mixin_configs` in `mc/neoforge/26.3/gradle.properties`; names no type of Fabric's renderer API, and stands down with `fabric-renderer-api-v1` (`mixin-modules.json`)
+
+| Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
+|---|---|---|---|---|---|---|---|---|
+| client | ScreenEffectParticleMixin | 26.3 (26.3) | n.m.client.renderer.extract.LevelExtractor | @WrapOperation → fabricated$levelAwareMaterial | "extractPlayerState" | INVOKE `L…/BlockStateModelSet;getParticleMaterial(L…/BlockState;)L…/Material$Baked;`  sugar:@Local | — | require=0 |
 
 ### `mc/neoforge/26.4/src/main/resources/fabricated-biome.mixins.json`
 

@@ -93,6 +93,16 @@ CI's run with Forgified Fabric API found two faults in the entry below before it
   the fixes `chat-decorator` failed on both Forge versions and `early-content` on 1.20.1; with FLUID-7's mixin taken out,
   `fluid-types` fails there too. Not run: clients, 1.19.2's chat preview.
 
+## 2026-12-21: a Fabric model's sprite in the view from inside its block, on NeoForge 26.2 and 26.3 (PART-5)
+
+- **PART-5** (P3), fixed on NeoForge 26.2 and 26.3: the view from inside a Fabric block model shows the model's level-aware
+  particle sprite. NeoForge asked the model with an empty level there. 26.1.2 and 26.4 ask with the level themselves, so
+  26.1.2 never had the fault, though the finding named it.
+- **Checked** in CI by `frapi-screen-effect-sprite`, new on NeoForge 26.1.2 to 26.4, which looks at the level and the position the
+  model is asked with. The four versions build, and the 26.1.2 and 26.3 servers pass (local run, 2026-12-21). Beside
+  Forgified Fabric API on 26.2, whose renderer module leaves NeoForge's empty level, the check is skipped (release dry run
+  50931202289).
+
 ## 2026-12-21: chat decorators on Forge 52 to 67 (CHAT-1)
 
 - **CHAT-1** (P2), fixed on Forge 52 to 67 as on NeoForge: Fabric API's `ServerMessageDecoratorEvent` runs for ordinary
