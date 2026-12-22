@@ -3,15 +3,20 @@
 What changed, and how it was verified, newest first. What is open and what comes next is in
 [`roadmap.md`](roadmap.md); this file is the history.
 
-## 2026-12-21: a Fabric model's sprite in the view from inside its block, on NeoForge 26.2 and 26.3 (PART-5)
+## 2026-12-21: CI's clients get all their JVM options, corpus clients close a waiting screen, a hung client is looked at from outside (CORPUS-66, HANG-1)
 
-- **PART-5** (P3), fixed on NeoForge 26.2 and 26.3: the view from inside a Fabric block model shows the model's level-aware
-  particle sprite. NeoForge asked the model with an empty level there. 26.1.2 and 26.4 ask with the level themselves, so
-  26.1.2 never had the fault, though the finding named it.
-- **Checked** in CI by `frapi-screen-effect-sprite`, new on NeoForge 26.1.2 to 26.4, which looks at the level and the position the
-  model is asked with. The four versions build, and the 26.1.2 and 26.3 servers pass (local run, 2026-12-21). Beside
-  Forgified Fabric API on 26.2, whose renderer module leaves NeoForge's empty level, the check is skipped (release dry run
-  50931202289).
+- **The game got only the first of its JVM options** on every client run: HeadlessMC joins its arguments with spaces and
+  splits the result itself. So mc-runtime-test ran its game tests, its default, where CI had turned them off, and
+  CORPUS-131's debug level never arrived. The options now carry their own quotes (`client_jvm_args`).
+- **CORPUS-66:** the corpus clients close a screen that waits for the player's choice (Origins') and name it in a
+  warning, so the run finishes and says what loaded.
+- **HANG-1**, diagnosis only: when a client's JVM answers no SIGQUIT, the harness reads its threads from `/proc` and with
+  `jhsdb jstack`, and says when no Java process but the launcher's is left. The threads that launch the game are shown
+  too.
+- `SMOKE_JVM_ARGS`, which no run needs, is gone.
+- **Verified:** CI's script tests; read in HeadlessMC 2.10.0's and mc-runtime-test 4.5.2's source that the options arrive
+  and that each game version's build then logs the "Successfully finished." the harness waits for. No client has run
+  with it yet, and `jhsdb` has not yet met a game that hangs.
 
 ## 2026-12-21: chat and early blocks beside Forgified Fabric API on Forge 1.20.1 (CHAT-1, REG-15)
 
@@ -44,6 +49,16 @@ CI's run with Forgified Fabric API found two faults in the entry below before it
   and `server-fapi`, whose Fabric API the decorator needs, on NeoForge 1.21.1 and 26.4, with no check failing. Without
   the fixes `chat-decorator` failed on both Forge versions and `early-content` on 1.20.1; with FLUID-7's mixin taken out,
   `fluid-types` fails there too. Not run: clients, 1.19.2's chat preview.
+
+## 2026-12-21: a Fabric model's sprite in the view from inside its block, on NeoForge 26.2 and 26.3 (PART-5)
+
+- **PART-5** (P3), fixed on NeoForge 26.2 and 26.3: the view from inside a Fabric block model shows the model's level-aware
+  particle sprite. NeoForge asked the model with an empty level there. 26.1.2 and 26.4 ask with the level themselves, so
+  26.1.2 never had the fault, though the finding named it.
+- **Checked** in CI by `frapi-screen-effect-sprite`, new on NeoForge 26.1.2 to 26.4, which looks at the level and the position the
+  model is asked with. The four versions build, and the 26.1.2 and 26.3 servers pass (local run, 2026-12-21). Beside
+  Forgified Fabric API on 26.2, whose renderer module leaves NeoForge's empty level, the check is skipped (release dry run
+  50931202289).
 
 ## 2026-12-21: chat decorators on Forge 52 to 67 (CHAT-1)
 
