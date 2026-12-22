@@ -1,5 +1,6 @@
 package io.github.cmdralph.fabricated.loader;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -15,9 +16,9 @@ import net.minecraftforge.fml.loading.FMLPaths;
  */
 public final class ForgeLoaderHooks {
 	private static volatile List<String> notLoaded = List.of();
-	/** Where a warning for the player goes: Forge's loading warnings once the in-game mod set it, the log only until then. */
-	private static volatile Consumer<String> warnings = text -> {
-	};
+	/** Where a warning for the player goes: Forge's loading warnings once the in-game mod set it, held until then. */
+	private static Consumer<String> warnings;
+	private static final List<String> held = new ArrayList<>();
 
 	private ForgeLoaderHooks() {
 	}
@@ -36,10 +37,18 @@ public final class ForgeLoaderHooks {
 
 	/**
 	 * Set by the in-game mod as it is constructed: shows a text in Forge's loading warnings, which discovery's service layer
-	 * can't reach. A warning before then (none is known) is only in the log, which {@link ProposedJars} writes either way.
+	 * can't reach, and those raised before then, by pre-launch entrypoints (ENTRY-5: Essential's download).
 	 */
-	public static void warnings(Consumer<String> sink) {
+	public static synchronized void warnings(Consumer<String> sink) {
 		warnings = sink;
+		held.forEach(sink);
+		held.clear();
+	}
+
+	/** Shows a text where warnings go, or holds it until the in-game mod says where. */
+	static synchronized void warn(String text) {
+		if (warnings == null) held.add(text);
+		else warnings.accept(text);
 	}
 
 	/**
@@ -54,7 +63,7 @@ public final class ForgeLoaderHooks {
 		loader.ifPresent(found -> {
 			state.fabricContainer(modId).ifPresent(container -> state.runtime().setClassLoader(container, found));
 			// A Fabric mod's jar proposed for the class path (Essential's download) loads from the next launch, the player told so.
-			ProposedJars.install(found, gameFallback(found), FMLPaths.GAMEDIR.get(), text -> warnings.accept(text));
+			ProposedJars.install(found, gameFallback(found), FMLPaths.GAMEDIR.get(), ForgeLoaderHooks::warn);
 		});
 		return loader;
 	}

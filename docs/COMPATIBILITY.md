@@ -70,8 +70,10 @@ client run has checked.
 
 Notes:
 
-1. `preLaunch` runs right before `main`, not before the game's classes load as on Fabric: running it earlier would load
-   mods' classes before the platform builds their containers. Mods doing class loader work there are unsupported.
+1. `preLaunch` doesn't run before the game's classes load as on Fabric: running it that early would load mods' classes
+   before the platform builds their containers. NeoForge runs it right before `main`; Forge runs it as it makes the last
+   Fabric mod's container, before it constructs any mod, its own mod list not filled yet. Mods doing class loader work
+   there are unsupported.
 2. Fabric's game tests (`fabric-gametest-api-v1`, `client-gametest`) are development tools and aren't loaded. Data
    generation's classes load, and it generates nothing unless `fabric-api.datagen` is set. A module's hooks that the
    platform's code can't take are left out and named in the report (*Mixins NeoForge's code can't take* below, and
@@ -1384,8 +1386,9 @@ Fabricated reports itself as Fabric Loader 0.20.1, whose public API is 0.19.5's,
 Kotlin's), mod containers and metadata, versions and predicates, the object share, and the mapping resolver
 (intermediary to Mojang names on 1.21.11). As on Fabric, every declared language adapter is created before any Fabric
 mod's mixin plugin loads (some mods declare one only to run code that early). `preLaunch` entrypoints run later than
-on Fabric: first of the entrypoints, right before `main`, where NeoForge has built the mods' containers (Fabric runs
-them before the game's classes load). That stays so for the beta: Sodium's driver checks there would come
+on Fabric, which runs them before the game's classes load: on NeoForge first of the entrypoints, right before `main`,
+where it has built the mods' containers; on Forge as it makes the last Fabric mod's container, before it constructs any
+mod, on the thread that starts mod loading (ENTRY-5), its mod list not filled yet. That stays so for the beta: Sodium's driver checks there would come
 after NeoForge's early window made its GL context either way.
 
 Every mod has a root path, as on Fabric (mods take the first without checking): Minecraft's is the game's file, Java's

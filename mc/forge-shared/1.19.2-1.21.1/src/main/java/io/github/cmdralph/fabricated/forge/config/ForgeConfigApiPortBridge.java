@@ -18,6 +18,7 @@ import com.electronwill.nightconfig.core.io.ParsingException;
 import com.electronwill.nightconfig.toml.TomlFormat;
 
 import io.github.cmdralph.fabricated.core.metadata.ModIds;
+import io.github.cmdralph.fabricated.forge.FabricModContainer;
 import net.minecraftforge.fml.ModContainer;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.config.ConfigTracker;
@@ -57,7 +58,9 @@ public final class ForgeConfigApiPortBridge {
 	/** @throws IllegalArgumentException when no mod has the id, as with the port */
 	public static ModConfig register(String modId, ModConfig.Type type, IConfigSpec<?> spec, String fileName) {
 		Objects.requireNonNull(modId, "mod id is null");
-		ModContainer container = ModList.get().getModContainerById(ModIds.toNeoForgeId(modId))
+		String forgeId = ModIds.toNeoForgeId(modId);
+		// A Fabric mod's container is found before Forge's list has it, for a config registered from pre-launch (ENTRY-5).
+		ModContainer container = FabricModContainer.made(forgeId).or(() -> ModList.get().getModContainerById(forgeId))
 				.orElseThrow(() -> new IllegalArgumentException("No mod with mod id " + modId));
 		// As Forge's ModLoadingContext.registerConfig: the config tracked (a file name taken twice throws, as with the
 		// port), and the container's.

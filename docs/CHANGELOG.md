@@ -3,6 +3,15 @@
 What changed, and how it was verified, newest first. What is open and what comes next is in
 [`roadmap.md`](roadmap.md); this file is the history.
 
+## 2026-12-22: Forge runs pre-launch entrypoints before it constructs any mod (ENTRY-5)
+
+- **ENTRY-5** (P0), fixed on Forge 43 to 67: a Fabric mod whose pre-launch entrypoint works through Mixin, as Essential's
+  loader does, could now and then stop the game as it started ("Attempted to pop prepare.pre.attach.methods.plugin but
+  the stack is empty", seen once, on a Forge 52 client). Those entrypoints ran beside other mods' construction; they now
+  run as Forge makes the last Fabric mod's container, before it constructs any mod. Forge's mod list isn't filled yet
+  then; a Fabric mod can still register its config through Forge Config API Port there. Verified on servers of all eight
+  Forge versions; the race was not reproduced, and no client has run with the fix.
+
 ## 2026-12-22: early writes and Fabric conditions on Forge 52 to 67 (REG-15, REG-16, CI-8, MIX-3)
 
 - **REG-15** (P0), fixed on Forge 52 to 67: a Fabric mod that built a block or an item before Forge's registration, such as
