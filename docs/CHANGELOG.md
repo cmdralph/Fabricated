@@ -20,7 +20,7 @@ What changed, and how it was verified, newest first. What is open and what comes
 - **HUD-9** leaves the open findings for the roadmap's *Not in this pass*: hooks of Apoli and Puzzles Lib in the health
   drawing NeoForge split up stay a known limit the report names. The repair tried could move a hook without what it needs.
 - **CORPUS-131** and **CORPUS-66** confirmed by release dry run 50931202289: the advanced corpus's client joins and leaves its
-  world on Forge 1.19.2, and Origins' screen no longer holds it on 1.21.1. **CORPUS-133** opened: on Forge 1.19.2 that client's
+  world on Forge 1.19.2, and Origins' screen no longer holds it on 1.21.1. **CORPUS-133** opened: on Forge 1.19.2 and 1.20.1 that client's
   clicks and key presses on a screen asked none of Fabric API's events.
 - **CI**: Forge's fast matrix starts a server without Fabric API, and a small test mod writes to registries from pre-launch.
 
