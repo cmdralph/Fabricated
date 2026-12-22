@@ -42,6 +42,8 @@ install_client() {
 # (Not mc-runtime-test's stand-in, which only a client runs, smoke-lib.sh's install_runtime_test.)
 server_testmods() {
 	cp "$testmods_dir"/fabricated-*.jar "$1/"
+	# Not the mod that needs no Fabric API, which only the runs naming it add (ci/runs.tsv's testmod:early).
+	rm -f "$1/fabricated-testmod-early.jar"
 	mkdir -p unmet
 	echo '{"schemaVersion": 1, "id": "fabricated_forge_unmet", "version": "1.0.0", "depends": {"fabricated_forge_missing": "*"}}' > unmet/fabric.mod.json
 	jar --create --file "$1/fabricated-forge-unmet.jar" -C unmet fabric.mod.json
