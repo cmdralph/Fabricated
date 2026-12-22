@@ -1,6 +1,7 @@
 package io.github.cmdralph.fabricated.core.mixin;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -170,6 +171,17 @@ class InterfaceInjectsTest {
 						private static int ambiguous(int x) { return x; }
 						@ModifyArg(method = "repeat", at = @At(value = "INVOKE", target = "Ljava/lang/String;repeat(I)Ljava/lang/String;"))
 						private static int withTarget(int n, String s) { return n; }
+					}
+					""",
+			"test/mixin/twin/ArgMixin.java", """
+					package test.mixin.twin;
+					import org.spongepowered.asm.mixin.Mixin;
+					import org.spongepowered.asm.mixin.injection.*;
+					import test.Box;
+					@Mixin(Box.class)
+					public interface ArgMixin {
+						@ModifyArg(method = "repeat", at = @At(value = "INVOKE", target = "Ljava/lang/String;repeat(I)Ljava/lang/String;"))
+						private static int twice(int n) { return n + 1; }
 					}
 					""",
 			"test/mixin/ChainMixin.java", """
@@ -343,7 +355,7 @@ class InterfaceInjectsTest {
 		assertEquals(Map.of("never", "it finds no RETURN in none()[I in test.Copper",
 				"invoked", "it finds no INVOKE Ljava/lang/String;length()I in name(Ljava/lang/String;)Ljava/lang/String; in test.Copper",
 				"wrongInfo", "its handler doesn't take the callback info twice(I)I in test.Copper gives"), refused);
-		MethodNode quiet = method(mixin, "fabricated$CopperMixin$quiet");
+		MethodNode quiet = method(mixin, "fabricated$test_mixin_CopperMixin$quiet");
 		assertEquals(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC, quiet.access, "what Mixin 0.8.5 merges from an interface mixin");
 		assertNull(Annotations.find(quiet.visibleAnnotations, MixinNames.INJECT), "no injector Mixin 0.8.5 reads, which it refuses in an interface mixin");
 		assertNotNull(Annotations.find(quiet.invisibleAnnotations, MixinNames.INJECT), "the injector, which pre-flight checks and Fabricated applies");
@@ -352,9 +364,9 @@ class InterfaceInjectsTest {
 		List<String> warnings = new ArrayList<>();
 		assertEquals(5, InterfaceInjects.apply(merged(mixin, target), InterfaceInjectsTest::localsAt, warnings::add));
 		assertEquals(List.of(), warnings);
-		assertEquals(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC, method(target, "fabricated$CopperMixin$quiet").access);
-		assertNull(Annotations.find(method(target, "fabricated$CopperMixin$quiet"), InterfaceInjects.MARKER));
-		assertNull(Annotations.find(method(target, "fabricated$CopperMixin$quiet"), MixinNames.INJECT));
+		assertEquals(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC, method(target, "fabricated$test_mixin_CopperMixin$quiet").access);
+		assertNull(Annotations.find(method(target, "fabricated$test_mixin_CopperMixin$quiet"), InterfaceInjects.MARKER));
+		assertNull(Annotations.find(method(target, "fabricated$test_mixin_CopperMixin$quiet"), MixinNames.INJECT));
 
 		Map<String, byte[]> loaded = new HashMap<>(classes);
 		loaded.put("test/Copper", write(target));
@@ -382,12 +394,13 @@ class InterfaceInjectsTest {
 		ClassNode mixin = node(classes.get("test/mixin/BoxMixin"));
 		ClassNode target = node(classes.get("test/Box"));
 		assertEquals(Map.of(), mark(mixin, target));
-		mixin.methods.removeIf(m -> !m.name.equals("fabricated$BoxMixin$slot") && !m.name.equals("fabricated$BoxMixin$counted")
-				&& !m.name.equals("fabricated$BoxMixin$misread") && !m.name.equals("fabricated$BoxMixin$trimmed") && !m.name.equals("fabricated$BoxMixin$suffix"));
+		mixin.methods.removeIf(m -> !m.name.equals("fabricated$test_mixin_BoxMixin$slot") && !m.name.equals("fabricated$test_mixin_BoxMixin$counted")
+				&& !m.name.equals("fabricated$test_mixin_BoxMixin$misread") && !m.name.equals("fabricated$test_mixin_BoxMixin$trimmed")
+				&& !m.name.equals("fabricated$test_mixin_BoxMixin$suffix"));
 
 		List<String> warnings = new ArrayList<>();
 		assertEquals(5, InterfaceInjects.apply(merged(mixin, target), InterfaceInjectsTest::localsAt, warnings::add));
-		assertEquals(List.of("@Inject handler fabricated$BoxMixin$misread of an interface mixin captures the locals [java.lang.String] in"
+		assertEquals(List.of("@Inject handler fabricated$test_mixin_BoxMixin$misread of an interface mixin captures the locals [java.lang.String] in"
 				+ " count(Ljava/lang/String;)I in test.Box, where Mixin finds [int]; it is skipped there, as Mixin skips it (CAPTURE_FAILSOFT, INTERFACE-1)"),
 				warnings, "captured otherwise than Mixin finds them, failing soft");
 
@@ -410,13 +423,14 @@ class InterfaceInjectsTest {
 		ClassNode mixin = node(classes.get("test/mixin/BoxMixin"));
 		ClassNode target = node(classes.get("test/Box"));
 		assertEquals(Map.of(), mark(mixin, target));
-		mixin.methods.removeIf(m -> m.name.equals("fabricated$BoxMixin$slot") || m.name.equals("fabricated$BoxMixin$counted")
-				|| m.name.equals("fabricated$BoxMixin$misread") || m.name.equals("fabricated$BoxMixin$trimmed") || m.name.equals("fabricated$BoxMixin$suffix"));
+		mixin.methods.removeIf(m -> m.name.equals("fabricated$test_mixin_BoxMixin$slot") || m.name.equals("fabricated$test_mixin_BoxMixin$counted")
+				|| m.name.equals("fabricated$test_mixin_BoxMixin$misread") || m.name.equals("fabricated$test_mixin_BoxMixin$trimmed")
+				|| m.name.equals("fabricated$test_mixin_BoxMixin$suffix"));
 
 		List<String> warnings = new ArrayList<>();
 		assertEquals(5, InterfaceInjects.apply(merged(mixin, target), InterfaceInjectsTest::localsAt, warnings::add));
 		assertEquals(List.of(), warnings);
-		assertTrue(target.methods.stream().anyMatch(m -> m.name.equals("fabricated$operation$fabricated$BoxMixin$tenfold")
+		assertTrue(target.methods.stream().anyMatch(m -> m.name.equals("fabricated$operation$fabricated$test_mixin_BoxMixin$tenfold")
 				&& m.access == (Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC)), "the operation's bridge");
 
 		ClassLoader loader = load(classes, target);
@@ -460,6 +474,28 @@ class InterfaceInjectsTest {
 		assertEquals("c", box.getMethod("nth", int.class).invoke(basket, 0), "in a default method, by a handler that isn't static");
 	}
 
+	/**
+	 * Two mixins of one simple name in two packages, each with a handler of the same name and descriptor, as BCLib 2.1's
+	 * {@code RegistryAccessMixin}s (CORPUS-131): merged under one name, Mixin would keep the first and drop the other.
+	 */
+	@Test
+	void twoInterfaceMixinsOfOneSimpleNameKeepBothTheirHandlers(@TempDir Path dir) throws Exception {
+		Map<String, byte[]> classes = TestSources.compileWithLocals(dir, TestSources.MIXIN_ANNOTATIONS, MIXIN, GAME, MOD);
+		ClassNode one = node(classes.get("test/mixin/ArgMixin"));
+		one.methods.removeIf(m -> !m.name.equals("twice"));
+		ClassNode other = node(classes.get("test/mixin/twin/ArgMixin"));
+		ClassNode target = node(classes.get("test/Box"));
+		assertEquals(Map.of(), mark(one, target));
+		assertEquals(Map.of(), mark(other, target));
+		assertNotEquals(one.methods.getFirst().name, other.methods.getFirst().name, "Mixin merges one method of a name and descriptor");
+
+		List<String> warnings = new ArrayList<>();
+		assertEquals(2, InterfaceInjects.apply(merged(other, merged(one, target)), InterfaceInjectsTest::localsAt, warnings::add));
+		assertEquals(List.of(), warnings);
+		Class<?> box = load(classes, target).loadClass("test.Box");
+		assertEquals("ababababab", box.getMethod("repeat", String.class, int.class).invoke(null, "ab", 2), "doubled by one, then one more by the other");
+	}
+
 	@Test
 	void whatFabricatedDoesntApplyAsMixinWouldIsLeftOutWithWhy(@TempDir Path dir) throws Exception {
 		Map<String, byte[]> classes = TestSources.compileWithLocals(dir, TestSources.MIXIN_ANNOTATIONS, MIXIN, GAME, MOD);
@@ -480,13 +516,13 @@ class InterfaceInjectsTest {
 		// Captured otherwise than Mixin finds them, failing hard: Mixin fails the class.
 		ClassNode box = node(classes.get("test/mixin/BoxMixin"));
 		mark(box, target);
-		MethodNode misread = method(box, "fabricated$BoxMixin$misread");
+		MethodNode misread = method(box, "fabricated$test_mixin_BoxMixin$misread");
 		AnnotationNode inject = Annotations.find(misread.invisibleAnnotations, MixinNames.INJECT);
 		Annotations.put(inject, "locals", new String[] {"Lorg/spongepowered/asm/mixin/injection/callback/LocalCapture;", "CAPTURE_FAILHARD"});
 		box.methods.removeIf(m -> m != misread);
 		IllegalStateException failed = assertThrows(IllegalStateException.class, () -> InterfaceInjects.apply(merged(box, target), InterfaceInjectsTest::localsAt, w -> { }));
-		assertEquals("The handler fabricated$BoxMixin$misread(Ljava/lang/String;Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;"
-				+ "Ljava/lang/String;)V of an interface mixin can't apply in test.Box: @Inject handler fabricated$BoxMixin$misread of an interface mixin"
+		assertEquals("The handler fabricated$test_mixin_BoxMixin$misread(Ljava/lang/String;Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;"
+				+ "Ljava/lang/String;)V of an interface mixin can't apply in test.Box: @Inject handler fabricated$test_mixin_BoxMixin$misread of an interface mixin"
 				+ " captures the locals [java.lang.String] in count(Ljava/lang/String;)I in test.Box, where Mixin finds [int] (INTERFACE-1)", failed.getMessage());
 	}
 
@@ -496,11 +532,11 @@ class InterfaceInjectsTest {
 		ClassNode mixin = node(classes.get("test/mixin/CopperMixin"));
 		ClassNode target = node(classes.get("test/Copper"));
 		mark(mixin, target);
-		target.methods.add(method(mixin, "fabricated$CopperMixin$floor"));
+		target.methods.add(method(mixin, "fabricated$test_mixin_CopperMixin$floor"));
 		// What another transformer may have done to the method after translation checked it.
 		target.methods.removeIf(m -> m.name.equals("twice"));
 		IllegalStateException failed = assertThrows(IllegalStateException.class, () -> InterfaceInjects.apply(target, InterfaceInjectsTest::localsAt, w -> { }));
-		assertEquals("The handler fabricated$CopperMixin$floor(Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;)V of an interface"
+		assertEquals("The handler fabricated$test_mixin_CopperMixin$floor(Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;)V of an interface"
 				+ " mixin can't apply in test.Copper: it injects 0 time(s), where its @Inject requires 1 (INTERFACE-1)", failed.getMessage());
 	}
 
@@ -520,7 +556,7 @@ class InterfaceInjectsTest {
 
 		List<String> warnings = new ArrayList<>();
 		assertEquals(8, InterfaceInjects.apply(merged(mixin, target), InterfaceInjectsTest::localsAt, warnings::add));
-		assertEquals(List.of("@Redirect handler fabricated$ChainMixin$lost of an interface mixin is left out in label(Ljava/lang/String;)Ljava/lang/String;"
+		assertEquals(List.of("@Redirect handler fabricated$test_mixin_ChainMixin$lost of an interface mixin is left out in label(Ljava/lang/String;)Ljava/lang/String;"
 				+ " in test.Box: another handler already replaces the call there (INTERFACE-2)"), warnings);
 
 		ClassLoader loader = load(classes, target);
@@ -543,7 +579,7 @@ class InterfaceInjectsTest {
 		ClassNode mixin = node(classes.get("test/mixin/LocalMixin"));
 		ClassNode target = node(classes.get("test/Box"));
 		assertEquals(Map.of(), mark(mixin, target));
-		mixin.methods.removeIf(m -> m.name.equals("fabricated$LocalMixin$noLong"));
+		mixin.methods.removeIf(m -> m.name.equals("fabricated$test_mixin_LocalMixin$noLong"));
 
 		// A frame analysis sees the receiver the redirect stores, as Mixin's does where it generates a local variable table.
 		List<String> warnings = new ArrayList<>();
@@ -556,12 +592,12 @@ class InterfaceInjectsTest {
 		ClassNode other = node(classes.get("test/mixin/LocalMixin"));
 		ClassNode box = node(classes.get("test/Box"));
 		mark(other, box);
-		other.methods.removeIf(m -> m.name.equals("fabricated$LocalMixin$upper"));
+		other.methods.removeIf(m -> m.name.equals("fabricated$test_mixin_LocalMixin$upper"));
 		warnings.clear();
 		assertEquals(2, InterfaceInjects.apply(merged(other, box), (m, insn) -> m.name.equals("label") ? null : localsAt(m, insn), warnings::add));
-		assertEquals(List.of("@Inject handler fabricated$LocalMixin$seen of an interface mixin is left out in label(Ljava/lang/String;)Ljava/lang/String;"
+		assertEquals(List.of("@Inject handler fabricated$test_mixin_LocalMixin$seen of an interface mixin is left out in label(Ljava/lang/String;)Ljava/lang/String;"
 				+ " in test.Box: its @Local java.lang.String finds no locals Mixin can tell there (INTERFACE-2)",
-				"@Redirect handler fabricated$LocalMixin$noLong of an interface mixin is left out in any(Ljava/util/function/Predicate;)Z in test.Box:"
+				"@Redirect handler fabricated$test_mixin_LocalMixin$noLong of an interface mixin is left out in any(Ljava/util/function/Predicate;)Z in test.Box:"
 						+ " its @Local long finds no local of that type there (INTERFACE-2)"), warnings);
 		loader = load(classes, box);
 		assertEquals("a?", call(loader.loadClass("test.Box"), "label", String.class, " a "));

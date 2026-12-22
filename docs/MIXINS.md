@@ -15,7 +15,7 @@ Path shorthands: `N/` = `io/github/cmdralph/fabricated/neoforge/`, `n.m.` = `net
 Fabricated-owned (shipped in `game-mod.jar`, registered in `mc/neoforge/common/src/main/resources/META-INF/neoforge.mods.toml`;
 a version's own configs come in through `version_mixin_configs` in its `gradle.properties`: every version's
 `fabricated-biome.mixins.json`, on 1.21.1 also `fabricated-entity-events`, `fabricated-object-builder` and
-`fabricated-particles`, from 1.21.11 `fabricated-resource-loader`, and on 26.4 also `fabricated-block-fluid`). Each version takes a config from its own folder, else from the shared folder its
+`fabricated-particles`, from 1.21.11 `fabricated-resource-loader`, on 26.2 and 26.3 also `fabricated-screen-effect`, and on 26.4 also `fabricated-block-fluid`). Each version takes a config from its own folder, else from the shared folder its
 `shared_sources` lists that has it (26.4 has its own `fabricated.mixins.json`, `fabricated-biome`, `fabricated-content-registries`, `fabricated-transfer`
 and `fabricated-block-fluid`; the `fabricated.mixins.json` and `fabricated-transfer` of 26.1.2, 26.2 and 26.3 are `common26to263`'s):
 
@@ -51,13 +51,15 @@ and `fabricated-block-fluid`; the `fabricated.mixins.json` and `fabricated-trans
 | `mc/neoforge/1.21.1/src/main/resources/fabricated-renderer.mixins.json` | `io.github.cmdralph.fabricated.neoforge.rendering.mixin` | 1.21.1, only with `fabric_renderer_api_v1` (FML `requiredMods`) | client 8 | 1 | true | none |
 | `mc/neoforge/1.21.11/src/main/resources/fabricated-renderer.mixins.json` | same | 1.21.11, only with `fabric_renderer_api_v1` (FML `requiredMods`) | client 5 | 1 | true | none |
 | `mc/neoforge/common26/src/main/resources/fabricated-renderer.mixins.json` | same | 26.1.2, 26.2, 26.3, 26.4, only with `fabric_renderer_api_v1` (FML `requiredMods`) | client 4 | 1 | true | none |
+| `mc/neoforge/26.2/src/main/resources/fabricated-screen-effect.mixins.json` | `io.github.cmdralph.fabricated.neoforge.screeneffect.mixin` | 26.2 | client 1 | 1 | true | none |
+| `mc/neoforge/26.3/src/main/resources/fabricated-screen-effect.mixins.json` | same | 26.3 | client 1 | 1 | true | none |
 | `mc/neoforge/1.21.1/src/main/resources/fabricated-transfer.mixins.json` | `net.fabricmc.fabric.mixin.transfer` | 1.21.1 | mixins 14 | 1 | true | none |
 | `mc/neoforge/1.21.11/src/main/resources/fabricated-transfer.mixins.json` | same | 1.21.11 | mixins 16 | 1 | true | none |
 | `mc/neoforge/common26to263/src/main/resources/fabricated-transfer.mixins.json` | same | 26.1.2, 26.2, 26.3 | mixins 17 | 1 | true | none |
 | `mc/neoforge/26.4/src/main/resources/fabricated-transfer.mixins.json` | same | 26.4 | mixins 19 (`mixinextras.minVersion 0.5.0`) | 1 | true | none |
 
 All have `"required": true`, `compatibilityLevel JAVA_21`, no `minVersion`, no config-level `priority`, no `refmap`, no `server` section.
-Mixin classes per version (entries of all that version's configs, `mixins` and `client`, counted 2026-12-14): 1.21.1 = 146, 1.21.11 = 155, 26.1.2 = 178, 26.2 = 177, 26.3 = 166, 26.4 = 171. The orphan check
+Mixin classes per version (entries of all that version's configs, `mixins` and `client`, counted 2026-12-21): 1.21.1 = 146, 1.21.11 = 155, 26.1.2 = 178, 26.2 = 178, 26.3 = 167, 26.4 = 171. The orphan check
 (every listed class resolves to exactly one file for each version, and no `@Mixin` class is compiled into a version
 without being listed) was last run on 2026-12-13: every listed class resolves to one file, and 1.21.1 compiles one
 `mc/neoforge/common` mixin that none of its configs lists, `content.registry.WorkAtComposterAccessor` (it lists its own
@@ -381,7 +383,10 @@ Versions: 1.21.1 · package `io.github.cmdralph.fabricated.neoforge.mixin` · re
 | mixins | GenericPacketSplitterMeasureMixin | common (1.21.1,1.21.11,26.1.2,26.2,26.3,26.4) | neo.network.filters.GenericPacketSplitter | @WrapOperation → fabricated$keepMeasuredBytes (@Local argsOnly ChannelHandlerContext) | "encode(L…/ChannelHandlerContext;L…/Packet;L…/List;)V" | INVOKE `L…/StreamCodec;encode(Ljava/lang/Object;Ljava/lang/Object;)V` | — | default |
 | mixins | GenericPacketSplitterMeasureMixin | common (1.21.1,1.21.11,26.1.2,26.2,26.3,26.4) | neo.network.filters.GenericPacketSplitter | @WrapMethod → fabricated$dropWhatIsNotHandedOn | "encode(L…/ChannelHandlerContext;L…/Packet;L…/List;)V" |  | — | default |
 | mixins | PacketEncoderMeasuredMixin | common (1.21.1,1.21.11,26.1.2,26.2,26.3,26.4) | n.m.network.PacketEncoder | @WrapOperation → fabricated$writeMeasuredBytes (@Local argsOnly ChannelHandlerContext) | "encode(L…/ChannelHandlerContext;L…/Packet;L…/ByteBuf;)V" | INVOKE `L…/StreamCodec;encode(Ljava/lang/Object;Ljava/lang/Object;)V` | — | default |
+| mixins | NetworkRegistryMixin | common (1.21.1,1.21.11,26.1.2,26.2,26.3,26.4) | neo.network.registration.NetworkRegistry | @Inject → fabricated$channelsRegistered (NET-19) | "onMinecraftRegister" | TAIL | — | default |
+| mixins | NetworkRegistryMixin | common (1.21.1,1.21.11,26.1.2,26.2,26.3,26.4) | neo.network.registration.NetworkRegistry | @Inject → fabricated$channelsUnregistered (NET-19) | "onMinecraftUnregister" | TAIL | — | default |
 | mixins | NetworkRegistryMixin | common (1.21.1,1.21.11,26.1.2,26.2,26.3,26.4) | neo.network.registration.NetworkRegistry | @Inject → fabricated$clientboundCodec (also Fabric codecs of `minecraft` payloads, NET-4) | "getCodec" | HEAD cancellable=true | — | default |
+| mixins | RegistrationPayloadPacketMixin | common (1.21.1,1.21.11,26.1.2,26.2,26.3,26.4) | n.m.network.protocol.common.ClientboundCustomPayloadPacket<br>n.m.network.protocol.common.ServerboundCustomPayloadPacket | @ModifyVariable → fabricated$platformRegistration (NET-20) | "<init>(L…/CustomPacketPayload;)V" | HEAD argsOnly=true | — | default |
 | mixins | MenuProviderMixin | common121 (1.21.1,1.21.11) | n.m.world.MenuProvider | no injectors; implements FabricScreenHandlerFactory | | | | |
 | mixins | ServerPlayerMenuMixin | common121 (1.21.1,1.21.11) | n.m.server.level.ServerPlayer | @WrapMethod → fabricated$trackOpener | OPEN_MENU |  | — | default |
 | mixins | ServerPlayerMenuMixin | common121 (1.21.1,1.21.11) | n.m.server.level.ServerPlayer | @WrapOperation → fabricated$shouldCloseCurrentScreen | OPEN_MENU | INVOKE `L…/MenuProvider;shouldTriggerClientSideContainerClosingOnOpen()Z` | — | default |
@@ -586,7 +591,10 @@ Versions: 1.21.11 · package `io.github.cmdralph.fabricated.neoforge.mixin` · r
 | mixins | EntityFabricWaterMixin | common121 (1.21.1,1.21.11) | n.m.world.entity.Entity | @ModifyReturnValue → fabricated$fabricWaterHeight (the same fluids' height) | "getFluidHeight" | RETURN | — | default |
 | mixins | LivingEntityFluidTravelMixin | common12111to263 (1.21.11,26.1.2,26.2,26.3) | n.m.world.entity.LivingEntity | @Inject → fabricated$throughFabricFluid (cancellable) | "shouldTravelInFluid" | RETURN | — | default |
 | mixins | FluidTypeMixin | commonto263 (1.21.1,1.21.11,26.1.2,26.2,26.3) | n.m.world.level.material.Fluid | @WrapOperation → fabricated$fabricFluidType | "getFluidType" (NeoForge's) | INVOKE `L…/CommonHooks;getVanillaFluidType(L…/Fluid;)L…/FluidType;` | — | default |
+| mixins | NetworkRegistryMixin | common (1.21.1,1.21.11,26.1.2,26.2,26.3,26.4) | neo.network.registration.NetworkRegistry | @Inject → fabricated$channelsRegistered (NET-19) | "onMinecraftRegister" | TAIL | — | default |
+| mixins | NetworkRegistryMixin | common (1.21.1,1.21.11,26.1.2,26.2,26.3,26.4) | neo.network.registration.NetworkRegistry | @Inject → fabricated$channelsUnregistered (NET-19) | "onMinecraftUnregister" | TAIL | — | default |
 | mixins | NetworkRegistryMixin | common (1.21.1,1.21.11,26.1.2,26.2,26.3,26.4) | neo.network.registration.NetworkRegistry | @Inject → fabricated$clientboundCodec (also Fabric codecs of `minecraft` payloads, NET-4) | "getCodec" | HEAD cancellable=true | — | default |
+| mixins | RegistrationPayloadPacketMixin | common (1.21.1,1.21.11,26.1.2,26.2,26.3,26.4) | n.m.network.protocol.common.ClientboundCustomPayloadPacket<br>n.m.network.protocol.common.ServerboundCustomPayloadPacket | @ModifyVariable → fabricated$platformRegistration (NET-20) | "<init>(L…/CustomPacketPayload;)V" | HEAD argsOnly=true | — | default |
 | mixins | NetworkRegistryAccessor | common (1.21.1,1.21.11,26.1.2,26.2,26.3,26.4) | neo.network.registration.NetworkRegistry | @Accessor fabricated$registrations, fabricated$setup; @Accessor (setter) fabricated$setSetup |  |  |  |  |
 | mixins | NetworkRegistryHandlersAccessor | common12111 (1.21.11,26.1.2,26.2,26.3,26.4) | neo.network.registration.NetworkRegistry | @Accessor → fabricated$serverboundHandlers | "SERVERBOUND_HANDLERS" |  | — | default |
 | mixins | NetworkRegistryHandlersAccessor | common12111 (1.21.11,26.1.2,26.2,26.3,26.4) | neo.network.registration.NetworkRegistry | @Accessor → fabricated$clientboundHandlers | "CLIENTBOUND_HANDLERS" |  | — | default |
@@ -737,6 +745,14 @@ Versions: 26.2 · package `net.fabricmc.fabric.mixin.content.registry` · requir
 | mixins | FabricatedComposterBlockMixin | common26early (26.1.2,26.2) | n.m.world.level.block.ComposterBlock | @ModifyReturnValue → fabricated$tableChance | "getValue(L…/ItemStack;)F" | RETURN | — | default |
 | mixins | FabricatedDataMapHooksMixin | common26early (26.1.2,26.2) | neo.common.DataMapHooks | @WrapOperation → fabricated$fuelEvents | "populateFuelValues" | INVOKE `L…/FuelValues$Builder;build()L…/FuelValues;`  sugar:@Local(argsOnly = true),@Local(argsOnly = true) | — | default |
 
+### `mc/neoforge/26.2/src/main/resources/fabricated-screen-effect.mixins.json`
+
+Versions: 26.2 · package `io.github.cmdralph.fabricated.neoforge.screeneffect.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true · registered through `version_mixin_configs` in `mc/neoforge/26.2/gradle.properties`; names no type of Fabric's renderer API, and stands down with `fabric-renderer-api-v1` (`mixin-modules.json`)
+
+| Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
+|---|---|---|---|---|---|---|---|---|
+| client | ScreenEffectParticleMixin | 26.2 (26.2) | n.m.client.renderer.ScreenEffectRenderer | @WrapOperation → fabricated$levelAwareMaterial | "submit" | INVOKE `L…/BlockStateModelSet;getParticleMaterial(L…/BlockState;)L…/Material$Baked;`  sugar:@Local | — | require=0 |
+
 ### `mc/neoforge/26.3/src/main/resources/fabricated-biome.mixins.json`
 
 Versions: 26.3 · package `net.fabricmc.fabric.mixin.biome` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true · registered through `version_mixin_configs` in `mc/neoforge/26.3/gradle.properties`; `neoforge.mods.toml` describes it as fabric-biome-api-v1's biome source mixins, unchanged from upstream
@@ -792,6 +808,14 @@ Versions: 26.3 · package `net.fabricmc.fabric.mixin.content.registry` · requir
 | mixins | FabricatedDataMapHooksMixin | common263 (26.3,26.4) | neo.common.DataMapHooks | @ModifyReturnValue → fabricated$previousStage | "getPreviousOxidizedStage" | RETURN | — | default |
 | mixins | FabricatedDataMapHooksMixin | common263 (26.3,26.4) | neo.common.DataMapHooks | @ModifyReturnValue → fabricated$waxed | "getBlockWaxed" | RETURN | — | default |
 | mixins | FabricatedDataMapHooksMixin | common263 (26.3,26.4) | neo.common.DataMapHooks | @ModifyReturnValue → fabricated$unwaxed | "getBlockUnwaxed" | RETURN | — | default |
+
+### `mc/neoforge/26.3/src/main/resources/fabricated-screen-effect.mixins.json`
+
+Versions: 26.3 · package `io.github.cmdralph.fabricated.neoforge.screeneffect.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true · registered through `version_mixin_configs` in `mc/neoforge/26.3/gradle.properties`; names no type of Fabric's renderer API, and stands down with `fabric-renderer-api-v1` (`mixin-modules.json`)
+
+| Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
+|---|---|---|---|---|---|---|---|---|
+| client | ScreenEffectParticleMixin | 26.3 (26.3) | n.m.client.renderer.extract.LevelExtractor | @WrapOperation → fabricated$levelAwareMaterial | "extractPlayerState" | INVOKE `L…/BlockStateModelSet;getParticleMaterial(L…/BlockState;)L…/Material$Baked;`  sugar:@Local | — | require=0 |
 
 ### `mc/neoforge/26.4/src/main/resources/fabricated-biome.mixins.json`
 
@@ -974,7 +998,10 @@ Versions: 26.4 · package `io.github.cmdralph.fabricated.neoforge.mixin` · requ
 | mixins | PacketEncoderContextMixin | common26 (26.1.2,26.2,26.3,26.4) | n.m.network.PacketEncoder | @WrapMethod → fabricated$withPacketContext | "encode(L…/ChannelHandlerContext;L…/Packet;L…/ByteBuf;)V" |  | — | default |
 | mixins | GenericPacketSplitterContextMixin | common26 (26.1.2,26.2,26.3,26.4) | neo.network.filters.GenericPacketSplitter | @WrapMethod → fabricated$encodeWithPacketContext | "encode(L…/ChannelHandlerContext;L…/Packet;L…/List;)V" |  | — | default |
 | mixins | GenericPacketSplitterContextMixin | common26 (26.1.2,26.2,26.3,26.4) | neo.network.filters.GenericPacketSplitter | @WrapMethod → fabricated$decodeWithPacketContext | "handle" |  | — | default |
+| mixins | NetworkRegistryMixin | common (1.21.1,1.21.11,26.1.2,26.2,26.3,26.4) | neo.network.registration.NetworkRegistry | @Inject → fabricated$channelsRegistered (NET-19) | "onMinecraftRegister" | TAIL | — | default |
+| mixins | NetworkRegistryMixin | common (1.21.1,1.21.11,26.1.2,26.2,26.3,26.4) | neo.network.registration.NetworkRegistry | @Inject → fabricated$channelsUnregistered (NET-19) | "onMinecraftUnregister" | TAIL | — | default |
 | mixins | NetworkRegistryMixin | common (1.21.1,1.21.11,26.1.2,26.2,26.3,26.4) | neo.network.registration.NetworkRegistry | @Inject → fabricated$clientboundCodec (also Fabric codecs of `minecraft` payloads, NET-4) | "getCodec" | HEAD cancellable=true | — | default |
+| mixins | RegistrationPayloadPacketMixin | common (1.21.1,1.21.11,26.1.2,26.2,26.3,26.4) | n.m.network.protocol.common.ClientboundCustomPayloadPacket<br>n.m.network.protocol.common.ServerboundCustomPayloadPacket | @ModifyVariable → fabricated$platformRegistration (NET-20) | "<init>(L…/CustomPacketPayload;)V" | HEAD argsOnly=true | — | default |
 | mixins | MenuProviderMixin | common26 (26.1.2,26.2,26.3,26.4) | n.m.world.MenuProvider | no injectors; implements FabricMenuProvider |  |  |  |  |
 | mixins | ServerPlayerMenuMixin | 26.4 (26.4) | n.m.server.level.ServerPlayer | @WrapMethod → fabricated$trackOpener | OPEN_MENU |  | — | default |
 | mixins | ServerPlayerMenuMixin | 26.4 (26.4) | n.m.server.level.ServerPlayer | @WrapOperation → fabricated$shouldCloseCurrentScreen | OPEN_MENU | INVOKE `L…/MenuProvider;shouldTriggerClientSideContainerClosingOnOpen()Z` | — | default |
@@ -1255,7 +1282,10 @@ Versions: 26.1.2, 26.2, 26.3 · package `io.github.cmdralph.fabricated.neoforge.
 | mixins | FluidTypeMixin | commonto263 (1.21.1,1.21.11,26.1.2,26.2,26.3) | n.m.world.level.material.Fluid | @WrapOperation → fabricated$fabricFluidType | "getFluidType" (NeoForge's) | INVOKE `L…/CommonHooks;getVanillaFluidType(L…/Fluid;)L…/FluidType;` | — | default |
 | mixins | ServerPayloadSendMixin | common12111 (1.21.11,26.1.2,26.2,26.3,26.4) | n.m.server.network.ServerCommonPacketListenerImpl | @Inject → fabricated$dropUnsendableFabricPayload | "send(L…/Packet;Lio/netty/channel/ChannelFutureListener;)V" | HEAD cancellable=true | — | default |
 | mixins | ServerCommonPacketListenerDisconnectMixin | common (1.21.1,1.21.11,26.1.2,26.2,26.3,26.4) | n.m.server.network.ServerCommonPacketListenerImpl | @Inject → fabricated$onDisconnect | "onDisconnect" | HEAD | — | default |
+| mixins | NetworkRegistryMixin | common (1.21.1,1.21.11,26.1.2,26.2,26.3,26.4) | neo.network.registration.NetworkRegistry | @Inject → fabricated$channelsRegistered (NET-19) | "onMinecraftRegister" | TAIL | — | default |
+| mixins | NetworkRegistryMixin | common (1.21.1,1.21.11,26.1.2,26.2,26.3,26.4) | neo.network.registration.NetworkRegistry | @Inject → fabricated$channelsUnregistered (NET-19) | "onMinecraftUnregister" | TAIL | — | default |
 | mixins | NetworkRegistryMixin | common (1.21.1,1.21.11,26.1.2,26.2,26.3,26.4) | neo.network.registration.NetworkRegistry | @Inject → fabricated$clientboundCodec (also Fabric codecs of `minecraft` payloads, NET-4) | "getCodec" | HEAD cancellable=true | — | default |
+| mixins | RegistrationPayloadPacketMixin | common (1.21.1,1.21.11,26.1.2,26.2,26.3,26.4) | n.m.network.protocol.common.ClientboundCustomPayloadPacket<br>n.m.network.protocol.common.ServerboundCustomPayloadPacket | @ModifyVariable → fabricated$platformRegistration (NET-20) | "<init>(L…/CustomPacketPayload;)V" | HEAD argsOnly=true | — | default |
 | mixins | NetworkRegistryAccessor | common (1.21.1,1.21.11,26.1.2,26.2,26.3,26.4) | neo.network.registration.NetworkRegistry | @Accessor fabricated$registrations, fabricated$setup; @Accessor (setter) fabricated$setSetup |  |  |  |  |
 | mixins | NetworkRegistryHandlersAccessor | common12111 (1.21.11,26.1.2,26.2,26.3,26.4) | neo.network.registration.NetworkRegistry | @Accessor → fabricated$serverboundHandlers | "SERVERBOUND_HANDLERS" |  | — | default |
 | mixins | NetworkRegistryHandlersAccessor | common12111 (1.21.11,26.1.2,26.2,26.3,26.4) | neo.network.registration.NetworkRegistry | @Accessor → fabricated$clientboundHandlers | "CLIENTBOUND_HANDLERS" |  | — | default |
@@ -2294,8 +2324,9 @@ Versions: 1.19.2 · package `io.github.cmdralph.fabricated.forgetest.mixin` · r
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
 | mixins | BiomeSourceShadowHookMixin | 1.19.2 (1.19.2) | n.m.world.level.biome.BiomeSource | @Inject → fabricatedForgeTest$read (a hook at possibleBiomes()'s start reading vanilla's set through a @Shadow, as Fabric API 0.77's End hook does upstream); @Shadow field_20643 remap=false | "possibleBiomes" | HEAD | — | default |
-| mixins | BuiltinRegistriesAddMixin | 1.19.2 (1.19.2) | n.m.data.BuiltinRegistries | @Inject → fabricatedForgeTest$add (the built-in registry behind RegistryAccessCopyMixin's, with one entry, as BCLib adds its own, CORPUS-128); @Shadow WRITABLE_REGISTRY | "<clinit>" | INVOKE `L…/BuiltinRegistries;registerSimple(L…/ResourceKey;L…/BuiltinRegistries$RegistryBootstrap;)L…/Registry;` | 0 | default |
+| mixins | BuiltinRegistriesAddMixin | 1.19.2 (1.19.2) | n.m.data.BuiltinRegistries | @Unique fabricatedForgeTest$register; @Inject → fabricatedForgeTest$add (the built-in registries behind both RegistryAccessCopyMixins', with one entry each, as BCLib adds its own, CORPUS-128, CORPUS-131); @Shadow WRITABLE_REGISTRY | "<clinit>" | INVOKE `L…/BuiltinRegistries;registerSimple(L…/ResourceKey;L…/BuiltinRegistries$RegistryBootstrap;)L…/Registry;` | 0 | default |
 | mixins | RegistryAccessCopyMixin | 1.19.2 (1.19.2) | n.m.core.RegistryAccess (an interface mixin) | @ModifyArg → fabricatedForgeTest$copy (vanilla's map of the data pack registries copied as the class loads, a registry of the mod's own first, as BCLib's is, CORPUS-128) | "<clinit>" | INVOKE `L…/Util;make(L…/Supplier;)L…/Object;` | — | default |
+| mixins | twin.RegistryAccessCopyMixin | 1.19.2 (1.19.2) | n.m.core.RegistryAccess (an interface mixin) | @ModifyArg → fabricatedForgeTest$copy (a second copy with a registry of its own, by a mixin and a handler of the first's names in another package, as BCLib has two, CORPUS-131) | "<clinit>" | INVOKE `L…/Util;make(L…/Supplier;)L…/Object;` | — | default |
 
 ### `mc/forge-legacy/common/src/testmod/resources/fabricated-forge-testmod.mixins.json`
 

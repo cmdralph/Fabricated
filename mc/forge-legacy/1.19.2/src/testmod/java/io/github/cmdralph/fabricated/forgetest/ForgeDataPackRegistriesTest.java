@@ -17,7 +17,9 @@ import net.minecraftforge.registries.ForgeRegistries;
 public final class ForgeDataPackRegistriesTest implements ModInitializer {
 	/** The mod's own data pack registry ({@code mixin/RegistryAccessCopyMixin}, {@code mixin/BuiltinRegistriesAddMixin}). */
 	public static final ResourceKey<Registry<String>> ADDED = ResourceKey.createRegistryKey(new ResourceLocation("fabricated_forgetest", "worldgen/added"));
-	/** Its built-in entry. */
+	/** Another, added by a mixin and a handler of the same names in another package ({@code mixin/twin/RegistryAccessCopyMixin}). */
+	public static final ResourceKey<Registry<String>> ADDED_TOO = ResourceKey.createRegistryKey(new ResourceLocation("fabricated_forgetest", "worldgen/added_too"));
+	/** The built-in entry of each. */
 	public static final ResourceLocation ENTRY = new ResourceLocation("fabricated_forgetest", "entry");
 
 	@Override
@@ -25,10 +27,11 @@ public final class ForgeDataPackRegistriesTest implements ModInitializer {
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> ForgeTestMod.run("copied data pack registries", () -> {
 			// The game's own registries, which a client makes as it joins a world and a server never does.
 			String builtin = RegistryAccess.BUILTIN.get().registryOrThrow(ADDED).get(ENTRY);
+			String builtinToo = RegistryAccess.BUILTIN.get().registryOrThrow(ADDED_TOO).get(ENTRY);
 			if (!RegistryAccess.REGISTRIES.containsKey(ForgeRegistries.Keys.BIOME_MODIFIERS)) {
 				ForgeTestMod.LOGGER.error("FABRICATED-TEST copied data pack registries FAILED: the map has no {}", ForgeRegistries.Keys.BIOME_MODIFIERS);
-			} else if (!"a mod's own".equals(builtin)) {
-				ForgeTestMod.LOGGER.error("FABRICATED-TEST copied data pack registries FAILED: the built-in registries hold {} as the mod's entry", builtin);
+			} else if (!"a mod's own".equals(builtin) || !"a mod's own".equals(builtinToo)) {
+				ForgeTestMod.LOGGER.error("FABRICATED-TEST copied data pack registries FAILED: the built-in registries hold {} and {} as the mod's entries", builtin, builtinToo);
 			} else {
 				ForgeTestMod.LOGGER.info("FABRICATED-TEST copied data pack registries OK");
 			}

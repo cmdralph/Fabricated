@@ -9,8 +9,10 @@
 # Settings: SMOKE_RUN, the run of ci/runs.tsv it is (client); SMOKE_TESTMODS=none; SMOKE_TIMEOUT; SMOKE_EXIT_TIMEOUT;
 # SMOKE_SEED, a directory copied into the game directory first, as an earlier launch left it; SMOKE_RESOURCE_PACKS,
 # resource packs selected from the start (a JSON list's items: '"continuity:default"'); SMOKE_SHADERS=1, a minimal
-# shader pack for Iris, enabled; SMOKE_JVM_ARGS, more of the game's JVM options (system properties, separated by spaces);
-# SMOKE_INSTALL_ONLY, SMOKE_ON_ENTRYPOINT_FAILURE, SMOKE_LOG_LEVEL, FABRICATED_MODS and SMOKE_SUMMARY as for the server.
+# shader pack for Iris, enabled; SMOKE_CLOSE_SCREENS=1, mc-runtime-test closes any screen open in the world instead of
+# waiting for it to close (a mod's screen asking the player to choose), and the screens closed are named (smoke-lib.sh's
+# client_jvm_args); SMOKE_INSTALL_ONLY, SMOKE_ON_ENTRYPOINT_FAILURE, SMOKE_LOG_LEVEL, FABRICATED_MODS and SMOKE_SUMMARY as
+# for the server.
 # Exit status: check-log.py's.
 # Expects: the build's jar and test mods, JAVA_HOME pointing at the game's Java, and xvfb-run on the PATH.
 set -euo pipefail
@@ -118,26 +120,20 @@ echo "::group::Run client"
 for attempt in 1 2; do
 	status=0
 	started=$SECONDS
-	rm -rf run/logs run/crash-reports client.out stop-reason.txt thread-dump.txt
+	rm -rf run/logs run/crash-reports client.out stop-reason.txt thread-dump.txt thread-dump-outside.txt
 	# A 24-bit screen with GLX: xvfb-run's default 8-bit screen has no OpenGL visual. 26.3 opens its window with SDL3,
 	# whose GLX visual request Xvfb can't match; EGL (Mesa's software renderer) works there, so SDL is told to use it.
 	export SDL_VIDEO_FORCE_EGL=1 SDL_VIDEO_X11_FORCE_EGL=1
 	timeout "$timeout_seconds" xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render -noreset" java -Dhmc.check.xvfb=true -jar hmc.jar \
-		--command launch "$client_launch_id" -regex --jvm "-Djava.awt.headless=true -DMcRuntimeGameTest=false${SMOKE_JVM_ARGS:+ $SMOKE_JVM_ARGS}" \
+		--command launch "$client_launch_id" -regex --jvm "$(client_jvm_args)" \
 		> client.out 2>&1 &
 	client_pid=$!
 	dumped=0
 	finished_at=""
-	# What every game thread is doing, so a hang can be diagnosed from the log. SIGQUIT makes a JVM print every thread's
-	# stack to its output (client.out) and carry on; jstack can't attach to the game here. Every Java process the
-	# launcher started, the game's included; a shell would quit on it.
+	# What every game thread is doing, so a hang can be diagnosed from the log (smoke-lib.sh); it fails nothing.
 	dump_threads() {
 		dumped=1
-		for pid in $(descendants "$client_pid"); do
-			if [ "$(cat "/proc/$pid/comm" 2>/dev/null)" = java ]; then kill -QUIT "$pid" 2>/dev/null || true; fi
-		done
-		sleep 3
-		awk '/^Full thread dump/ { dump = 1 } dump' client.out > thread-dump.txt || true
+		dump_java_threads "$client_pid" client.out thread-dump.txt thread-dump-outside.txt || true
 	}
 	stop="Preparing crash report|Game crashed!|Crash report saved to|Failed to wait for future|Mixin prepare for mod .* failed"
 	while kill -0 "$client_pid" 2>/dev/null; do
@@ -228,9 +224,10 @@ for report in run/crash-reports/*.txt; do
 done
 if [ -f thread-dump.txt ]; then
 	echo "::group::Thread dump of a game stuck before the timeout or shutting down (game threads)"
-	awk 'BEGIN { RS = ""; ORS = "\n\n" } /^"(Render thread|Server thread|Netty|Local|IO-Worker|Worker-Main)/' thread-dump.txt || true
+	show_thread_dumps thread-dump.txt thread-dump-outside.txt
 	echo "::endgroup::"
 fi
+if [ -n "${SMOKE_CLOSE_SCREENS:-}" ]; then report_closed_screens "$log"; fi
 echo "::group::How the client left its world"
 grep -h -E "Successfully finished|Stopping!|[Dd]isconnect|Saving and pausing|left the game" "$log" 2>/dev/null | tail -n 8 | cut -c1-300 || true
 echo "::endgroup::"

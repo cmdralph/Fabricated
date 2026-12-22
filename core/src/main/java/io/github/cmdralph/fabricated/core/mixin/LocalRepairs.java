@@ -189,7 +189,10 @@ final class LocalRepairs extends PreflightPart {
 	 * An {@code @Local} by type with an ordinal names vanilla's local of that ordinal among vanilla's of the type, which
 	 * gets its ordinal here where the patch added one before it (LOCAL-4: Fabric API's Indigo takes {@code @Local(ordinal
 	 * = 0) Map} in {@code SectionCompiler.compile}, vanilla's map of buffers by layer, where Forge 61's patch first keeps
-	 * the section's model data in a map). Only for an injector with one {@code @At} naming a call, field access or
+	 * the section's model data in a map). Where the method has no local of the type there at all, an {@code @Local} by type
+	 * takes the local holding vanilla's value cast to a subtype, the handler's parameter given that subtype ({@link CastLocals},
+	 * LOCAL-6: Ledger's campfire hook takes {@code @Local BlockEntity} at {@code Player.awardStat} in
+	 * {@code CampfireBlock.useItemOn}, where NeoForge's build keeps only the campfire cast from it). Only for an injector with one {@code @At} naming a call, field access or
 	 * construction, outside a slice, into one method vanilla declares, as {@link MixinPreflight#ambiguousLocal} judges them. Returns a
 	 * description of each.
 	 */
@@ -221,6 +224,11 @@ final class LocalRepairs extends PreflightPart {
 				if (!local.desc.equals(MixinNames.LOCAL) || Annotations.value(local, "name") != null || Annotations.value(local, "index") != null
 						|| given != null && !(given instanceof Integer) || Boolean.TRUE.equals(Annotations.value(local, "argsOnly"))
 						|| params[p].getDescriptor().startsWith("Lcom/llamalad7/mixinextras/sugar/ref/")) continue;
+				String cast = given == null ? castLocalRepair(handler, p, injector, target, before, patched, ctx) : null;
+				if (cast != null) {
+					named.add(cast);
+					continue;
+				}
 				if (vanillaPlaces == null) {
 					PatchAlignment alignment = PatchAlignment.of(before, patched);
 					if (alignment == null) return named;
@@ -244,6 +252,30 @@ final class LocalRepairs extends PreflightPart {
 			}
 		}
 		return named;
+	}
+
+	/**
+	 * Gives the handler's parameter at {@code p}, an {@code @Local} taking by its type alone a value the platform's method
+	 * keeps at its points only cast to a subtype, that subtype ({@link CastLocals}); only at an unshifted point. Returns a
+	 * description of it, or null.
+	 */
+	private String castLocalRepair(MethodNode handler, int p, AnnotationNode injector, ClassNode target, MethodNode before, MethodNode patched,
+			Context ctx) {
+		AnnotationNode at = Annotations.list(Annotations.value(injector, "at")).get(0);
+		Type type = Type.getArgumentTypes(handler.desc)[p];
+		if (type.getSort() != Type.OBJECT || Annotations.value(at, "shift") != null || Annotations.value(at, "by") != null
+				// The cheap look first: a method naming a local of the type is left to the other repairs.
+				|| patched.localVariables.stream().anyMatch(lv -> lv.desc.equals(type.getDescriptor()))) return null;
+		MethodNode framed = classes.withFrames(target.name, patched);
+		List<Integer> points = framed == null ? null : pointPositions(injector, framed, ctx);
+		List<Integer> vanillaPoints = pointPositions(injector, before, ctx);
+		if (points == null || points.isEmpty() || vanillaPoints == null || vanillaPoints.isEmpty()) return null;
+		Type held = CastLocals.heldAs(before, vanillaPoints, target, framed, points, type, classes);
+		if (held == null || !CastLocals.retype(handler, p, held, ctx, classes)) return null;
+		String subtype = held.getClassName().substring(held.getClassName().lastIndexOf('.') + 1);
+		return "the local of type " + type.getClassName() + " by its type, which " + patched.name + " in " + target.name.replace('/', '.')
+				+ " no longer holds there, " + loader + "'s build keeping vanilla's value only cast to " + subtype + "; the handler takes that local,"
+				+ " the same object, as a " + subtype;
 	}
 
 	/**

@@ -47,9 +47,9 @@ forge	26.1.2	heap	201	re-recorded: CI's run of the sync pull request (#422), aft
 forge	26.2	discovery-alloc	527	re-recorded: CI's run of the sync pull request (#422), after discovery's allocation cut (#418) and the item checks (SEAM-6)
 forge	26.2	discovery-alloc-cached	-	not recorded yet: Forge's runs don't launch twice yet
 forge	26.2	heap	206	re-recorded: CI's run of the sync pull request (#422), after discovery's allocation cut (#418) and the item checks (SEAM-6)
-forge	26.3	discovery-alloc	527	re-recorded: CI's run of the sync pull request (#422), after discovery's allocation cut (#418) and the item checks (SEAM-6)
+forge	26.3	discovery-alloc	580	re-recorded: CI's release dry run 50945534049; of the 54 MB more than at #422 (measured locally with either version's test mods), the test mods' growth is 26, and 28 are the seams put back since (SEAM-8), the repairs added and Fabric API 0.169.4
 forge	26.3	discovery-alloc-cached	-	not recorded yet: Forge's runs don't launch twice yet
 forge	26.3	heap	214	re-recorded: CI's run of the sync pull request (#422), after discovery's allocation cut (#418) and the item checks (SEAM-6)
-forge	26.4	discovery-alloc	-	not recorded yet: CI has not run the 26.4 port yet
+forge	26.4	discovery-alloc	582	recorded: CI's release dry run 50945534049
 forge	26.4	discovery-alloc-cached	-	not recorded yet: Forge's runs don't launch twice yet
-forge	26.4	heap	-	not recorded yet: CI has not run the 26.4 port yet
+forge	26.4	heap	231	recorded: CI's release dry run 50945534049
