@@ -176,6 +176,11 @@ final class VanillaCalls {
 			this(owner, name, srgName, desc, null);
 		}
 
+		/** The same method as another class has it. */
+		Member of(String other) {
+			return new Member(other, name, srgName, desc, srgDesc);
+		}
+
 		String name(boolean srg) {
 			return srg && srgName != null ? srgName : name;
 		}
@@ -849,22 +854,30 @@ final class VanillaCalls {
 	//   (a CropBlock keeping its mayPlaceOn, VegetationBlock's or BushBlock's getPlant and IPlantable's getPlantType, the
 	//   plant type CROP) answers crop.mayPlaceOn(soil) || soil.is(FARMLAND) (64 to 67: soil.is(GROWS_CROPS)), CropBlock's
 	//   mayPlaceOn being soil.is(FARMLAND) on 43 and 47, soil.getBlock() instanceof FarmBlock on 52 and 61 and instanceof
-	//   FarmlandBlock on 64 to 67; and its isFertile, whose default (IForgeBlock's) answers soil.getValue(MOISTURE) > 0 for
+	//   FarmlandBlock on 64 to 67. A stem (StemBlock's getPlantType, Forge's, is CROP) and vanilla's pitcher crop (IPlantable's
+	//   default answers CROP for Blocks.PITCHER_CROP alone, from 1.20) are asked alike, with their own mayPlaceOn: vanilla's
+	//   is(FARMLAND) on 43 to 52 (Forge 61 makes both a FarmBlock), the pitcher crop's on 64 to 67 instanceof FarmlandBlock, and
+	//   a stem's there a soil tag the stem holds or a FarmlandBlock, which no code outside the stem can tell from vanilla's
+	//   check. (Read in Forge's patches, branches 1.19.2, 1.20.1, 1.21.1, 1.21.11 and 26.1.2 to 26.4.) And its isFertile, whose default (IForgeBlock's) answers soil.getValue(MOISTURE) > 0 for
 	//   vanilla's farmland (43 to 52: soil.is(FARMLAND); 61: a FarmBlock; 64 to 67: a FarmlandBlock) and false otherwise.
 	// So for a soil keeping the defaults the platform's answer is vanilla's where VANILLA_SOIL says (NeoForge 21.x and
 	// Forge 52 and 61: vanilla's farmland or no farm block; Forge 64 to 67: no farmland block, or tagged #grows_crops; Forge
 	// 43 and 47 always, for a crop keeping its checks), and vanilla's farmland check goes back there; NeoForge 26.x already
 	// makes it in its default's branch. The moisture check goes back for vanilla's farmland (VANILLA_FARMLAND), for which every
 	// default answers vanilla's getValue(MOISTURE) > 0 (the property is farmland's), and which vanilla's code always checks
-	// for moisture. Every other soil, and on Forge a crop overriding one of its checks or no CropBlock (a stem, the pitcher
-	// crop), is asked as the platform has it, without the hooks.
+	// for moisture. Every other soil, and on Forge a crop overriding one of its checks, a stem on 64 to 67 or another block,
+	// is asked as the platform has it, without the hooks.
 	private static final String CROP = BLOCKS + "CropBlock";
+	private static final String STEM = BLOCKS + "StemBlock";
+	/** From 1.20: named by its class's name where the game may not have it. */
+	private static final String PITCHER_CROP = BLOCKS + "PitcherCropBlock";
 	private static final String FARM_BLOCK = BLOCKS + "FarmBlock";
 	private static final String FARMLAND_BLOCK = BLOCKS + "FarmlandBlock";
 	/** NeoForge 21.1's TriState; 21.11 on, NeoForge's canSustainPlant answers Minecraft's own, which NeoForge gives the same methods. */
 	private static final String TRI_STATE = "net/neoforged/neoforge/common/util/TriState";
 	private static final String MINECRAFT_TRI_STATE = "net/minecraft/util/TriState";
 	private static final String PLANTABLE = "net/minecraftforge/common/IPlantable";
+	private static final String PLANT_TYPE_CLASS = "net/minecraftforge/common/PlantType";
 	private static final String DIRECTION = "Lnet/minecraft/core/Direction;";
 	private static final String SUSTAIN_DESC = "(" + GETTER + POS + DIRECTION + "L" + STATE + ";)L" + TRI_STATE + ";";
 	private static final String SUSTAIN_1211_DESC = "(" + GETTER + POS + DIRECTION + "L" + STATE + ";)L" + MINECRAFT_TRI_STATE + ";";
@@ -891,6 +904,9 @@ final class VanillaCalls {
 	/** The helper asking whether a crop's class keeps its checks Forge's canSustainPlant asks (Forge's farmland checks), and its answers' field. */
 	private static final String KEEPS_CROP = "fabricated$keepsCropDefault";
 	private static final String KNOWN_CROP = "fabricated$overridingCrop";
+	/** The same of a stem's checks and the pitcher crop's, whose answers share {@link #KNOWN_CROP}: their classes are apart. */
+	private static final String KEEPS_STEM = "fabricated$keepsStemDefault";
+	private static final String KEEPS_PITCHER = "fabricated$keepsPitcherDefault";
 	/** The helper making NeoForge's TriState of vanilla's answer: {@code TRUE} or {@code FALSE}. */
 	private static final String TRI_STATE_OF = "fabricated$triState";
 
@@ -1193,7 +1209,8 @@ final class VanillaCalls {
 		List<MethodNode> helpers = null;
 		if (rows.stream().anyMatch(VanillaCalls::checks)) {
 			try {
-				helpers = keepsHelpers(node.name, rows.stream().anyMatch(row -> row.extension() != null && row.extension().leadsThrough()));
+				helpers = keepsHelpers(node.name, rows.stream().anyMatch(row -> row.form() != null && row.form().takesCrop()
+						|| row.extension() != null && row.extension().leadsThrough()));
 			} catch (RuntimeException e) {
 				return restored; // the check can't be copied: nothing is put back, in pre-flight's view as at load
 			}
@@ -1317,12 +1334,12 @@ final class VanillaCalls {
 				: row.form() == OnReceiver.GOLD_HOLDER ? ", as is armour whose material the platform's check, by identity, and vanilla's Holder.is answer"
 						+ " differently for (gold's under another holder)"
 				: row.form() == OnReceiver.FARMLAND ? ", as is a farm block that isn't vanilla's farmland, which NeoForge counts as farmland"
-				: row.form() == OnReceiver.FORGE_FARMLAND ? ", as is every soil of a crop that isn't a CropBlock (a stem, the pitcher crop) or overrides one of"
-						+ " the checks Forge asks it (mayPlaceOn, getPlant, getPlantType), and, where Forge's crops take any farm block, one that isn't"
-						+ " vanilla's farmland"
+				: row.form() == OnReceiver.FORGE_FARMLAND ? ", as is every soil of a block that is no CropBlock, stem or vanilla's pitcher crop, or of one"
+						+ " overriding one of the checks Forge asks it (mayPlaceOn, getPlant, getPlantType), and, where Forge's crops take any farm block, one"
+						+ " that isn't vanilla's farmland"
 				: row.form() == OnReceiver.GROWS_CROPS ? ", as is a farmland block not tagged #minecraft:grows_crops, which Forge counts as farmland, and"
-						+ " every soil of a crop that isn't a CropBlock (a stem, the pitcher crop) or overrides one of the checks Forge asks it (mayPlaceOn,"
-						+ " getPlant, getPlantType)"
+						+ " every soil of a stem, whose own soils Forge asks it, and of a block that is no CropBlock or vanilla's pitcher crop or overrides one"
+						+ " of the checks Forge asks it (mayPlaceOn, getPlant, getPlantType)"
 				: row.form() == OnReceiver.MOISTURE || row.form() == OnReceiver.MOISTURE_OR_ELSE ? ", as is every soil but vanilla's farmland" : "";
 		return "Fabricated puts it back there for the " + nouns + " keeping that method's default" + event + ", so the hook applies to them, and "
 				+ (noun.equals("item") ? "an " : "a ") + noun + " overriding it is asked as the platform has it, without the hook" + also;
@@ -2647,7 +2664,9 @@ final class VanillaCalls {
 		}
 		if (form.takesCrop() && indexOf(node, KEEPS_CROP, "(Ljava/lang/Object;)Z") < 0) {
 			node.fields.add(new FieldNode(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC, KNOWN_CROP, "Ljava/lang/ClassValue;", null, null));
-			node.methods.add(keepsCrop(node.name, srg));
+			node.methods.add(keepsChecks(node.name, KEEPS_CROP, List.of(CROP, CROP, PLANTABLE), srg));
+			if (form == OnReceiver.FORGE_FARMLAND) node.methods.add(keepsChecks(node.name, KEEPS_STEM, List.of(STEM, STEM, STEM), srg));
+			node.methods.add(keepsPitcher(node.name, srg));
 		}
 	}
 
@@ -2676,8 +2695,9 @@ final class VanillaCalls {
 	 * answers what the platform's canSustainPlant default does for the soil, and on Forge the crop (SEAM-12). NeoForge 21.1
 	 * and 21.11, whose default's DEFAULT then asks {@code instanceof FarmBlock}, and Forge 52 and 61, whose CropBlock's
 	 * {@code mayPlaceOn} asks the same: {@code soil.getBlock() == Blocks.FARMLAND || !(soil.getBlock() instanceof FarmBlock)}.
-	 * Forge first asks that the crop is a {@code CropBlock} keeping {@code mayPlaceOn}, {@code getPlant} and
-	 * {@code getPlantType} ({@link #keepsCrop}), the plant type then CROP, whose check is vanilla's: on Forge 43 and 47, whose
+	 * Forge first asks that the crop is one whose checks are vanilla's ({@link #cropChecks}): a {@code CropBlock}, a stem (up to
+	 * 61) or vanilla's pitcher crop keeping {@code mayPlaceOn}, {@code getPlant} and {@code getPlantType}, the plant type then
+	 * CROP, whose check is vanilla's: on Forge 43 and 47, whose
 	 * {@code mayPlaceOn} is vanilla's {@code is(FARMLAND)}, nothing more; on Forge 64 to 67, whose {@code mayPlaceOn} asks
 	 * {@code instanceof FarmlandBlock} and whose CROP check is vanilla's {@code is(GROWS_CROPS)}:
 	 * {@code !(soil.getBlock() instanceof FarmlandBlock) || soil.is(BlockTags.GROWS_CROPS)}.
@@ -2688,13 +2708,16 @@ final class VanillaCalls {
 		MethodNode method = new MethodNode(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC, VANILLA_SOIL, soilHelperDesc(form), null, null);
 		InsnList code = method.instructions;
 		LabelNode yes = new LabelNode(), no = new LabelNode();
+		// Where no check of the soil is left to make (Forge 43 and 47), the crop's checks answer.
+		boolean soilChecked = form == OnReceiver.GROWS_CROPS || !forge || !srg;
 		if (forge) {
-			code.add(new VarInsnNode(Opcodes.ALOAD, 1));
-			code.add(new TypeInsnNode(Opcodes.INSTANCEOF, CROP));
-			code.add(new JumpInsnNode(Opcodes.IFEQ, no));
-			code.add(new VarInsnNode(Opcodes.ALOAD, 1));
-			code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, owner, KEEPS_CROP, "(Ljava/lang/Object;)Z", false));
-			code.add(new JumpInsnNode(Opcodes.IFEQ, no));
+			LabelNode checked = soilChecked ? new LabelNode() : yes;
+			cropChecks(code, owner, form, params, checked, no);
+			// Where the answer is yes, its own label and frame follow: one frame stands at one place.
+			if (soilChecked) {
+				code.add(checked);
+				code.add(new FrameNode(Opcodes.F_NEW, params.length, params, 0, new Object[0]));
+			}
 		}
 		if (form == OnReceiver.GROWS_CROPS) {
 			code.add(new VarInsnNode(Opcodes.ALOAD, 0));
@@ -2705,7 +2728,7 @@ final class VanillaCalls {
 			code.add(new FieldInsnNode(Opcodes.GETSTATIC, GROWS_CROPS.owner(), GROWS_CROPS.name(), GROWS_CROPS.desc()));
 			code.add(invoke(IS_BLOCK_TAG, srg));
 			code.add(new JumpInsnNode(Opcodes.IFEQ, no));
-		} else if (!forge || !srg) {
+		} else if (soilChecked) {
 			LabelNode farmland = new LabelNode();
 			code.add(new VarInsnNode(Opcodes.ALOAD, 0));
 			code.add(invoke(GET_BLOCK, srg));
@@ -2727,9 +2750,63 @@ final class VanillaCalls {
 		code.add(new FrameNode(Opcodes.F_NEW, params.length, params, 0, new Object[0]));
 		code.add(new InsnNode(Opcodes.ICONST_0));
 		code.add(new InsnNode(Opcodes.IRETURN));
-		method.maxStack = 3;
+		method.maxStack = 4;
 		method.maxLocals = params.length;
 		return method;
+	}
+
+	/**
+	 * The start of Forge's {@code fabricated$vanillaSoil}: goes to {@code checked} where the crop (the second parameter) is one
+	 * whose checks Forge's canSustainPlant asks are vanilla's, else to {@code no}. A {@code CropBlock} keeping them; up to 61
+	 * ({@link OnReceiver#FORGE_FARMLAND}) a stem keeping {@code StemBlock}'s; and vanilla's pitcher crop keeping its class's
+	 * and {@code IPlantable}'s, whose plant type is CROP for vanilla's block alone: the platform's own method is asked, which
+	 * reads neither parameter.
+	 */
+	private static void cropChecks(InsnList code, String owner, OnReceiver form, Object[] params, LabelNode checked, LabelNode no) {
+		LabelNode other = new LabelNode();
+		code.add(new VarInsnNode(Opcodes.ALOAD, 1));
+		code.add(new TypeInsnNode(Opcodes.INSTANCEOF, CROP));
+		code.add(new JumpInsnNode(Opcodes.IFEQ, other));
+		code.add(new VarInsnNode(Opcodes.ALOAD, 1));
+		code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, owner, KEEPS_CROP, "(Ljava/lang/Object;)Z", false));
+		code.add(new JumpInsnNode(Opcodes.IFEQ, no));
+		code.add(new JumpInsnNode(Opcodes.GOTO, checked));
+		code.add(other);
+		code.add(new FrameNode(Opcodes.F_NEW, params.length, params, 0, new Object[0]));
+		if (form == OnReceiver.FORGE_FARMLAND) {
+			LabelNode noStem = new LabelNode();
+			code.add(new VarInsnNode(Opcodes.ALOAD, 1));
+			code.add(new TypeInsnNode(Opcodes.INSTANCEOF, STEM));
+			code.add(new JumpInsnNode(Opcodes.IFEQ, noStem));
+			code.add(new VarInsnNode(Opcodes.ALOAD, 1));
+			code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, owner, KEEPS_STEM, "(Ljava/lang/Object;)Z", false));
+			code.add(new JumpInsnNode(Opcodes.IFEQ, no));
+			code.add(new JumpInsnNode(Opcodes.GOTO, checked));
+			code.add(noStem);
+			code.add(new FrameNode(Opcodes.F_NEW, params.length, params, 0, new Object[0]));
+		}
+		code.add(new VarInsnNode(Opcodes.ALOAD, 1));
+		code.add(new TypeInsnNode(Opcodes.INSTANCEOF, PLANTABLE));
+		code.add(new JumpInsnNode(Opcodes.IFEQ, no));
+		// By its name: 1.19.2 has no such class, and a subclass's plant type isn't CROP.
+		code.add(new VarInsnNode(Opcodes.ALOAD, 1));
+		code.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, "java/lang/Object", "getClass", "()Ljava/lang/Class;", false));
+		code.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, "java/lang/Class", "getName", "()Ljava/lang/String;", false));
+		code.add(new LdcInsnNode(PITCHER_CROP.replace('/', '.')));
+		code.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, "java/lang/String", "equals", "(Ljava/lang/Object;)Z", false));
+		code.add(new JumpInsnNode(Opcodes.IFEQ, no));
+		code.add(new VarInsnNode(Opcodes.ALOAD, 1));
+		code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, owner, KEEPS_PITCHER, "(Ljava/lang/Object;)Z", false));
+		code.add(new JumpInsnNode(Opcodes.IFEQ, no));
+		code.add(new FieldInsnNode(Opcodes.GETSTATIC, PLANT_TYPE_CLASS, "CROP", "L" + PLANT_TYPE_CLASS + ";"));
+		code.add(new VarInsnNode(Opcodes.ALOAD, 1));
+		code.add(new TypeInsnNode(Opcodes.CHECKCAST, PLANTABLE));
+		code.add(new InsnNode(Opcodes.ACONST_NULL));
+		code.add(new InsnNode(Opcodes.ACONST_NULL));
+		code.add(new MethodInsnNode(Opcodes.INVOKEINTERFACE, PLANTABLE, PLANT_TYPE.name(), PLANT_TYPE.desc(), true));
+		code.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, "java/lang/Object", "equals", "(Ljava/lang/Object;)Z", false));
+		code.add(new JumpInsnNode(Opcodes.IFEQ, no));
+		code.add(new JumpInsnNode(Opcodes.GOTO, checked));
 	}
 
 	/** The descriptor of the row's {@code fabricated$triState}: of the TriState its platform's call answers (NeoForge's on 21.1, Minecraft's on 21.11). */
@@ -2759,19 +2836,18 @@ final class VanillaCalls {
 	}
 
 	/**
-	 * {@code private static boolean fabricated$keepsCropDefault(Object crop)}: {@link KeepsDefault#keepsMethods} of the crop
-	 * for the checks Forge's canSustainPlant asks of it, CropBlock's {@code mayPlaceOn}, {@code getPlant} (VegetationBlock's
-	 * or BushBlock's, which CropBlock keeps) and IPlantable's {@code getPlantType}: one answer for the class, kept as
-	 * {@link #keepsDefault}'s are.
+	 * {@code private static boolean <name>(Object crop)}: {@link KeepsDefault#keepsMethods} of the crop for the checks Forge's
+	 * canSustainPlant asks of it, {@code mayPlaceOn}, {@code getPlant} and {@code getPlantType}, each as the class of
+	 * {@code bases} has it (CropBlock's or StemBlock's; getPlant VegetationBlock's or BushBlock's above them, getPlantType
+	 * IPlantable's, but StemBlock's own): one answer for the class, kept as {@link #keepsDefault}'s are.
 	 */
-	private static MethodNode keepsCrop(String owner, boolean srg) {
-		MethodNode method = new MethodNode(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC, KEEPS_CROP, "(Ljava/lang/Object;)Z", null, null);
+	private static MethodNode keepsChecks(String owner, String name, List<String> bases, boolean srg) {
+		MethodNode method = new MethodNode(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC, name, "(Ljava/lang/Object;)Z", null, null);
 		InsnList code = method.instructions;
 		known(code, owner, KNOWN_CROP, "java/lang/Object");
 		askedFirst(code, owner, "java/lang/Object", parameter(), ASKED_ONE);
 		code.add(new VarInsnNode(Opcodes.ALOAD, 0));
 		List<Member> checks = List.of(MAY_PLACE_ON, PLANT, PLANT_TYPE);
-		List<String> bases = List.of(CROP, CROP, PLANTABLE);
 		code.add(new IntInsnNode(Opcodes.BIPUSH, checks.size()));
 		code.add(new TypeInsnNode(Opcodes.ANEWARRAY, "java/lang/Class"));
 		for (int i = 0; i < checks.size(); i++) {
@@ -2799,6 +2875,24 @@ final class VanillaCalls {
 		code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, owner, "fabricated$keepsMethods", KEEPS_METHODS, false));
 		code.add(new InsnNode(Opcodes.IRETURN));
 		method.maxStack = 12;
+		method.maxLocals = 2;
+		return method;
+	}
+
+	/**
+	 * {@link #keepsChecks} of the pitcher crop, whose class is given by its name ({@link KeepsDefault#keepsMethodsNamed}):
+	 * 1.19.2 has none, and nothing goes back in a class whose helpers name a class the game lacks ({@link #resolves}).
+	 */
+	private static MethodNode keepsPitcher(String owner, boolean srg) {
+		MethodNode method = new MethodNode(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC, KEEPS_PITCHER, "(Ljava/lang/Object;)Z", null, null);
+		InsnList code = method.instructions;
+		known(code, owner, KNOWN_CROP, "java/lang/Object");
+		askedFirst(code, owner, "java/lang/Object", parameter(), ASKED_ONE);
+		code.add(new VarInsnNode(Opcodes.ALOAD, 0));
+		kept(code, owner, List.of(MAY_PLACE_ON.of(PITCHER_CROP), PLANT.of(PITCHER_CROP), PLANT_TYPE), srg);
+		code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, owner, "fabricated$keepsMethodsNamed", KEEPS_METHODS_NAMED, false));
+		code.add(new InsnNode(Opcodes.IRETURN));
+		method.maxStack = 14;
 		method.maxLocals = 2;
 		return method;
 	}
@@ -3221,7 +3315,7 @@ final class VanillaCalls {
 	private static final String KEEPS_AND_METHOD = "(Ljava/lang/ClassValue;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Class;Ljava/lang/Class;Ljava/lang/String;"
 			+ "[Ljava/lang/Class;[Ljava/lang/Class;Ljava/lang/Class;Ljava/lang/String;[Ljava/lang/Class;)Z";
 	private static final String KEEPS_OWNER = Type.getInternalName(KeepsDefault.class);
-	/** {@link KeepsDefault}'s methods asking of classes by name, which only the rows leading through several methods need. */
+	/** {@link KeepsDefault}'s methods asking of classes by name, which only the rows leading through several methods and Forge's crops need. */
 	private static final Set<String> NAMED_KEEPS = Set.of("keepsMethodsNamed", "classNamed");
 	private static volatile byte[] keepsClass;
 
@@ -3231,7 +3325,7 @@ final class VanillaCalls {
 	 * the class's. They name only the JDK's classes. Read afresh for each class: a tree shared between threads isn't safe to
 	 * copy (ASM's {@code MethodNode.accept} resets and sets its labels' state as it goes), and translation reads classes in
 	 * parallel. The ones asking of classes by name ({@link #NAMED_KEEPS}) are copied only where {@code named}: a class whose
-	 * rows lead through several methods (the sound sets) needs them, and the others stay as they were.
+	 * rows lead through several methods (the sound sets) or ask the pitcher crop needs them, and the others stay as they were.
 	 */
 	private static List<MethodNode> keepsHelpers(String owner, boolean named) {
 		byte[] data = keepsClass;
@@ -3723,14 +3817,17 @@ final class VanillaCalls {
 				case FLATTEN -> others.computeIfAbsent(SHOVEL, k -> new TreeSet<>()).add("getShovelPathingState");
 				// A crop's growth speed (SEAM-12). Vanilla's farmland check, BlockStateBase.is, which the defaults don't make for
 				// a farm block (NeoForge 21.x's and Forge 52's and 61's ask instanceof, Forge 64 to 67's mayPlaceOn too); and on
-				// Forge the crop's checks Block's canSustainPlant asks, which the crops keeping them no longer reach: its
-				// mayPlaceOn, its plant (BushBlock's, from 1.21.5 VegetationBlock's, IPlantable's) and its plant type.
+				// Forge the crop's checks Block's canSustainPlant asks, which the crops keeping them (stems and the pitcher crop
+				// among them) no longer reach: its mayPlaceOn, its plant (BushBlock's, from 1.21.5 VegetationBlock's, IPlantable's) and its plant type.
 				case FARMLAND -> others.computeIfAbsent(STATE_BASE, k -> new TreeSet<>()).addAll(List.of(IS_BLOCK.name(), IS_BLOCK.srgName()));
 				case FORGE_FARMLAND, GROWS_CROPS -> {
 					others.computeIfAbsent(STATE_BASE, k -> new TreeSet<>()).addAll(List.of(IS_BLOCK.name(), IS_BLOCK.srgName()));
 					// 26.x's tag check, TypedInstance.is(TagKey) (BlockStateBase declares only is(TagKey, Predicate) there).
 					if (row.form() == OnReceiver.GROWS_CROPS) others.computeIfAbsent(TYPED_INSTANCE, k -> new TreeSet<>()).add(IS_BLOCK_TAG.name());
-					others.computeIfAbsent(CROP, k -> new TreeSet<>()).addAll(List.of(MAY_PLACE_ON.name(), MAY_PLACE_ON.srgName()));
+					for (String crop : row.form() == OnReceiver.GROWS_CROPS ? List.of(CROP, PITCHER_CROP) : List.of(CROP, PITCHER_CROP, STEM)) {
+						others.computeIfAbsent(crop, k -> new TreeSet<>()).addAll(List.of(MAY_PLACE_ON.name(), MAY_PLACE_ON.srgName()));
+					}
+					if (row.form() == OnReceiver.FORGE_FARMLAND) others.computeIfAbsent(STEM, k -> new TreeSet<>()).add(PLANT_TYPE.name());
 					for (String plant : List.of(BLOCKS + "BushBlock", BLOCKS + "VegetationBlock", PLANTABLE)) {
 						others.computeIfAbsent(plant, k -> new TreeSet<>()).add(PLANT.name());
 					}

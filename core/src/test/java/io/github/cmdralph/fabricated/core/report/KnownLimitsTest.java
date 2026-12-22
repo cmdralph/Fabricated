@@ -96,21 +96,25 @@ class KnownLimitsTest {
 	}
 
 	/**
-	 * SEAM-12: on Forge, pre-flight's note of a hook of vanilla's farmland check in a crop's growth speed, which goes back for
-	 * the CropBlocks keeping their checks, names the stems and the pitcher crop it doesn't run for; by Mojang's names and
-	 * Forge 47's. Not NeoForge's note (its condition is the soil's, every plant's), nor the moisture check's (any plant's on
-	 * farmland), nor the note of a class a native mixin keeps, nor a hook left out with that message.
+	 * SEAM-12: on Forge 64 to 67, pre-flight's note of a hook of vanilla's farmland check in a crop's growth speed, which goes
+	 * back for the CropBlocks and the pitcher crop, names the stems it doesn't run for. Up to 61 it goes back for stems too, so
+	 * those notes name nothing. Not NeoForge's note (its condition is the soil's, every plant's), nor the moisture check's (any
+	 * plant's on farmland), nor the note of a class a native mixin keeps, nor a hook left out with that message.
 	 */
 	@Test
-	void aHookOfVanillasFarmlandCheckOnForgeNamesTheStemsAndThePitcherCrop() {
-		String forge = "@ModifyVariable capture hooks BlockState.is(Lnet/minecraft/world/level/block/Block;)Z in getGrowthSpeed, vanilla's call Forge's CropBlock"
+	void aHookOfVanillasFarmlandCheckOnForge26NamesTheStems() {
+		String note = "@ModifyVariable capture hooks BlockState.is(Lnet/minecraft/tags/TagKey;)Z in getGrowthSpeed, vanilla's call Forge's CropBlock"
 				+ " makes through the soil state's canSustainPlant(level, pos, facing, plantable) instead; Fabricated puts it back there for the soils"
-				+ " keeping that method's default (SEAM-12)";
-		for (String message : List.of(forge, forge.replace("BlockState.is(", "BlockState.m_60713_(").replace("in getGrowthSpeed,", "in m_52272_,"))) {
-			String limit = KnownLimits.ofFinding("Forge", new PreflightFinding(Severity.INFO, "balm.mixins.json", "net.blay09.mods.balm.mixin.FabricCropBlockMixin",
-					message, "", "capture()V"));
-			assertTrue(limit != null && limit.contains("a stem's growth and, from Minecraft 1.20, the pitcher crop's") && limit.endsWith("(SEAM-12)"),
-					message + ": " + limit);
+				+ " keeping that method's default, so the hook applies to them, and a soil overriding it is asked as the platform has it, without the hook";
+		String forge = note + ", as is a farmland block not tagged #minecraft:grows_crops, which Forge counts as farmland (SEAM-12)";
+		String limit = KnownLimits.ofFinding("Forge", new PreflightFinding(Severity.INFO, "balm.mixins.json", "net.blay09.mods.balm.mixin.FabricCropBlockMixin",
+				forge, "", "capture()V"));
+		assertTrue(limit != null && limit.contains("melon and pumpkin stems") && limit.endsWith("(SEAM-12)"), limit);
+		String upTo61 = note.replace("BlockState.is(Lnet/minecraft/tags/TagKey;)Z", "BlockState.is(Lnet/minecraft/world/level/block/Block;)Z")
+				+ ", as is every soil of a block that is no CropBlock (SEAM-12)";
+		for (String message : List.of(upTo61, upTo61.replace("BlockState.is(", "BlockState.m_60713_(").replace("in getGrowthSpeed,", "in m_52272_,"))) {
+			assertNull(KnownLimits.ofFinding("Forge", new PreflightFinding(Severity.INFO, "balm.mixins.json", "net.blay09.mods.balm.mixin.FabricCropBlockMixin",
+					message, "", "capture()V")), message);
 		}
 		// Not the note of a class a native mod's mixin keeps as Forge has it, where the hook runs for no crop.
 		String kept = "@ModifyVariable capture hooks BlockState.is(Lnet/minecraft/world/level/block/Block;)Z in getGrowthSpeed, vanilla's call Forge's CropBlock"
@@ -522,20 +526,31 @@ class KnownLimitsTest {
 	}
 
 	/**
-	 * SCREEN-3: FancyMenu's condition on vanilla's drawing of the version string in the title screen, which NeoForge 21.1
-	 * draws as its branding lines (the release's line); another version's call, another platform or another mod is none.
+	 * SCREEN-3, SCREEN-4: FancyMenu's condition on vanilla's drawing of the version string in the title screen, which NeoForge
+	 * and Forge draw as their branding lines: up to 1.21.1 a {@code drawString} answering an int (the release's line), on
+	 * 1.21.11 a void one, on 26.x {@code text}, on Forge 47 by SRG's names. Another mod's hook, or the same call hooked in
+	 * another method, is none.
 	 */
 	@Test
-	void fancyMenusTitleScreenVersionTextHookIsNamedOnNeoForge21() {
+	void fancyMenusTitleScreenVersionTextHookIsNamedOnNeoForgeAndForge() {
 		String line = "fancymenu: LEFT_OUT [fancymenu.fabric.mixins.json de.keksuccino.fancymenu.mixin.mixins.fabric.client.MixinFabricTitleScreen]"
 				+ " @WrapWithCondition in render expects @At(\"INVOKE\", target=\"Lnet/minecraft/client/gui/GuiGraphics;drawString(Lnet/minecraft/client/gui/Font;"
 				+ "Ljava/lang/String;III)I\"), which does not occur in that method - NeoForge or this Minecraft version changed the method body; the mod needs an"
 				+ " update or this mixin must be skipped.";
-		String limit = KnownLimits.ofFinding("NeoForge", reported(line));
-		assertTrue(limit != null && limit.endsWith("(SCREEN-3)") && limit.contains("BrandingControl"), limit);
-		assertNull(KnownLimits.ofFinding("Forge", reported(line)));
-		assertNull(KnownLimits.ofFinding("NeoForge", reported(otherMod(line))));
-		assertNull(KnownLimits.ofFinding("NeoForge", reported(line.replace("III)I", "III)V"))), "1.21.11's call isn't the one judged");
+		String later = line.replace("III)I", "III)V");
+		String extract = later.replace("in render expects", "in extractRenderState expects").replace("GuiGraphics;drawString(", "GuiGraphicsExtractor;text(");
+		String forge47 = line.replace("in render expects", "in m_88315_ expects").replace("drawString(", "m_280488_(");
+		for (String named : List.of(line, later, extract, forge47)) {
+			for (String platform : List.of("NeoForge", "Forge")) {
+				String limit = KnownLimits.ofFinding(platform, reported(named));
+				assertTrue(limit != null && limit.endsWith("(SCREEN-3)") && limit.contains("NeoForge and Forge") && limit.contains("BrandingControl"),
+						platform + " " + named + ": " + limit);
+			}
+			assertNull(KnownLimits.ofFinding("Forge", reported(otherMod(named))), named);
+		}
+		assertNull(KnownLimits.ofFinding("NeoForge", reported(line.replace("in render expects", "in renderPanorama expects"))), "another method's hook");
+		assertNull(KnownLimits.ofFinding("Forge", reported(extract.replace("in extractRenderState expects", "in init expects"))), "another method's hook");
+		assertNull(KnownLimits.ofFinding("NeoForge", reported(line.replace("III)I", "IIIZ)I"))), "another overload");
 	}
 
 	@Test
