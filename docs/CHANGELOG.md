@@ -3,6 +3,27 @@
 What changed, and how it was verified, newest first. What is open and what comes next is in
 [`roadmap.md`](roadmap.md); this file is the history.
 
+## 2026-12-22: early writes and Fabric conditions on Forge 52 to 67 (REG-15, REG-16, CI-8, MIX-3)
+
+- **REG-15** (P0), fixed on Forge 52 to 67: a Fabric mod that built a block or an item before Forge's registration, such as
+  from its pre-launch entrypoint, stopped the game with "Registry is already frozen", with or without Fabric API.
+- **REG-16** (P1), fixed on Forge 52 to 67: a Fabric mod can add to a vanilla registry, such as the custom stats, before its
+  main entrypoint.
+- **CI-8** (P1), fixed on Forge 52 to 67: a Fabric resource condition named in `forge:condition` is asked, and written back.
+  Before, the data didn't load, or, for a data pack registry's entry (from 26.3 recipes, advancements and loot tables too),
+  the world didn't. Not beside a mod providing Fabric API's resource conditions module. Forge 52 also has a check of a
+  Fabric brewing recipe.
+- **MIX-3** (P3): Forge's mixin configs require `@Overwrite`, as NeoForge's do, so a method that would silently replace a
+  game method stops the launch. Forge 43's and 47's own configs are still to do.
+- **HANG-2** closed: Minecraft 1.21.1's own fault, gone by 1.21.11. A stopping server can wait for itself to unload a chunk
+  that was called back; the four hangs seen in CI were all on 1.21.1.
+- **HUD-9** leaves the open findings for the roadmap's *Not in this pass*: hooks of Apoli and Puzzles Lib in the health
+  drawing NeoForge split up stay a known limit the report names. The repair tried could move a hook without what it needs.
+- **CORPUS-131** and **CORPUS-66** confirmed by release dry run 50931202289: the advanced corpus's client joins and leaves its
+  world on Forge 1.19.2, and Origins' screen no longer holds it on 1.21.1. **CORPUS-133** opened: on Forge 1.19.2 and 1.20.1 that client's
+  clicks and key presses on a screen asked none of Fabric API's events.
+- **CI**: Forge's fast matrix starts a server without Fabric API, and a small test mod writes to registries from pre-launch.
+
 ## 2026-12-21: PolyPlus 2.7.11 joins a world on NeoForge, channels announced after the join (NET-18, NET-19, NET-20)
 
 - **NET-18** (P0), fixed on every NeoForge version: PolyPlus 2.7.11, released the same day, stopped the game as it
