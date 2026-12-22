@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "id": "fabricated-testmod-prelaunch",
+  "version": "1.0.0",
+  "name": "Fabricated Test: throwing pre-launch entrypoint",
+  "entrypoints": {"preLaunch": ["io.github.cmdralph.fabricated.forgetest.prelaunch.ThrowingPreLaunch"]}
+}
