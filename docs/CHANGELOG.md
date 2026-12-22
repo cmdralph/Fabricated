@@ -3,7 +3,7 @@
 What changed, and how it was verified, newest first. What is open and what comes next is in
 [`roadmap.md`](roadmap.md); this file is the history.
 
-## 2026-12-21: PolyPlus 2.7.11 joins a world on NeoForge (NET-18)
+## 2026-12-21: PolyPlus 2.7.11 joins a world on NeoForge, channels announced after the join (NET-18, NET-19, NET-20)
 
 - **NET-18** (P0), fixed on every NeoForge version: PolyPlus 2.7.11, released the same day, stopped the game as it
   joined a world. It sends Fabric API's own `RegistrationPayload` to announce its channels, a class Fabricated's
@@ -14,7 +14,9 @@ What changed, and how it was verified, newest first. What is open and what comes
   connection as it joined. BCLib adds two registries by two mixins of one name, and Fabricated kept only the first one's
   hook. The advanced corpus run no longer asks for vanilla's debug lines, which never reached its log; the Forge test
   mod logs why a connection closes instead.
-- **NET-19** and **NET-20** opened: channels announced after the join, and a register packet a mod constructs itself.
+- **NET-19** (P1), fixed on every NeoForge version: channels a server or client announces or withdraws after the join now
+  reach `canSend`, `getSendable` and the channel events. What a connection keeps of them is bounded.
+- **NET-20** (P2), fixed on every NeoForge version: a register packet a mod constructs itself no longer fails to encode.
 - **Found** by the v0.6.0-beta.5 release's dry run, whose `client-polyfrost` runs take the newest PolyPlus.
 - **Verified** (local runs, 2026-12-21): the servers on all six NeoForge versions; on 26.3 `registration-payload` fails
   with the packet left as the mod made it. PolyPlus itself and Forgified Fabric API's client run in extended CI alone.
