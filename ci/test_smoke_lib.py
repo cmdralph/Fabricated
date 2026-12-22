@@ -38,10 +38,16 @@ printf 'the whole answer' > "$out"
 """
 
 
+# A branch has its own platforms' scripts only: main NeoForge's, the platform branches Forge's.
+PLATFORM, GAME, LOADER = next(row for row in (("neoforge", "1.21.1", "21.1.265"), ("forge", "1.21.1", "52.1.0"),
+                                              ("forge-legacy", "1.20.1", "47.4.0"))
+                              if (HERE / row[0] / "platform.sh").exists())
+
+
 def source_lib(script, cache, path_dir):
     """Runs a script after sourcing smoke-lib.sh as smoke.sh does (no errexit); its status and output."""
     env = dict(os.environ, SMOKE_CACHE=str(cache), SMOKE_RETRY_WAIT="0", PATH=f"{path_dir}{os.pathsep}{os.environ['PATH']}")
-    prelude = (f"platform=neoforge mc=1.21.1 loader=21.1.265 work={cache} side=\n"
+    prelude = (f"platform={PLATFORM} mc={GAME} loader={LOADER} work={cache} side=\n"
                f"source {HERE / 'smoke-lib.sh'}\n")
     result = subprocess.run(["bash", "-uc", prelude + script], capture_output=True, text=True, env=env, cwd=cache)
     return result.returncode, result.stdout + result.stderr
