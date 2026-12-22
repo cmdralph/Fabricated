@@ -1560,13 +1560,13 @@ The Forge branches' configs, the test mods' included: `forge` (Forge 52 and 61 t
 them on each branch, where the configs are. A version takes a config, and each mixin class, from its own folder
 (`mc/<platform>/<version>`), else from the first folder its `shared_sources` lists that has it, `mc/forge-shared` among
 them, with that folder's version groups that serve the version (`mc/forge-shared/1.21.1+` for 1.21.1 and later). `forge.` = `net.minecraftforge.`;
-"—" in a configs table means the key is unset. Only `fabricated-loot` and the Forge 61 to 67 renderer test mod set
-`overwrites.requireAnnotations`, which every NeoForge config sets: in the others, a method a mixin adds that its
-target already declares replaces the target's without an `@Overwrite` (MIX-3).
+"—" in a configs table means the key is unset. Every `mc/forge` and `mc/forge-shared` config sets
+`overwrites.requireAnnotations`, as every NeoForge config does. `forge-legacy`'s own, but `fabricated-loot`, don't: there a
+method a mixin adds that its target already declares replaces the target's without an `@Overwrite` (MIX-3).
 
 ### `mc/forge-shared/src/main/resources/fabricated-forge-diagnostics.mixins.json`
 
-Every Forge version's (43, 47, 52, 61 to 67), with its `UtilMixin` from the version group that serves it · package `io.github.cmdralph.fabricated.forge.diagnostics.mixin` · required=true · defaultRequire=1 · plugin=— · overwrites.requireAnnotations=—
+Every Forge version's (43, 47, 52, 61 to 67), with its `UtilMixin` from the version group that serves it · package `io.github.cmdralph.fabricated.forge.diagnostics.mixin` · required=true · defaultRequire=1 · plugin=— · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -1579,7 +1579,7 @@ Every Forge version's (43, 47, 52, 61 to 67), with its `UtilMixin` from the vers
 
 ### `mc/forge-shared/1.19.2-1.21.11/src/main/resources/fabricated-forge-fluid.mixins.json`
 
-Forge 43's, 47's, 52's and 61's, where the fluid checks by tag go by Forge's fluid types · package `io.github.cmdralph.fabricated.forge.fluid.mixin` · required=true · defaultRequire=1 · plugin=— · overwrites.requireAnnotations=—
+Forge 43's, 47's, 52's and 61's, where the fluid checks by tag go by Forge's fluid types · package `io.github.cmdralph.fabricated.forge.fluid.mixin` · required=true · defaultRequire=1 · plugin=— · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -1587,56 +1587,68 @@ Forge 43's, 47's, 52's and 61's, where the fluid checks by tag go by Forge's flu
 | mixins | EntityFabricWaterMixin | mc/forge-shared/1.19.2-1.21.11 (1.19.2, 1.20.1, 1.21.1, 1.21.11) | n.m.world.entity.Entity | @ModifyReturnValue → fabricated$eyesInFabricWater (the same, at the eyes) | "isEyeInFluid" | RETURN | — | default |
 | mixins | EntityFabricWaterMixin | mc/forge-shared/1.19.2-1.21.11 (1.19.2, 1.20.1, 1.21.1, 1.21.11) | n.m.world.entity.Entity | @ModifyReturnValue → fabricated$fabricWaterHeight (the same fluids' height) | "getFluidHeight" | RETURN | — | default |
 
-## Forge 61 to 67 (`forge`): 160 mixins in 42 configs
+### `mc/forge/commonall/src/main/resources/fabricated-forge-recipe-conditions.mixins.json`
+
+Every Forge version's from 52 on (52, 61 to 67), with the accessor of the folder that serves it · package `io.github.cmdralph.fabricated.forge.condition.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
+
+| Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
+|---|---|---|---|---|---|---|---|---|
+| mixins | ConditionRegistryOpsAccessor | 1.21.1 (1.21.1) | n.m.resources.RegistryOps | @Accessor → fabricated$conditionRegistries | "lookupProvider" |  | — | default |
+| mixins | ConditionRegistryOpsAccessor | commonto263 (1.21.11, 26.1.2, 26.2, 26.3) | n.m.resources.RegistryOps | @Accessor → fabricated$conditionRegistries | "lookupProvider" |  | — | default |
+| mixins | ConditionRegistryOpsAccessor | 26.4 (26.4) | n.m.resources.RegistryOps | @Accessor → fabricated$conditionRegistries | "getterProvider" |  | — | default |
+| mixins | ForgeConditionCodecsMixin | commonall (1.21.1, 1.21.11, 26.1.2, 26.2, 26.3, 26.4) | forge.registries.ForgeRegistry (remap=false) | @ModifyReturnValue → fabricated$fabricConditions (the registry of condition codecs also decodes a Fabric API condition's id, CI-8); @Shadow getRegistryKey | "getCodec" | RETURN | — | default |
+
+## Forge 61 to 67 (`forge`): 164 mixins in 43 configs
 
 | Config file | Package | Versions | Sections | defaultRequire | overwrites.requireAnnotations | plugin |
 |---|---|---|---|---|---|---|
-| `mc/forge/1.21.11/src/main/resources/fabricated-forge-bridge.mixins.json` | `io.github.cmdralph.fabricated.forge.bridge.mixin` | 1.21.11 | client 1 | 1 | — | none |
-| `mc/forge/1.21.11/src/main/resources/fabricated-forge-color.mixins.json` | `io.github.cmdralph.fabricated.forge.color.mixin` | 1.21.11 | client 1 | 1 | — | none |
-| `mc/forge/1.21.11/src/main/resources/fabricated-forge-conditions.mixins.json` | `io.github.cmdralph.fabricated.forge.resource.mixin` | 1.21.11 | mixins 2 | 1 | — | none |
-| `mc/forge/1.21.11/src/main/resources/fabricated-forge-damage.mixins.json` | `io.github.cmdralph.fabricated.forge.damage.mixin` | 1.21.11 | mixins 1 | 1 | — | none |
-| `mc/forge/1.21.11/src/main/resources/fabricated-forge-item.mixins.json` | `io.github.cmdralph.fabricated.forge.item.mixin` | 1.21.11 | mixins 4 | 1 | — | none |
-| `mc/forge/common26/src/main/resources/fabricated-forge-item.mixins.json` | `io.github.cmdralph.fabricated.forge.item.mixin` | 26.1.2, 26.2, 26.3, 26.4 | mixins 2 | 1 | — | none |
-| `mc/forge-shared/1.21.1+/src/main/resources/fabricated-forge-block.mixins.json` | `io.github.cmdralph.fabricated.forge.block.mixin` | 1.21.11, 26.1.2, 26.2, 26.3, 26.4 | mixins 1 | 1 | — | none |
-| `mc/forge/common26late/src/main/resources/fabricated-forge-block-late.mixins.json` | `io.github.cmdralph.fabricated.forge.block.late.mixin` | 26.2, 26.3, 26.4 | mixins 2 | 1 | — | none |
-| `mc/forge/26.3/src/main/resources/fabricated-forge-biome.mixins.json` | `io.github.cmdralph.fabricated.forge.biome.mixin` | 26.3 | mixins 1 | 1 | — | none |
-| `mc/forge/1.21.11/src/main/resources/fabricated-forge-frapi.mixins.json` | `io.github.cmdralph.fabricated.forge.rendering.mixin` | 1.21.11 | client 12 | 1 | — | `FrapiMixinPlugin` |
-| `mc/forge/1.21.11/src/main/resources/fabricated-forge-loot.mixins.json` | `io.github.cmdralph.fabricated.forge.loot.mixin` | 1.21.11 | mixins 2 | 1 | — | none |
-| `mc/forge/1.21.11/src/main/resources/fabricated-forge-particle.mixins.json` | `io.github.cmdralph.fabricated.forge.particle.mixin` | 1.21.11 | client 1 | 1 | — | none |
-| `mc/forge/1.21.11/src/main/resources/fabricated-keybinding.mixins.json` | `net.fabricmc.fabric.mixin.client.keybinding` | 1.21.11 | client 1 | 1 | — | none |
-| `mc/forge/26.1.2/src/main/resources/fabricated-forge-bridge.mixins.json` | `io.github.cmdralph.fabricated.forge.bridge.mixin` | 26.1.2 | client 1 | 1 | — | none |
-| `mc/forge/26.1.2/src/main/resources/fabricated-forge-damage.mixins.json` | `io.github.cmdralph.fabricated.forge.damage.mixin` | 26.1.2 | mixins 1 | 1 | — | none |
-| `mc/forge/26.1.2/src/main/resources/fabricated-forge-frapi-breaking.mixins.json` | `io.github.cmdralph.fabricated.forge.rendering.breaking` | 26.1.2 | client 1 | 1 | — | `FrapiMixinPlugin` |
-| `mc/forge/26.2/src/main/resources/fabricated-forge-frapi-breaking.mixins.json` | `io.github.cmdralph.fabricated.forge.rendering.breaking` | 26.2 | client 1 | 1 | — | `FrapiMixinPlugin` |
-| `mc/forge/26.3/src/main/resources/fabricated-forge-advancement.mixins.json` | `io.github.cmdralph.fabricated.forge.advancement.mixin` | 26.3 | mixins 1 | 1 | — | none |
-| `mc/forge/26.3/src/main/resources/fabricated-forge-frapi-breaking.mixins.json` | `io.github.cmdralph.fabricated.forge.rendering.breaking` | 26.3 | client 1 | 1 | — | `FrapiMixinPlugin` |
-| `mc/forge/26.3/src/main/resources/fabricated-forge-loot.mixins.json` | `io.github.cmdralph.fabricated.forge.loot.mixin` | 26.3 | mixins 4 | 1 | — | none |
-| `mc/forge/26.4/src/main/resources/fabricated-forge-advancement.mixins.json` | `io.github.cmdralph.fabricated.forge.advancement.mixin` | 26.4 | mixins 1 | 1 | — | none |
-| `mc/forge/26.4/src/main/resources/fabricated-forge-biome.mixins.json` | `io.github.cmdralph.fabricated.forge.biome.mixin` | 26.4 | mixins 1 | 1 | — | none |
-| `mc/forge/26.4/src/main/resources/fabricated-forge-creative-tab.mixins.json` | `io.github.cmdralph.fabricated.forge.creativetab.mixin` | 26.4 | client 1 | 1 | — | `CreativeTabMixinPlugin` |
-| `mc/forge/26.4/src/main/resources/fabricated-forge-frapi-breaking.mixins.json` | `io.github.cmdralph.fabricated.forge.rendering.breaking` | 26.4 | client 2 | 2 | — | `FrapiMixinPlugin` |
-| `mc/forge/26.4/src/main/resources/fabricated-forge-loot.mixins.json` | `io.github.cmdralph.fabricated.forge.loot.mixin` | 26.4 | mixins 4 | 1 | — | none |
-| `mc/forge/common26late/src/main/resources/fabricated-forge-shutdown.mixins.json` | `io.github.cmdralph.fabricated.forge.shutdown.mixin` | 26.2, 26.3, 26.4 | client 1 | 1 | — | none |
-| `mc/forge/common/src/main/resources/fabricated-forge-entity.mixins.json` | `io.github.cmdralph.fabricated.forge.entity.mixin` | 1.21.11, 26.1.2, 26.2, 26.3, 26.4 | mixins 2 | 1 | — | none |
-| `mc/forge/common/src/main/resources/fabricated-forge-interaction.mixins.json` | `io.github.cmdralph.fabricated.forge.interaction.mixin` | 1.21.11, 26.1.2, 26.2, 26.3, 26.4 | mixins 2 | 1 | — | none |
-| `mc/forge/common/src/main/resources/fabricated-forge-screen.mixins.json` | `io.github.cmdralph.fabricated.forge.screen.mixin` | 1.21.11, 26.1.2, 26.2, 26.3, 26.4 | client 2 | 1 | — | none |
-| `mc/forge/commonto263/src/main/resources/fabricated-forge.mixins.json` | `io.github.cmdralph.fabricated.forge.mixin` | 1.21.11, 26.1.2, 26.2, 26.3 | mixins 27 | 1 | — | `FabricatedMixinPlugin` |
-| `mc/forge/26.4/src/main/resources/fabricated-forge.mixins.json` | `io.github.cmdralph.fabricated.forge.mixin` | 26.4 | mixins 27 | 1 | — | `FabricatedMixinPlugin` |
+| `mc/forge/1.21.11/src/main/resources/fabricated-forge-bridge.mixins.json` | `io.github.cmdralph.fabricated.forge.bridge.mixin` | 1.21.11 | client 1 | 1 | true | none |
+| `mc/forge/1.21.11/src/main/resources/fabricated-forge-color.mixins.json` | `io.github.cmdralph.fabricated.forge.color.mixin` | 1.21.11 | client 1 | 1 | true | none |
+| `mc/forge/1.21.11/src/main/resources/fabricated-forge-conditions.mixins.json` | `io.github.cmdralph.fabricated.forge.resource.mixin` | 1.21.11 | mixins 2 | 1 | true | none |
+| `mc/forge/1.21.11/src/main/resources/fabricated-forge-damage.mixins.json` | `io.github.cmdralph.fabricated.forge.damage.mixin` | 1.21.11 | mixins 1 | 1 | true | none |
+| `mc/forge/1.21.11/src/main/resources/fabricated-forge-item.mixins.json` | `io.github.cmdralph.fabricated.forge.item.mixin` | 1.21.11 | mixins 4 | 1 | true | none |
+| `mc/forge/common26/src/main/resources/fabricated-forge-item.mixins.json` | `io.github.cmdralph.fabricated.forge.item.mixin` | 26.1.2, 26.2, 26.3, 26.4 | mixins 2 | 1 | true | none |
+| `mc/forge-shared/1.21.1+/src/main/resources/fabricated-forge-block.mixins.json` | `io.github.cmdralph.fabricated.forge.block.mixin` | 1.21.11, 26.1.2, 26.2, 26.3, 26.4 | mixins 1 | 1 | true | none |
+| `mc/forge/common26late/src/main/resources/fabricated-forge-block-late.mixins.json` | `io.github.cmdralph.fabricated.forge.block.late.mixin` | 26.2, 26.3, 26.4 | mixins 2 | 1 | true | none |
+| `mc/forge/26.3/src/main/resources/fabricated-forge-biome.mixins.json` | `io.github.cmdralph.fabricated.forge.biome.mixin` | 26.3 | mixins 1 | 1 | true | none |
+| `mc/forge/1.21.11/src/main/resources/fabricated-forge-frapi.mixins.json` | `io.github.cmdralph.fabricated.forge.rendering.mixin` | 1.21.11 | client 12 | 1 | true | `FrapiMixinPlugin` |
+| `mc/forge/1.21.11/src/main/resources/fabricated-forge-loot.mixins.json` | `io.github.cmdralph.fabricated.forge.loot.mixin` | 1.21.11 | mixins 2 | 1 | true | none |
+| `mc/forge/1.21.11/src/main/resources/fabricated-forge-particle.mixins.json` | `io.github.cmdralph.fabricated.forge.particle.mixin` | 1.21.11 | client 1 | 1 | true | none |
+| `mc/forge/1.21.11/src/main/resources/fabricated-keybinding.mixins.json` | `net.fabricmc.fabric.mixin.client.keybinding` | 1.21.11 | client 1 | 1 | true | none |
+| `mc/forge/26.1.2/src/main/resources/fabricated-forge-bridge.mixins.json` | `io.github.cmdralph.fabricated.forge.bridge.mixin` | 26.1.2 | client 1 | 1 | true | none |
+| `mc/forge/26.1.2/src/main/resources/fabricated-forge-damage.mixins.json` | `io.github.cmdralph.fabricated.forge.damage.mixin` | 26.1.2 | mixins 1 | 1 | true | none |
+| `mc/forge/26.1.2/src/main/resources/fabricated-forge-frapi-breaking.mixins.json` | `io.github.cmdralph.fabricated.forge.rendering.breaking` | 26.1.2 | client 1 | 1 | true | `FrapiMixinPlugin` |
+| `mc/forge/26.2/src/main/resources/fabricated-forge-frapi-breaking.mixins.json` | `io.github.cmdralph.fabricated.forge.rendering.breaking` | 26.2 | client 1 | 1 | true | `FrapiMixinPlugin` |
+| `mc/forge/26.3/src/main/resources/fabricated-forge-advancement.mixins.json` | `io.github.cmdralph.fabricated.forge.advancement.mixin` | 26.3 | mixins 1 | 1 | true | none |
+| `mc/forge/26.3/src/main/resources/fabricated-forge-frapi-breaking.mixins.json` | `io.github.cmdralph.fabricated.forge.rendering.breaking` | 26.3 | client 1 | 1 | true | `FrapiMixinPlugin` |
+| `mc/forge/26.3/src/main/resources/fabricated-forge-loot.mixins.json` | `io.github.cmdralph.fabricated.forge.loot.mixin` | 26.3 | mixins 4 | 1 | true | none |
+| `mc/forge/26.4/src/main/resources/fabricated-forge-advancement.mixins.json` | `io.github.cmdralph.fabricated.forge.advancement.mixin` | 26.4 | mixins 1 | 1 | true | none |
+| `mc/forge/26.4/src/main/resources/fabricated-forge-biome.mixins.json` | `io.github.cmdralph.fabricated.forge.biome.mixin` | 26.4 | mixins 1 | 1 | true | none |
+| `mc/forge/26.4/src/main/resources/fabricated-forge-creative-tab.mixins.json` | `io.github.cmdralph.fabricated.forge.creativetab.mixin` | 26.4 | client 1 | 1 | true | `CreativeTabMixinPlugin` |
+| `mc/forge/26.4/src/main/resources/fabricated-forge-frapi-breaking.mixins.json` | `io.github.cmdralph.fabricated.forge.rendering.breaking` | 26.4 | client 2 | 2 | true | `FrapiMixinPlugin` |
+| `mc/forge/26.4/src/main/resources/fabricated-forge-loot.mixins.json` | `io.github.cmdralph.fabricated.forge.loot.mixin` | 26.4 | mixins 4 | 1 | true | none |
+| `mc/forge/common26late/src/main/resources/fabricated-forge-shutdown.mixins.json` | `io.github.cmdralph.fabricated.forge.shutdown.mixin` | 26.2, 26.3, 26.4 | client 1 | 1 | true | none |
+| `mc/forge/common/src/main/resources/fabricated-forge-entity.mixins.json` | `io.github.cmdralph.fabricated.forge.entity.mixin` | 1.21.11, 26.1.2, 26.2, 26.3, 26.4 | mixins 2 | 1 | true | none |
+| `mc/forge/common/src/main/resources/fabricated-forge-interaction.mixins.json` | `io.github.cmdralph.fabricated.forge.interaction.mixin` | 1.21.11, 26.1.2, 26.2, 26.3, 26.4 | mixins 2 | 1 | true | none |
+| `mc/forge/common/src/main/resources/fabricated-forge-screen.mixins.json` | `io.github.cmdralph.fabricated.forge.screen.mixin` | 1.21.11, 26.1.2, 26.2, 26.3, 26.4 | client 2 | 1 | true | none |
+| `mc/forge/commonto263/src/main/resources/fabricated-forge.mixins.json` | `io.github.cmdralph.fabricated.forge.mixin` | 1.21.11, 26.1.2, 26.2, 26.3 | mixins 28 | 1 | true | `FabricatedMixinPlugin` |
+| `mc/forge/26.4/src/main/resources/fabricated-forge.mixins.json` | `io.github.cmdralph.fabricated.forge.mixin` | 26.4 | mixins 28 | 1 | true | `FabricatedMixinPlugin` |
 | `mc/forge/common/src/main/resources/fabricated-loot.mixins.json` | `net.fabricmc.fabric.mixin.loot` | 1.21.11, 26.1.2, 26.2, 26.3, 26.4 | mixins 5 | 1 | true | none |
-| `mc/forge/common/src/testmod/resources/fabricated-forge-testmod.mixins.json` | `io.github.cmdralph.fabricated.forgetest.mixin` | 1.21.11, 26.1.2, 26.2, 26.3, 26.4 | mixins 1, client 1 | 1 | — | none |
-| `mc/forge/common26to263/src/main/resources/fabricated-forge-frapi.mixins.json` | `io.github.cmdralph.fabricated.forge.rendering.mixin` | 26.1.2, 26.2, 26.3 | client 11 | 1 | — | `FrapiMixinPlugin` |
-| `mc/forge/26.4/src/main/resources/fabricated-forge-frapi.mixins.json` | `io.github.cmdralph.fabricated.forge.rendering.mixin` | 26.4 | client 10 | 1 | — | `FrapiMixinPlugin` |
-| `mc/forge/common26/src/main/resources/fabricated-forge-screen-chars.mixins.json` | `io.github.cmdralph.fabricated.forge.screen.chars.mixin` | 26.1.2, 26.2, 26.3, 26.4 | client 1 | 1 | — | none |
-| `mc/forge/common26early/src/main/resources/fabricated-keymapping.mixins.json` | `net.fabricmc.fabric.mixin.client.keymapping` | 26.1.2, 26.2 | client 1 | 1 | — | none |
-| `mc/forge/common263/src/main/resources/fabricated-keymapping-context.mixins.json` | `net.fabricmc.fabric.mixin.client.keymapping` | 26.3, 26.4 | client 8 (`mixinextras.minVersion 0.5.0`) | 1 | — | none |
-| `mc/forge/common26early/src/main/resources/fabricated-forge-loot.mixins.json` | `io.github.cmdralph.fabricated.forge.loot.mixin` | 26.1.2, 26.2 | mixins 2 | 1 | — | none |
+| `mc/forge/common/src/testmod/resources/fabricated-forge-testmod.mixins.json` | `io.github.cmdralph.fabricated.forgetest.mixin` | 1.21.11, 26.1.2, 26.2, 26.3, 26.4 | mixins 1, client 1 | 1 | true | none |
+| `mc/forge/common26to263/src/main/resources/fabricated-forge-frapi.mixins.json` | `io.github.cmdralph.fabricated.forge.rendering.mixin` | 26.1.2, 26.2, 26.3 | client 11 | 1 | true | `FrapiMixinPlugin` |
+| `mc/forge/26.4/src/main/resources/fabricated-forge-frapi.mixins.json` | `io.github.cmdralph.fabricated.forge.rendering.mixin` | 26.4 | client 10 | 1 | true | `FrapiMixinPlugin` |
+| `mc/forge/common26/src/main/resources/fabricated-forge-screen-chars.mixins.json` | `io.github.cmdralph.fabricated.forge.screen.chars.mixin` | 26.1.2, 26.2, 26.3, 26.4 | client 1 | 1 | true | none |
+| `mc/forge/common26early/src/main/resources/fabricated-keymapping.mixins.json` | `net.fabricmc.fabric.mixin.client.keymapping` | 26.1.2, 26.2 | client 1 | 1 | true | none |
+| `mc/forge/common263/src/main/resources/fabricated-keymapping-context.mixins.json` | `net.fabricmc.fabric.mixin.client.keymapping` | 26.3, 26.4 | client 8 (`mixinextras.minVersion 0.5.0`) | 1 | true | none |
+| `mc/forge/common26early/src/main/resources/fabricated-forge-loot.mixins.json` | `io.github.cmdralph.fabricated.forge.loot.mixin` | 26.1.2, 26.2 | mixins 2 | 1 | true | none |
 | `mc/forge/common26/src/testmodfrapi/resources/fabricated-testmod-frapi-forge.mixins.json` | `io.github.cmdralph.fabricated.testmod.frapi.forgemixin` | 26.1.2, 26.2, 26.3, 26.4 | client 4 | 1 | true | none |
-| `mc/forge-shared/src/main/resources/fabricated-forge-diagnostics.mixins.json` | `io.github.cmdralph.fabricated.forge.diagnostics.mixin` | 1.21.11, 26.1.2, 26.2, 26.3, 26.4 | mixins 4 | 1 | — | none |
-| `mc/forge-shared/1.19.2-1.21.11/src/main/resources/fabricated-forge-fluid.mixins.json` | `io.github.cmdralph.fabricated.forge.fluid.mixin` | 1.21.11 | mixins 1 | 1 | — | none |
+| `mc/forge-shared/src/main/resources/fabricated-forge-diagnostics.mixins.json` | `io.github.cmdralph.fabricated.forge.diagnostics.mixin` | 1.21.11, 26.1.2, 26.2, 26.3, 26.4 | mixins 4 | 1 | true | none |
+| `mc/forge-shared/1.19.2-1.21.11/src/main/resources/fabricated-forge-fluid.mixins.json` | `io.github.cmdralph.fabricated.forge.fluid.mixin` | 1.21.11 | mixins 1 | 1 | true | none |
+| `mc/forge/commonall/src/main/resources/fabricated-forge-recipe-conditions.mixins.json` | `io.github.cmdralph.fabricated.forge.condition.mixin` | 1.21.11, 26.1.2, 26.2, 26.3, 26.4 | mixins 2 | 1 | true | none |
 
 ### `mc/forge/1.21.11/src/main/resources/fabricated-forge-bridge.mixins.json`
 
-Versions: 1.21.11 · package `io.github.cmdralph.fabricated.forge.bridge.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 1.21.11 · package `io.github.cmdralph.fabricated.forge.bridge.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -1644,7 +1656,7 @@ Versions: 1.21.11 · package `io.github.cmdralph.fabricated.forge.bridge.mixin` 
 
 ### `mc/forge/1.21.11/src/main/resources/fabricated-forge-color.mixins.json`
 
-Versions: 1.21.11 · package `io.github.cmdralph.fabricated.forge.color.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 1.21.11 · package `io.github.cmdralph.fabricated.forge.color.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -1652,7 +1664,7 @@ Versions: 1.21.11 · package `io.github.cmdralph.fabricated.forge.color.mixin` �
 
 ### `mc/forge/1.21.11/src/main/resources/fabricated-forge-conditions.mixins.json`
 
-Versions: 1.21.11 · package `io.github.cmdralph.fabricated.forge.resource.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 1.21.11 · package `io.github.cmdralph.fabricated.forge.resource.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -1661,7 +1673,7 @@ Versions: 1.21.11 · package `io.github.cmdralph.fabricated.forge.resource.mixin
 
 ### `mc/forge/1.21.11/src/main/resources/fabricated-forge-damage.mixins.json`
 
-Versions: 1.21.11 · package `io.github.cmdralph.fabricated.forge.damage.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 1.21.11 · package `io.github.cmdralph.fabricated.forge.damage.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -1671,7 +1683,7 @@ Versions: 1.21.11 · package `io.github.cmdralph.fabricated.forge.damage.mixin` 
 
 ### `mc/forge/1.21.11/src/main/resources/fabricated-forge-item.mixins.json`
 
-Versions: 1.21.11 · package `io.github.cmdralph.fabricated.forge.item.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 1.21.11 · package `io.github.cmdralph.fabricated.forge.item.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -1682,7 +1694,7 @@ Versions: 1.21.11 · package `io.github.cmdralph.fabricated.forge.item.mixin` ·
 
 ### `mc/forge/common26/src/main/resources/fabricated-forge-item.mixins.json`
 
-Versions: 26.1.2, 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabricated.forge.item.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 26.1.2, 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabricated.forge.item.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -1691,7 +1703,7 @@ Versions: 26.1.2, 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabricated.for
 
 ### `mc/forge-shared/1.21.1+/src/main/resources/fabricated-forge-block.mixins.json`
 
-Versions: 1.21.11, 26.1.2, 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabricated.forge.block.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 1.21.11, 26.1.2, 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabricated.forge.block.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -1699,7 +1711,7 @@ Versions: 1.21.11, 26.1.2, 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabri
 
 ### `mc/forge/common26late/src/main/resources/fabricated-forge-block-late.mixins.json`
 
-Versions: 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabricated.forge.block.late.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabricated.forge.block.late.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -1708,7 +1720,7 @@ Versions: 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabricated.forge.block
 
 ### `mc/forge/26.3/src/main/resources/fabricated-forge-biome.mixins.json`
 
-Versions: 26.3 · package `io.github.cmdralph.fabricated.forge.biome.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 26.3 · package `io.github.cmdralph.fabricated.forge.biome.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -1716,7 +1728,7 @@ Versions: 26.3 · package `io.github.cmdralph.fabricated.forge.biome.mixin` · r
 
 ### `mc/forge/1.21.11/src/main/resources/fabricated-forge-frapi.mixins.json`
 
-Versions: 1.21.11 · package `io.github.cmdralph.fabricated.forge.rendering.mixin` · required=true · defaultRequire=1 · plugin=`FrapiMixinPlugin` · overwrites.requireAnnotations=—
+Versions: 1.21.11 · package `io.github.cmdralph.fabricated.forge.rendering.mixin` · required=true · defaultRequire=1 · plugin=`FrapiMixinPlugin` · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -1737,7 +1749,7 @@ Versions: 1.21.11 · package `io.github.cmdralph.fabricated.forge.rendering.mixi
 
 ### `mc/forge/1.21.11/src/main/resources/fabricated-forge-loot.mixins.json`
 
-Versions: 1.21.11 · package `io.github.cmdralph.fabricated.forge.loot.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 1.21.11 · package `io.github.cmdralph.fabricated.forge.loot.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -1747,7 +1759,7 @@ Versions: 1.21.11 · package `io.github.cmdralph.fabricated.forge.loot.mixin` ·
 
 ### `mc/forge/1.21.11/src/main/resources/fabricated-forge-particle.mixins.json`
 
-Versions: 1.21.11 · package `io.github.cmdralph.fabricated.forge.particle.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 1.21.11 · package `io.github.cmdralph.fabricated.forge.particle.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -1755,7 +1767,7 @@ Versions: 1.21.11 · package `io.github.cmdralph.fabricated.forge.particle.mixin
 
 ### `mc/forge/1.21.11/src/main/resources/fabricated-keybinding.mixins.json`
 
-Versions: 1.21.11 · package `net.fabricmc.fabric.mixin.client.keybinding` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 1.21.11 · package `net.fabricmc.fabric.mixin.client.keybinding` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -1763,7 +1775,7 @@ Versions: 1.21.11 · package `net.fabricmc.fabric.mixin.client.keybinding` · re
 
 ### `mc/forge/26.1.2/src/main/resources/fabricated-forge-bridge.mixins.json`
 
-Versions: 26.1.2 · package `io.github.cmdralph.fabricated.forge.bridge.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 26.1.2 · package `io.github.cmdralph.fabricated.forge.bridge.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -1771,7 +1783,7 @@ Versions: 26.1.2 · package `io.github.cmdralph.fabricated.forge.bridge.mixin` �
 
 ### `mc/forge/26.1.2/src/main/resources/fabricated-forge-damage.mixins.json`
 
-Versions: 26.1.2 · package `io.github.cmdralph.fabricated.forge.damage.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 26.1.2 · package `io.github.cmdralph.fabricated.forge.damage.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -1781,7 +1793,7 @@ Versions: 26.1.2 · package `io.github.cmdralph.fabricated.forge.damage.mixin` �
 
 ### `mc/forge/26.1.2/src/main/resources/fabricated-forge-frapi-breaking.mixins.json`
 
-Versions: 26.1.2 · package `io.github.cmdralph.fabricated.forge.rendering.breaking` · required=true · defaultRequire=1 · plugin=`FrapiMixinPlugin` · overwrites.requireAnnotations=—
+Versions: 26.1.2 · package `io.github.cmdralph.fabricated.forge.rendering.breaking` · required=true · defaultRequire=1 · plugin=`FrapiMixinPlugin` · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -1789,7 +1801,7 @@ Versions: 26.1.2 · package `io.github.cmdralph.fabricated.forge.rendering.break
 
 ### `mc/forge/26.2/src/main/resources/fabricated-forge-frapi-breaking.mixins.json`
 
-Versions: 26.2 · package `io.github.cmdralph.fabricated.forge.rendering.breaking` · required=true · defaultRequire=1 · plugin=`FrapiMixinPlugin` · overwrites.requireAnnotations=—
+Versions: 26.2 · package `io.github.cmdralph.fabricated.forge.rendering.breaking` · required=true · defaultRequire=1 · plugin=`FrapiMixinPlugin` · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -1797,7 +1809,7 @@ Versions: 26.2 · package `io.github.cmdralph.fabricated.forge.rendering.breakin
 
 ### `mc/forge/26.3/src/main/resources/fabricated-forge-advancement.mixins.json`
 
-Versions: 26.3 · package `io.github.cmdralph.fabricated.forge.advancement.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 26.3 · package `io.github.cmdralph.fabricated.forge.advancement.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -1805,7 +1817,7 @@ Versions: 26.3 · package `io.github.cmdralph.fabricated.forge.advancement.mixin
 
 ### `mc/forge/26.3/src/main/resources/fabricated-forge-frapi-breaking.mixins.json`
 
-Versions: 26.3 · package `io.github.cmdralph.fabricated.forge.rendering.breaking` · required=true · defaultRequire=1 · plugin=`FrapiMixinPlugin` · overwrites.requireAnnotations=—
+Versions: 26.3 · package `io.github.cmdralph.fabricated.forge.rendering.breaking` · required=true · defaultRequire=1 · plugin=`FrapiMixinPlugin` · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -1813,7 +1825,7 @@ Versions: 26.3 · package `io.github.cmdralph.fabricated.forge.rendering.breakin
 
 ### `mc/forge/26.3/src/main/resources/fabricated-forge-loot.mixins.json`
 
-Versions: 26.3 · package `io.github.cmdralph.fabricated.forge.loot.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 26.3 · package `io.github.cmdralph.fabricated.forge.loot.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -1825,7 +1837,7 @@ Versions: 26.3 · package `io.github.cmdralph.fabricated.forge.loot.mixin` · re
 
 ### `mc/forge/26.4/src/main/resources/fabricated-forge-advancement.mixins.json`
 
-Versions: 26.4 · package `io.github.cmdralph.fabricated.forge.advancement.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 26.4 · package `io.github.cmdralph.fabricated.forge.advancement.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -1833,7 +1845,7 @@ Versions: 26.4 · package `io.github.cmdralph.fabricated.forge.advancement.mixin
 
 ### `mc/forge/26.4/src/main/resources/fabricated-forge-biome.mixins.json`
 
-Versions: 26.4 · package `io.github.cmdralph.fabricated.forge.biome.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 26.4 · package `io.github.cmdralph.fabricated.forge.biome.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -1841,7 +1853,7 @@ Versions: 26.4 · package `io.github.cmdralph.fabricated.forge.biome.mixin` · r
 
 ### `mc/forge/26.4/src/main/resources/fabricated-forge-creative-tab.mixins.json`
 
-Versions: 26.4 · package `io.github.cmdralph.fabricated.forge.creativetab.mixin` · required=true · defaultRequire=1 · plugin=`CreativeTabMixinPlugin` · overwrites.requireAnnotations=—
+Versions: 26.4 · package `io.github.cmdralph.fabricated.forge.creativetab.mixin` · required=true · defaultRequire=1 · plugin=`CreativeTabMixinPlugin` · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -1849,7 +1861,7 @@ Versions: 26.4 · package `io.github.cmdralph.fabricated.forge.creativetab.mixin
 
 ### `mc/forge/26.4/src/main/resources/fabricated-forge-frapi-breaking.mixins.json`
 
-Versions: 26.4 · package `io.github.cmdralph.fabricated.forge.rendering.breaking` · required=true · defaultRequire=1 · plugin=`FrapiMixinPlugin` · overwrites.requireAnnotations=—
+Versions: 26.4 · package `io.github.cmdralph.fabricated.forge.rendering.breaking` · required=true · defaultRequire=1 · plugin=`FrapiMixinPlugin` · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -1858,7 +1870,7 @@ Versions: 26.4 · package `io.github.cmdralph.fabricated.forge.rendering.breakin
 
 ### `mc/forge/26.4/src/main/resources/fabricated-forge-loot.mixins.json`
 
-Versions: 26.4 · package `io.github.cmdralph.fabricated.forge.loot.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 26.4 · package `io.github.cmdralph.fabricated.forge.loot.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -1870,7 +1882,7 @@ Versions: 26.4 · package `io.github.cmdralph.fabricated.forge.loot.mixin` · re
 
 ### `mc/forge/common26late/src/main/resources/fabricated-forge-shutdown.mixins.json`
 
-Versions: 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabricated.forge.shutdown.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabricated.forge.shutdown.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -1878,7 +1890,7 @@ Versions: 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabricated.forge.shutd
 
 ### `mc/forge/common/src/main/resources/fabricated-forge-entity.mixins.json`
 
-Versions: 1.21.11, 26.1.2, 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabricated.forge.entity.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 1.21.11, 26.1.2, 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabricated.forge.entity.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -1888,7 +1900,7 @@ Versions: 1.21.11, 26.1.2, 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabri
 
 ### `mc/forge/common/src/main/resources/fabricated-forge-interaction.mixins.json`
 
-Versions: 1.21.11, 26.1.2, 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabricated.forge.interaction.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 1.21.11, 26.1.2, 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabricated.forge.interaction.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -1900,7 +1912,7 @@ Versions: 1.21.11, 26.1.2, 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabri
 
 ### `mc/forge/common/src/main/resources/fabricated-forge-screen.mixins.json`
 
-Versions: 1.21.11, 26.1.2, 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabricated.forge.screen.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 1.21.11, 26.1.2, 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabricated.forge.screen.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -1912,7 +1924,7 @@ Versions: 1.21.11, 26.1.2, 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabri
 
 ### `mc/forge/commonto263/src/main/resources/fabricated-forge.mixins.json`
 
-Versions: 1.21.11, 26.1.2, 26.2, 26.3 · package `io.github.cmdralph.fabricated.forge.mixin` · required=true · defaultRequire=1 · plugin=`FabricatedMixinPlugin` · overwrites.requireAnnotations=—
+Versions: 1.21.11, 26.1.2, 26.2, 26.3 · package `io.github.cmdralph.fabricated.forge.mixin` · required=true · defaultRequire=1 · plugin=`FabricatedMixinPlugin` · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -1924,6 +1936,8 @@ Versions: 1.21.11, 26.1.2, 26.2, 26.3 · package `io.github.cmdralph.fabricated.
 | mixins | NamespacedWrapperPendingHoldersMixin | mc/forge-shared/1.21.1+ (1.21.11,26.1.2,26.2,26.3) | forge.registries.NamespacedWrapper (`targets`) | @Inject → fabricated$beforeFreeze | "freeze" | HEAD | — | default |
 | mixins | NamespacedWrapperPendingHoldersMixin | mc/forge-shared/1.21.1+ (1.21.11,26.1.2,26.2,26.3) | forge.registries.NamespacedWrapper (`targets`) | @Inject → fabricated$afterFreeze | "freeze" | RETURN | — | default |
 | mixins | NamespacedWrapperEarlyWriteMixin | mc/forge-shared/1.21.1+ (1.21.11,26.1.2,26.2,26.3) | forge.registries.NamespacedWrapper (`targets`) | @WrapMethod → fabricated$openForEarlyWrite; @Shadow locked, delegate | "register(Lnet/minecraft/resources/ResourceKey;Ljava/lang/Object;Lnet/minecraft/core/RegistrationInfo;)Lnet/minecraft/core/Holder$Reference;" |  | — | default |
+| mixins | NamespacedWrapperEarlyWriteMixin | mc/forge-shared/1.21.1+ (1.21.11,26.1.2,26.2,26.3) | forge.registries.NamespacedWrapper (`targets`) | @WrapMethod → fabricated$openForEarlyHolder (an intrusive holder a block or item takes from a frozen wrapper before the main entrypoints opens it, REG-15); @Shadow frozen | "createIntrusiveHolder(Ljava/lang/Object;)Lnet/minecraft/core/Holder$Reference;" |  | — | default |
+| mixins | MappedRegistryEarlyWriteMixin | mc/forge-shared/1.21.1+ (1.21.11,26.1.2,26.2,26.3) | n.m.core.MappedRegistry | @Inject → fabricated$openForEarlyWrite (a write to the frozen root or a vanilla registry in it before the main entrypoints unfreezes it, REG-16); @Shadow frozen | "validateWrite(Lnet/minecraft/resources/ResourceKey;)V" | HEAD | — | default |
 | mixins | ForgeHooksChatDecoratorMixin | mc/forge-shared/1.21.1+ (1.21.11,26.1.2,26.2,26.3) | n.mf.common.ForgeHooks | @ModifyReturnValue → fabricated$thenServerDecorator (the server's chat decorator, which Fabric API's `ServerMessageDecoratorEvent` runs from, follows Forge's hook for ordinary chat, CHAT-1) | "onServerChatSubmittedEvent" | RETURN | — | default |
 | mixins | NamespacedWrapperAliasMixin | common (1.21.11,26.1.2,26.2,26.3) | forge.registries.NamespacedWrapper (`targets`) | @Inject → fabricated$refuseAliasName; adds methods addAlias; @Unique methods fabricated$addToForge; @Shadow locked, delegate; @Unique fields FABRICATED$LOGGER, fabricated$aliases | "register(Lnet/minecraft/resources/ResourceKey;Ljava/lang/Object;Lnet/minecraft/core/RegistrationInfo;)Lnet/minecraft/core/Holder$Reference;" | HEAD | — | default |
 | mixins | NamespacedWrapperAliasMixin | common (1.21.11,26.1.2,26.2,26.3) | forge.registries.NamespacedWrapper (`targets`) | @ModifyVariable → fabricated$aliasedName | "get(Lnet/minecraft/resources/Identifier;)Ljava/util/Optional;", "getValue(Lnet/minecraft/resources/Identifier;)Ljava/lang/Object;", "getOptional(Lnet/minecraft/resources/Identifier;)Ljava/util/Optional;", "containsKey(Lnet/minecraft/resources/Identifier;)Z", "getHolder(Lnet/minecraft/resources/Identifier;)Ljava/util/Optional;" | HEAD | — | default |
@@ -1954,7 +1968,7 @@ Versions: 1.21.11, 26.1.2, 26.2, 26.3 · package `io.github.cmdralph.fabricated.
 
 ### `mc/forge/26.4/src/main/resources/fabricated-forge.mixins.json`
 
-Versions: 26.4 · package `io.github.cmdralph.fabricated.forge.mixin` · required=true · defaultRequire=1 · plugin=`FabricatedMixinPlugin` · overwrites.requireAnnotations=—
+Versions: 26.4 · package `io.github.cmdralph.fabricated.forge.mixin` · required=true · defaultRequire=1 · plugin=`FabricatedMixinPlugin` · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -1965,6 +1979,8 @@ Versions: 26.4 · package `io.github.cmdralph.fabricated.forge.mixin` · require
 | mixins | NamespacedWrapperPendingHoldersMixin | mc/forge-shared/1.21.1+ (26.4) | forge.registries.NamespacedWrapper (`targets`) | @Inject → fabricated$beforeFreeze | "freeze" | HEAD | — | default |
 | mixins | NamespacedWrapperPendingHoldersMixin | mc/forge-shared/1.21.1+ (26.4) | forge.registries.NamespacedWrapper (`targets`) | @Inject → fabricated$afterFreeze | "freeze" | RETURN | — | default |
 | mixins | NamespacedWrapperEarlyWriteMixin | mc/forge-shared/1.21.1+ (26.4) | forge.registries.NamespacedWrapper (`targets`) | @WrapMethod → fabricated$openForEarlyWrite; @Shadow locked, delegate | "register(Lnet/minecraft/resources/ResourceKey;Ljava/lang/Object;Lnet/minecraft/core/RegistrationInfo;)Lnet/minecraft/core/Holder$Reference;" |  | — | default |
+| mixins | NamespacedWrapperEarlyWriteMixin | mc/forge-shared/1.21.1+ (26.4) | forge.registries.NamespacedWrapper (`targets`) | @WrapMethod → fabricated$openForEarlyHolder (an intrusive holder a block or item takes from a frozen wrapper before the main entrypoints opens it, REG-15); @Shadow frozen | "createIntrusiveHolder(Ljava/lang/Object;)Lnet/minecraft/core/Holder$Reference;" |  | — | default |
+| mixins | MappedRegistryEarlyWriteMixin | mc/forge-shared/1.21.1+ (26.4) | n.m.core.MappedRegistry | @Inject → fabricated$openForEarlyWrite (a write to the frozen root or a vanilla registry in it before the main entrypoints unfreezes it, REG-16); @Shadow frozen | "validateWrite(Lnet/minecraft/resources/ResourceKey;)V" | HEAD | — | default |
 | mixins | ForgeHooksChatDecoratorMixin | mc/forge-shared/1.21.1+ (26.4) | n.mf.common.ForgeHooks | @ModifyReturnValue → fabricated$thenServerDecorator (the server's chat decorator, which Fabric API's `ServerMessageDecoratorEvent` runs from, follows Forge's hook for ordinary chat, CHAT-1) | "onServerChatSubmittedEvent" | RETURN | — | default |
 | mixins | NamespacedWrapperAliasMixin | common (26.4) | forge.registries.NamespacedWrapper (`targets`) | @Inject → fabricated$refuseAliasName; adds methods addAlias; @Unique methods fabricated$addToForge; @Shadow locked, delegate; @Unique fields FABRICATED$LOGGER, fabricated$aliases | "register(Lnet/minecraft/resources/ResourceKey;Ljava/lang/Object;Lnet/minecraft/core/RegistrationInfo;)Lnet/minecraft/core/Holder$Reference;" | HEAD | — | default |
 | mixins | NamespacedWrapperAliasMixin | common (26.4) | forge.registries.NamespacedWrapper (`targets`) | @ModifyVariable → fabricated$aliasedName | "get(Lnet/minecraft/resources/Identifier;)Ljava/util/Optional;", "getValue(Lnet/minecraft/resources/Identifier;)Ljava/lang/Object;", "getOptional(Lnet/minecraft/resources/Identifier;)Ljava/util/Optional;", "containsKey(Lnet/minecraft/resources/Identifier;)Z", "getHolder(Lnet/minecraft/resources/Identifier;)Ljava/util/Optional;" | HEAD | — | default |
@@ -2043,7 +2059,7 @@ Versions: 1.21.11, 26.1.2, 26.2, 26.3, 26.4 · package `net.fabricmc.fabric.mixi
 
 ### `mc/forge/common/src/testmod/resources/fabricated-forge-testmod.mixins.json`
 
-Versions: 1.21.11, 26.1.2, 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabricated.forgetest.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 1.21.11, 26.1.2, 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabricated.forgetest.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -2059,7 +2075,7 @@ Versions: 1.21.11, 26.1.2, 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabri
 
 ### `mc/forge/common26to263/src/main/resources/fabricated-forge-frapi.mixins.json`
 
-Versions: 26.1.2, 26.2, 26.3 · package `io.github.cmdralph.fabricated.forge.rendering.mixin` · required=true · defaultRequire=1 · plugin=`FrapiMixinPlugin` · overwrites.requireAnnotations=—
+Versions: 26.1.2, 26.2, 26.3 · package `io.github.cmdralph.fabricated.forge.rendering.mixin` · required=true · defaultRequire=1 · plugin=`FrapiMixinPlugin` · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -2080,7 +2096,7 @@ Versions: 26.1.2, 26.2, 26.3 · package `io.github.cmdralph.fabricated.forge.ren
 
 ### `mc/forge/26.4/src/main/resources/fabricated-forge-frapi.mixins.json`
 
-Versions: 26.4 · package `io.github.cmdralph.fabricated.forge.rendering.mixin` · required=true · defaultRequire=1 · plugin=`FrapiMixinPlugin` · overwrites.requireAnnotations=—
+Versions: 26.4 · package `io.github.cmdralph.fabricated.forge.rendering.mixin` · required=true · defaultRequire=1 · plugin=`FrapiMixinPlugin` · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -2099,7 +2115,7 @@ Versions: 26.4 · package `io.github.cmdralph.fabricated.forge.rendering.mixin` 
 
 ### `mc/forge/common26/src/main/resources/fabricated-forge-screen-chars.mixins.json`
 
-Versions: 26.1.2, 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabricated.forge.screen.chars.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 26.1.2, 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabricated.forge.screen.chars.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -2107,7 +2123,7 @@ Versions: 26.1.2, 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabricated.for
 
 ### `mc/forge/common26early/src/main/resources/fabricated-keymapping.mixins.json`
 
-Versions: 26.1.2, 26.2 · package `net.fabricmc.fabric.mixin.client.keymapping` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 26.1.2, 26.2 · package `net.fabricmc.fabric.mixin.client.keymapping` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -2115,7 +2131,7 @@ Versions: 26.1.2, 26.2 · package `net.fabricmc.fabric.mixin.client.keymapping` 
 
 ### `mc/forge/common263/src/main/resources/fabricated-keymapping-context.mixins.json`
 
-Versions: 26.3, 26.4 · package `net.fabricmc.fabric.mixin.client.keymapping` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 26.3, 26.4 · package `net.fabricmc.fabric.mixin.client.keymapping` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -2138,7 +2154,7 @@ Versions: 26.3, 26.4 · package `net.fabricmc.fabric.mixin.client.keymapping` ·
 
 ### `mc/forge/common26early/src/main/resources/fabricated-forge-loot.mixins.json`
 
-Versions: 26.1.2, 26.2 · package `io.github.cmdralph.fabricated.forge.loot.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 26.1.2, 26.2 · package `io.github.cmdralph.fabricated.forge.loot.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -2181,8 +2197,8 @@ Versions: 26.1.2, 26.2, 26.3, 26.4 · package `io.github.cmdralph.fabricated.tes
 | `mc/forge-legacy/1.19.2/src/main/resources/fabricated-loot.mixins.json` | `net.fabricmc.fabric.mixin.loot` | 1.19.2 | mixins 7 | 1 | — | none |
 | `mc/forge-legacy/1.20.1/src/main/resources/fabricated-loot.mixins.json` | `net.fabricmc.fabric.mixin.loot` | 1.20.1 | mixins 7 | 1 | — | none |
 | `mc/forge-legacy/common/src/main/resources/fabricated-particles.mixins.json` | `net.fabricmc.fabric.mixin.client.particle` | 1.19.2, 1.20.1 | client 4 | 1 | — | none |
-| `mc/forge-shared/src/main/resources/fabricated-forge-diagnostics.mixins.json` | `io.github.cmdralph.fabricated.forge.diagnostics.mixin` | 1.19.2, 1.20.1 | mixins 4 | 1 | — | none |
-| `mc/forge-shared/1.19.2-1.21.11/src/main/resources/fabricated-forge-fluid.mixins.json` | `io.github.cmdralph.fabricated.forge.fluid.mixin` | 1.19.2, 1.20.1 | mixins 1 | 1 | — | none |
+| `mc/forge-shared/src/main/resources/fabricated-forge-diagnostics.mixins.json` | `io.github.cmdralph.fabricated.forge.diagnostics.mixin` | 1.19.2, 1.20.1 | mixins 4 | 1 | true | none |
+| `mc/forge-shared/1.19.2-1.21.11/src/main/resources/fabricated-forge-fluid.mixins.json` | `io.github.cmdralph.fabricated.forge.fluid.mixin` | 1.19.2, 1.20.1 | mixins 1 | 1 | true | none |
 | `mc/forge-legacy/1.19.2/src/testmodfrapi/resources/fabricated-testmod-frapi.mixins.json` | `io.github.cmdralph.fabricated.testmod.frapi.mixin` | 1.19.2 | client 2 | 1 | — | none |
 | `mc/forge-legacy/1.20.1/src/testmodfrapi/resources/fabricated-testmod-frapi.mixins.json` | `io.github.cmdralph.fabricated.testmod.frapi.mixin` | 1.20.1 | client 1 | 1 | — | none |
 
@@ -2567,7 +2583,7 @@ Versions: 1.20.1 · package `io.github.cmdralph.fabricated.testmod.frapi.mixin` 
 |---|---|---|---|---|---|---|---|---|
 | client | McRuntimeTestHoldMixin | mc/forge-legacy/common (1.20.1) | me.earth.mc_runtime_test.McRuntimeTest (`targets`) (@Pseudo) | @Inject → fabricatedFrapiTest$holdForMovingBlocks | "tickHook" | HEAD cancellable=true | — | default |
 
-## Forge 52 (`forge`): 77 mixins in 16 configs
+## Forge 52 (`forge`): 82 mixins in 18 configs
 
 Minecraft 1.21.1, in Mojang's names without a refmap, as on Forge 61 to 67. The mixins come from `mc/forge-shared` and its
 groups, as the source column says, but `NamespacedWrapperAliasMixin`, over 1.21.1's lookups, `LoadingRegistriesMixin`, on
@@ -2578,26 +2594,28 @@ vanilla network form (NET-13) and whose JSON form it makes with its own hook (CO
 
 | Config file | Package | Versions | Sections | defaultRequire | overwrites.requireAnnotations | plugin |
 |---|---|---|---|---|---|---|
-| `mc/forge/1.21.1/src/main/resources/fabricated-forge.mixins.json` | `io.github.cmdralph.fabricated.forge.mixin` | 1.21.1 | mixins 27, client 6 | 1 | — | `FabricatedMixinPlugin` |
+| `mc/forge/1.21.1/src/main/resources/fabricated-forge.mixins.json` | `io.github.cmdralph.fabricated.forge.mixin` | 1.21.1 | mixins 28, client 6 | 1 | true | `FabricatedMixinPlugin` |
 | `mc/forge/1.21.1/src/main/resources/fabricated-loot.mixins.json` | `net.fabricmc.fabric.mixin.loot` | 1.21.1 | mixins 4 | 1 | true | none |
-| `mc/forge/1.21.1/src/main/resources/fabricated-forge-loot.mixins.json` | `io.github.cmdralph.fabricated.forge.loot.mixin` | 1.21.1 | mixins 2 | 1 | — | none |
-| `mc/forge/1.21.1/src/main/resources/fabricated-forge-interaction.mixins.json` | `io.github.cmdralph.fabricated.forge.interaction.mixin` | 1.21.1 | mixins 1 | 1 | — | none |
-| `mc/forge/1.21.1/src/main/resources/fabricated-forge-entity.mixins.json` | `io.github.cmdralph.fabricated.forge.entity.mixin` | 1.21.1 | mixins 1 | 1 | — | none |
-| `mc/forge-shared/1.21.1+/src/main/resources/fabricated-forge-block.mixins.json` | `io.github.cmdralph.fabricated.forge.block.mixin` | 1.21.1 | mixins 1 | 1 | — | none |
-| `mc/forge/1.21.1/src/main/resources/fabricated-forge-color.mixins.json` | `io.github.cmdralph.fabricated.forge.color.mixin` | 1.21.1 | client 2 | 1 | — | none |
-| `mc/forge/1.21.1/src/main/resources/fabricated-keybinding.mixins.json` | `net.fabricmc.fabric.mixin.client.keybinding` | 1.21.1 | client 1 | 1 | — | none |
-| `mc/forge/1.21.1/src/main/resources/fabricated-particles.mixins.json` | `net.fabricmc.fabric.mixin.client.particle` | 1.21.1 | client 4 | 1 | — | none |
-| `mc/forge/1.21.1/src/main/resources/fabricated-forge-item.mixins.json` | `io.github.cmdralph.fabricated.forge.item.mixin` | 1.21.1 | mixins 4 | 1 | — | none |
-| `mc/forge/1.21.1/src/main/resources/fabricated-forge-content.mixins.json` | `io.github.cmdralph.fabricated.forge.content.mixin` | 1.21.1 | mixins 1 | 1 | — | none |
-| `mc/forge/1.21.1/src/main/resources/fabricated-forge-frapi.mixins.json` | `io.github.cmdralph.fabricated.forge.rendering.mixin` | 1.21.1 | client 6 | 1 | — | `FrapiMixinPlugin` |
-| `mc/forge/1.21.1/src/main/resources/fabricated-forge-screen.mixins.json` | `io.github.cmdralph.fabricated.forge.screen.mixin` | 1.21.1 | client 1 | 1 | — | none |
-| `mc/forge/1.21.1/src/testmod/resources/fabricated-forge-testmod.mixins.json` | `io.github.cmdralph.fabricated.forgetest.mixin` | 1.21.1 | mixins 6, client 5 | 1 | — | none |
-| `mc/forge-shared/src/main/resources/fabricated-forge-diagnostics.mixins.json` | `io.github.cmdralph.fabricated.forge.diagnostics.mixin` | 1.21.1 | mixins 4 | 1 | — | none |
-| `mc/forge-shared/1.19.2-1.21.11/src/main/resources/fabricated-forge-fluid.mixins.json` | `io.github.cmdralph.fabricated.forge.fluid.mixin` | 1.21.1 | mixins 1 | 1 | — | none |
+| `mc/forge/1.21.1/src/main/resources/fabricated-forge-loot.mixins.json` | `io.github.cmdralph.fabricated.forge.loot.mixin` | 1.21.1 | mixins 2 | 1 | true | none |
+| `mc/forge/1.21.1/src/main/resources/fabricated-forge-interaction.mixins.json` | `io.github.cmdralph.fabricated.forge.interaction.mixin` | 1.21.1 | mixins 1 | 1 | true | none |
+| `mc/forge/1.21.1/src/main/resources/fabricated-forge-entity.mixins.json` | `io.github.cmdralph.fabricated.forge.entity.mixin` | 1.21.1 | mixins 1 | 1 | true | none |
+| `mc/forge-shared/1.21.1+/src/main/resources/fabricated-forge-block.mixins.json` | `io.github.cmdralph.fabricated.forge.block.mixin` | 1.21.1 | mixins 1 | 1 | true | none |
+| `mc/forge/1.21.1/src/main/resources/fabricated-forge-color.mixins.json` | `io.github.cmdralph.fabricated.forge.color.mixin` | 1.21.1 | client 2 | 1 | true | none |
+| `mc/forge/1.21.1/src/main/resources/fabricated-keybinding.mixins.json` | `net.fabricmc.fabric.mixin.client.keybinding` | 1.21.1 | client 1 | 1 | true | none |
+| `mc/forge/1.21.1/src/main/resources/fabricated-particles.mixins.json` | `net.fabricmc.fabric.mixin.client.particle` | 1.21.1 | client 4 | 1 | true | none |
+| `mc/forge/1.21.1/src/main/resources/fabricated-forge-item.mixins.json` | `io.github.cmdralph.fabricated.forge.item.mixin` | 1.21.1 | mixins 4 | 1 | true | none |
+| `mc/forge/1.21.1/src/main/resources/fabricated-forge-content.mixins.json` | `io.github.cmdralph.fabricated.forge.content.mixin` | 1.21.1 | mixins 1 | 1 | true | none |
+| `mc/forge/1.21.1/src/main/resources/fabricated-forge-frapi.mixins.json` | `io.github.cmdralph.fabricated.forge.rendering.mixin` | 1.21.1 | client 6 | 1 | true | `FrapiMixinPlugin` |
+| `mc/forge/1.21.1/src/main/resources/fabricated-forge-screen.mixins.json` | `io.github.cmdralph.fabricated.forge.screen.mixin` | 1.21.1 | client 1 | 1 | true | none |
+| `mc/forge/1.21.1/src/testmod/resources/fabricated-forge-testmod.mixins.json` | `io.github.cmdralph.fabricated.forgetest.mixin` | 1.21.1 | mixins 6, client 5 | 1 | true | none |
+| `mc/forge-shared/src/main/resources/fabricated-forge-diagnostics.mixins.json` | `io.github.cmdralph.fabricated.forge.diagnostics.mixin` | 1.21.1 | mixins 4 | 1 | true | none |
+| `mc/forge-shared/1.19.2-1.21.11/src/main/resources/fabricated-forge-fluid.mixins.json` | `io.github.cmdralph.fabricated.forge.fluid.mixin` | 1.21.1 | mixins 1 | 1 | true | none |
+| `mc/forge/1.21.1/src/main/resources/fabricated-forge-conditions.mixins.json` | `io.github.cmdralph.fabricated.forge.resource.mixin` | 1.21.1 | mixins 2 | 1 | true | none |
+| `mc/forge/commonall/src/main/resources/fabricated-forge-recipe-conditions.mixins.json` | `io.github.cmdralph.fabricated.forge.condition.mixin` | 1.21.1 | mixins 2 | 1 | true | none |
 
 ### `mc/forge/1.21.1/src/main/resources/fabricated-forge.mixins.json`
 
-Versions: 1.21.1 · package `io.github.cmdralph.fabricated.forge.mixin` · required=true · defaultRequire=1 · plugin=`FabricatedMixinPlugin` · overwrites.requireAnnotations=—
+Versions: 1.21.1 · package `io.github.cmdralph.fabricated.forge.mixin` · required=true · defaultRequire=1 · plugin=`FabricatedMixinPlugin` · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -2608,6 +2626,8 @@ Versions: 1.21.1 · package `io.github.cmdralph.fabricated.forge.mixin` · requi
 | mixins | NamespacedWrapperPendingHoldersMixin | mc/forge-shared/1.21.1+ (1.21.1) | forge.registries.NamespacedWrapper (`targets`) | @Inject → fabricated$beforeFreeze | "freeze" | HEAD | — | default |
 | mixins | NamespacedWrapperPendingHoldersMixin | mc/forge-shared/1.21.1+ (1.21.1) | forge.registries.NamespacedWrapper (`targets`) | @Inject → fabricated$afterFreeze | "freeze" | RETURN | — | default |
 | mixins | NamespacedWrapperEarlyWriteMixin | mc/forge-shared/1.21.1+ (1.21.1) | forge.registries.NamespacedWrapper (`targets`) | @WrapMethod → fabricated$openForEarlyWrite; @Shadow locked, delegate | "register(Lnet/minecraft/resources/ResourceKey;Ljava/lang/Object;Lnet/minecraft/core/RegistrationInfo;)Lnet/minecraft/core/Holder$Reference;" |  | — | default |
+| mixins | NamespacedWrapperEarlyWriteMixin | mc/forge-shared/1.21.1+ (1.21.1) | forge.registries.NamespacedWrapper (`targets`) | @WrapMethod → fabricated$openForEarlyHolder (an intrusive holder a block or item takes from a frozen wrapper before the main entrypoints opens it, REG-15); @Shadow frozen | "createIntrusiveHolder(Ljava/lang/Object;)Lnet/minecraft/core/Holder$Reference;" |  | — | default |
+| mixins | MappedRegistryEarlyWriteMixin | mc/forge-shared/1.21.1+ (1.21.1) | n.m.core.MappedRegistry | @Inject → fabricated$openForEarlyWrite (a write to the frozen root or a vanilla registry in it before the main entrypoints unfreezes it, REG-16); @Shadow frozen | "validateWrite(Lnet/minecraft/resources/ResourceKey;)V" | HEAD | — | default |
 | mixins | ForgeHooksChatDecoratorMixin | mc/forge-shared/1.21.1+ (1.21.1) | n.mf.common.ForgeHooks | @ModifyReturnValue → fabricated$thenServerDecorator (the server's chat decorator, which Fabric API's `ServerMessageDecoratorEvent` runs from, follows Forge's hook for ordinary chat, CHAT-1) | "onServerChatSubmittedEvent" | RETURN | — | default |
 | mixins | NamespacedWrapperAliasMixin | 1.21.1 (1.21.1) | forge.registries.NamespacedWrapper (`targets`) | @Inject → fabricated$refuseAliasName; adds methods addAlias; @Unique methods fabricated$addToForge; @Shadow locked, delegate; @Unique fields FABRICATED$LOGGER, fabricated$aliases | "register(Lnet/minecraft/resources/ResourceKey;Ljava/lang/Object;Lnet/minecraft/core/RegistrationInfo;)Lnet/minecraft/core/Holder$Reference;" | HEAD | — | default |
 | mixins | NamespacedWrapperAliasMixin | 1.21.1 (1.21.1) | forge.registries.NamespacedWrapper (`targets`) | @ModifyVariable → fabricated$aliasedName | "get(Lnet/minecraft/resources/ResourceLocation;)Ljava/lang/Object;", "getOptional(Lnet/minecraft/resources/ResourceLocation;)Ljava/util/Optional;", "containsKey(Lnet/minecraft/resources/ResourceLocation;)Z", "getHolder(Lnet/minecraft/resources/ResourceLocation;)Ljava/util/Optional;" | HEAD | — | default |
@@ -2685,7 +2705,7 @@ Versions: 1.21.1 · package `net.fabricmc.fabric.mixin.loot` · required=true ·
 
 ### `mc/forge/1.21.1/src/main/resources/fabricated-forge-loot.mixins.json`
 
-Versions: 1.21.1 · package `io.github.cmdralph.fabricated.forge.loot.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 1.21.1 · package `io.github.cmdralph.fabricated.forge.loot.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -2695,7 +2715,7 @@ Versions: 1.21.1 · package `io.github.cmdralph.fabricated.forge.loot.mixin` · 
 
 ### `mc/forge/1.21.1/src/main/resources/fabricated-forge-interaction.mixins.json`
 
-Versions: 1.21.1 · package `io.github.cmdralph.fabricated.forge.interaction.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 1.21.1 · package `io.github.cmdralph.fabricated.forge.interaction.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -2706,7 +2726,7 @@ Versions: 1.21.1 · package `io.github.cmdralph.fabricated.forge.interaction.mix
 
 ### `mc/forge/1.21.1/src/main/resources/fabricated-forge-entity.mixins.json`
 
-Versions: 1.21.1 · package `io.github.cmdralph.fabricated.forge.entity.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 1.21.1 · package `io.github.cmdralph.fabricated.forge.entity.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -2715,7 +2735,7 @@ Versions: 1.21.1 · package `io.github.cmdralph.fabricated.forge.entity.mixin` �
 
 ### `mc/forge-shared/1.21.1+/src/main/resources/fabricated-forge-block.mixins.json`
 
-Versions: 1.21.1 · package `io.github.cmdralph.fabricated.forge.block.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 1.21.1 · package `io.github.cmdralph.fabricated.forge.block.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -2723,7 +2743,7 @@ Versions: 1.21.1 · package `io.github.cmdralph.fabricated.forge.block.mixin` ·
 
 ### `mc/forge/1.21.1/src/main/resources/fabricated-forge-color.mixins.json`
 
-Versions: 1.21.1 · package `io.github.cmdralph.fabricated.forge.color.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 1.21.1 · package `io.github.cmdralph.fabricated.forge.color.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -2732,7 +2752,7 @@ Versions: 1.21.1 · package `io.github.cmdralph.fabricated.forge.color.mixin` ·
 
 ### `mc/forge/1.21.1/src/main/resources/fabricated-keybinding.mixins.json`
 
-Versions: 1.21.1 · package `net.fabricmc.fabric.mixin.client.keybinding` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 1.21.1 · package `net.fabricmc.fabric.mixin.client.keybinding` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -2741,7 +2761,7 @@ Versions: 1.21.1 · package `net.fabricmc.fabric.mixin.client.keybinding` · req
 
 ### `mc/forge/1.21.1/src/main/resources/fabricated-particles.mixins.json`
 
-Versions: 1.21.1 · package `net.fabricmc.fabric.mixin.client.particle` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 1.21.1 · package `net.fabricmc.fabric.mixin.client.particle` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -2752,7 +2772,7 @@ Versions: 1.21.1 · package `net.fabricmc.fabric.mixin.client.particle` · requi
 
 ### `mc/forge/1.21.1/src/main/resources/fabricated-forge-item.mixins.json`
 
-Versions: 1.21.1 · package `io.github.cmdralph.fabricated.forge.item.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 1.21.1 · package `io.github.cmdralph.fabricated.forge.item.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -2763,7 +2783,7 @@ Versions: 1.21.1 · package `io.github.cmdralph.fabricated.forge.item.mixin` · 
 
 ### `mc/forge/1.21.1/src/main/resources/fabricated-forge-content.mixins.json`
 
-Versions: 1.21.1 · package `io.github.cmdralph.fabricated.forge.content.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 1.21.1 · package `io.github.cmdralph.fabricated.forge.content.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -2771,7 +2791,7 @@ Versions: 1.21.1 · package `io.github.cmdralph.fabricated.forge.content.mixin` 
 
 ### `mc/forge/1.21.1/src/main/resources/fabricated-forge-frapi.mixins.json`
 
-Versions: 1.21.1 · package `io.github.cmdralph.fabricated.forge.rendering.mixin` · required=true · defaultRequire=1 · plugin=`FrapiMixinPlugin` · overwrites.requireAnnotations=—
+Versions: 1.21.1 · package `io.github.cmdralph.fabricated.forge.rendering.mixin` · required=true · defaultRequire=1 · plugin=`FrapiMixinPlugin` · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -2786,7 +2806,7 @@ Versions: 1.21.1 · package `io.github.cmdralph.fabricated.forge.rendering.mixin
 
 ### `mc/forge/1.21.1/src/main/resources/fabricated-forge-screen.mixins.json`
 
-Versions: 1.21.1 · package `io.github.cmdralph.fabricated.forge.screen.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 1.21.1 · package `io.github.cmdralph.fabricated.forge.screen.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -2795,7 +2815,7 @@ Versions: 1.21.1 · package `io.github.cmdralph.fabricated.forge.screen.mixin` �
 
 ### `mc/forge/1.21.1/src/testmod/resources/fabricated-forge-testmod.mixins.json`
 
-Versions: 1.21.1 · package `io.github.cmdralph.fabricated.forgetest.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=—
+Versions: 1.21.1 · package `io.github.cmdralph.fabricated.forgetest.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
 
 | Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
 |---|---|---|---|---|---|---|---|---|
@@ -2820,3 +2840,12 @@ Versions: 1.21.1 · package `io.github.cmdralph.fabricated.forgetest.mixin` · r
 | client | ScreenCharTypedMixin | 1.21.1 (1.21.1) | n.m.client.KeyboardHandler | @Inject → fabricatedForgeTest$send (sends a character of each lambda once, through the shadowed charTyped, to a probe screen it shows the handler meanwhile, and checks the wrapper and the screen saw each) | "tick" | HEAD | — | default |
 
 ---
+
+### `mc/forge/1.21.1/src/main/resources/fabricated-forge-conditions.mixins.json`
+
+Versions: 1.21.1 · package `io.github.cmdralph.fabricated.forge.resource.mixin` · required=true · defaultRequire=1 · plugin=none · overwrites.requireAnnotations=true
+
+| Section | Mixin | Source (versions) | Target(s) | Injector → handler | method | @At value / target / extras | ordinal | require/expect/allow |
+|---|---|---|---|---|---|---|---|---|
+| mixins | ConditionRegistryLoaderMixin | 1.21.1 (1.21.1) | n.m.resources.RegistryDataLoader | @ModifyReturnValue → fabricated$keepLoadedRegistries (the lookup of a data pack registry's entries keeps the registries loaded before them, which a Fabric condition there is tested with, CI-8) | "createContext" | RETURN | — | default |
+| mixins | HolderLookupAdapterAccessor | 1.21.1 (1.21.1) | n.m.resources.RegistryOps$HolderLookupAdapter | @Accessor → fabricated$registries | "lookupProvider" |  | — | default |
