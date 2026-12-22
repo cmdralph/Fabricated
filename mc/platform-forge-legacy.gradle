@@ -112,6 +112,20 @@ testmodDescriptor.testmod << [entrypoints: [main: ['io.github.cmdralph.fabricate
 // owner (ChunkGenStat.duration, comp_16: the field f_185592_, the accessor m_183571_), and its code reading the field
 // (mc/forge-legacy/common/src/testmodvanilla, REMAP-7).
 testmodDescriptor.testmod << [entrypoints: [main: ['io.github.cmdralph.fabricated.forgetest.ForgeRecordComponentWidenerTest']]]
+// ENTRY-5: where its pre-launch entrypoint runs, checked by every Forge line alike.
+testmodDescriptor.testmod << [entrypoints: [preLaunch: ['io.github.cmdralph.fabricated.forgetest.ForgePreLaunchTest']]]
+// Its class that throws from pre-launch is a mod of its own, which only a run naming it takes (ci/runs.tsv's
+// testmod:prelaunch).
+tasks.withType(Jar).matching { it.name == 'testmodJar' }.configureEach { exclude 'io/github/cmdralph/fabricated/forgetest/prelaunch/**' }
+def preLaunchTestmodJar = tasks.register('testmodPreLaunchJar', Jar) {
+    archiveFileName = 'fabricated-testmod-prelaunch.jar'
+    destinationDirectory = layout.buildDirectory.dir('testmods')
+    from(sourceSets.testmod.output.classesDirs) { include 'io/github/cmdralph/fabricated/forgetest/prelaunch/**' }
+    from(rootProject.file('mc/forge-shared/src/testmodprelaunch/resources'))
+    dependsOn tasks.named('compileTestmodJava')
+}
+// mc.gradle registers testmods after it applies this script.
+tasks.matching { it.name == 'testmods' }.configureEach { dependsOn preLaunchTestmodJar }
 // Forge Config API Port's API, which the in-game mod provides: the test mod uses it as a Fabric mod does.
 def configPortApiJar = tasks.register('configPortApiJar', Jar) {
     archiveFileName = 'forgeconfigapiport-api.jar'

@@ -5,9 +5,11 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.util.List;
 import java.util.Optional;
 
 import net.minecraftforge.fml.ModList;
+import net.minecraftforge.forgespi.language.IModFileInfo;
 
 /**
  * Forge's mod list, as the in-game mod reads it on every Forge version: Forge 64 and later (Minecraft 26.x) made
@@ -27,5 +29,13 @@ public final class ForgeModList {
 			handle = MethodHandles.collectArguments(handle, 0, lookup.unreflect(ModList.class.getMethod("get")));
 		}
 		return handle.asType(MethodType.methodType(Optional.class, String.class));
+	}
+
+	/** {@code ModList.getModFiles}: the files Forge makes containers for, listed before it makes any. */
+	@SuppressWarnings("unchecked")
+	public static List<IModFileInfo> modFiles() throws ReflectiveOperationException {
+		Method files = ModList.class.getMethod("getModFiles");
+		Object list = Modifier.isStatic(files.getModifiers()) ? null : ModList.class.getMethod("get").invoke(null);
+		return (List<IModFileInfo>) files.invoke(list);
 	}
 }

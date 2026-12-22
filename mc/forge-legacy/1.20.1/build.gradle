@@ -15,3 +15,6 @@ dependencies {
 // The test mod's checks of what Fabric API 0.92 has and 0.77 (1.19.2's) doesn't: registry aliases, model bake events.
 testmodDescriptor.testmod << [entrypoints: [main: ['io.github.cmdralph.fabricated.forgetest.ForgeRegistryAliasTest'],
         client: ['io.github.cmdralph.fabricated.forgetest.ForgeModelClient']]]
+
+// ENTRY-5: a config registered through Forge Config API Port's API from pre-launch.
+testmodDescriptor.testmod << [entrypoints: [preLaunch: ['io.github.cmdralph.fabricated.forgetest.ForgeEarlyConfigTest']]]

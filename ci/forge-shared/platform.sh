@@ -42,6 +42,10 @@ install_client() {
 # (Not mc-runtime-test's stand-in, which only a client runs, smoke-lib.sh's install_runtime_test.)
 server_testmods() {
 	cp "$testmods_dir"/fabricated-*.jar "$1/"
+	# Not the mod that needs no Fabric API, nor the one whose pre-launch entrypoint fails, which only the runs naming them
+	# add (ci/runs.tsv's testmod:early and testmod:prelaunch): a failure before every main entrypoint would hide whether a
+	# failing main entrypoint is recorded (holder-dropped).
+	rm -f "$1/fabricated-testmod-early.jar" "$1/fabricated-testmod-prelaunch.jar"
 	mkdir -p unmet
 	echo '{"schemaVersion": 1, "id": "fabricated_forge_unmet", "version": "1.0.0", "depends": {"fabricated_forge_missing": "*"}}' > unmet/fabric.mod.json
 	jar --create --file "$1/fabricated-forge-unmet.jar" -C unmet fabric.mod.json
