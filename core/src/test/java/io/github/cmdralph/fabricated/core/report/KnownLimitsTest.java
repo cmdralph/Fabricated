@@ -513,6 +513,8 @@ class KnownLimitsTest {
 			assertNull(KnownLimits.ofFinding(line[0].equals("Forge") ? "NeoForge" : "Forge", finding), line[2]);
 			// The player health limit names Apoli's, GlitchCore's and Puzzles Lib's hooks: another mod's line is none.
 			if (line[2].contains("PlayerHealth expects")) assertNull(KnownLimits.ofFinding(line[0], reported(otherMod(line[2]))), line[2]);
+			// Some hooks there do move (HUD-9): the limit speaks of the line's own.
+			if (line[2].contains("PlayerHealth expects")) assertTrue(limit.contains("so this hook of vanilla's method can't apply"), limit);
 			// The tooltip limit says wrappers and redirects: an @Inject at the call is none.
 			if (line[1].equals("SCREEN-3")) assertNull(KnownLimits.ofFinding(line[0], reported(line[2].replace("] @Redirect in ", "] @Inject in "))), line[2]);
 		}

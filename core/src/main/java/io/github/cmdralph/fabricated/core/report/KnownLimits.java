@@ -86,7 +86,7 @@ public final class KnownLimits {
 			+ " can't apply; use the mod's NeoForge build (HUD-8)";
 	/** NeoForge's health layers, which vanilla's renderPlayerHealth (extractPlayerHealth) drew in one method. */
 	private static final String HEALTH_LAYERS = "NeoForge draws the player's health, armor, food and air as layers of its own, each from its part of"
-			+ " vanilla's renderPlayerHealth, so hooks of vanilla's method there can't apply; use the mod's NeoForge build (HUD-8)";
+			+ " vanilla's renderPlayerHealth, so this hook of vanilla's method can't apply; use the mod's NeoForge build (HUD-8)";
 
 	/**
 	 * The hooks of vanilla's soil checks of a cactus, a mushroom and a stem's fruit, which the platforms make through the soil's
