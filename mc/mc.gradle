@@ -499,6 +499,7 @@ sourceSets {
 gameDependencies(sourceSets.testmodfrapi)
 dependencies {
     testmodfrapiCompileOnly project(':fabric-loader-api')
+    testmodfrapiCompileOnly project(':api')
 }
 tasks.named('processTestmodfrapiResources', ProcessResources) {
     inputs.properties(expandProps)

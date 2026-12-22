@@ -48,7 +48,9 @@ What changed, and how it was verified, newest first. What is open and what comes
   particle sprite. NeoForge asked the model with an empty level there. 26.1.2 and 26.4 ask with the level themselves, so
   26.1.2 never had the fault, though the finding named it.
 - **Checked** in CI by `frapi-screen-effect-sprite`, new on NeoForge 26.1.2 to 26.4, which looks at the level and the position the
-  model is asked with. The four versions build, and the 26.1.2 and 26.3 servers pass (local run, 2026-12-21).
+  model is asked with. The four versions build, and the 26.1.2 and 26.3 servers pass (local run, 2026-12-21). Beside
+  Forgified Fabric API on 26.2, whose renderer module leaves NeoForge's empty level, the check is skipped (release dry run
+  50931202289).
 
 ## 2026-12-21: Ledger logs an item put on a campfire (LOCAL-6), and stems on Forge (SEAM-12)
 
