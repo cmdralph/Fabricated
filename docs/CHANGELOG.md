@@ -3,6 +3,12 @@
 What changed, and how it was verified, newest first. What is open and what comes next is in
 [`roadmap.md`](roadmap.md); this file is the history.
 
+## 2026-12-22: why Essential's client now and then hung in CI (HANG-1)
+
+- **HANG-1** closed: not Fabricated's. On Linux, Minecraft 26.3 looks for its Vulkan library as it starts while Essential
+  loads one of Java's on a thread of its own, and the two can block each other in the C library's loader, before any mod
+  loads. Read in the harness's look from outside at the client that hung in run 51097142416, the first with its threads.
+
 ## 2026-12-22: Forge runs pre-launch entrypoints before it constructs any mod (ENTRY-5)
 
 - **ENTRY-5** (P0), fixed on Forge 43 to 67: a Fabric mod whose pre-launch entrypoint works through Mixin, as Essential's
