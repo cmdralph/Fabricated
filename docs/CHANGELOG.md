@@ -9,8 +9,8 @@ What changed, and how it was verified, newest first. What is open and what comes
   loader does, could now and then stop the game as it started ("Attempted to pop prepare.pre.attach.methods.plugin but
   the stack is empty", seen once, on a Forge 52 client). Those entrypoints ran beside other mods' construction; they now
   run as Forge makes the last Fabric mod's container, before it constructs any mod. Forge's mod list isn't filled yet
-  then; a Fabric mod can still register its config through Forge Config API Port there. Verified on servers of all eight
-  Forge versions; the race was not reproduced, and no client has run with the fix.
+  then; a Fabric mod can still register its config through Forge Config API Port there. Verified on servers and
+  clients of all eight Forge versions, with Essential's two launches on each; the race itself was not reproduced.
 
 ## 2026-12-22: early writes and Fabric conditions on Forge 52 to 67 (REG-15, REG-16, CI-8, MIX-3)
 
