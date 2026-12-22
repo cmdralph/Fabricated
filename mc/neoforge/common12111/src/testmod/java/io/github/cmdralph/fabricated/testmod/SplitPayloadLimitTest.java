@@ -5,6 +5,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -41,11 +42,13 @@ public final class SplitPayloadLimitTest implements ModInitializer {
 	/** NeoForge's marks of a first part and a last one. */
 	private static final byte FIRST = 1;
 	private static final byte LAST = 2;
+	/** What Forgified Fabric API answers for each payload that is to be refused, as in {@link LargePayloadTest} (PROVIDER-24). */
+	private static final Map<String, String> PROVIDERS_ANSWERS = new HashMap<>();
 
 	@Override
 	public void onInitialize() {
 		if (!FabricLoader.getInstance().isModLoaded(MODULE)) return;
-		ServerLifecycleEvents.SERVER_STARTED.register(server -> TestMod.report("split payload limit", check(), MODULE, Map.of()));
+		ServerLifecycleEvents.SERVER_STARTED.register(server -> TestMod.report("split payload limit", check(), MODULE, PROVIDERS_ANSWERS));
 	}
 
 	private static List<String> check() {
@@ -67,6 +70,11 @@ public final class SplitPayloadLimitTest implements ModInitializer {
 		int before = LargePayloadTest.DECODED.get(type.id()).get();
 		Result result = receive(encode(new LargePayloadTest.Blob(type, new byte[size])));
 		int decoded = LargePayloadTest.DECODED.get(type.id()).get() - before;
+		if (!arrives) {
+			for (String answer : List.of("is decoded 1 time(s)", "is handled 1 time(s)", "disconnects the sender 0 time(s)")) {
+				PROVIDERS_ANSWERS.put(what + " " + answer, LargePayloadTest.SIZE_UNREAD);
+			}
+		}
 		if (result.thrown() != null) failed.add(what + " is refused where NeoForge only logs it: " + result.thrown());
 		if (decoded != (arrives ? 1 : 0)) failed.add(what + " is decoded " + decoded + " time(s)");
 		if (result.handled() != (arrives ? 1 : 0)) failed.add(what + " is handled " + result.handled() + " time(s)");

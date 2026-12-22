@@ -67,7 +67,7 @@ public final class LargePayloadTest implements ModInitializer {
 	 * a size and nothing of its reads one ({@code PayloadTypeRegistryImpl}), so every payload arrives (PROVIDER-24).
 	 */
 	private static final Map<String, String> PROVIDERS_ANSWERS = new HashMap<>();
-	private static final String SIZE_UNREAD = "its payload registry keeps the size a mod gives and reads it nowhere";
+	static final String SIZE_UNREAD = "its payload registry keeps the size a mod gives and reads it nowhere";
 	/** Registered, or why not. */
 	private static final List<String> REGISTRATION = new ArrayList<>();
 
