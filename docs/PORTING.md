@@ -576,8 +576,8 @@ blocked), so the in-game mod fires that event there (DAMAGE-1).
 Forge 67 (Minecraft 26.4, Java 25) builds from `mc/forge/26.4`, which compiles the folders `mc/forge` shares with the
 other 26.x versions but not the two that end at 26.3 (`commonto263`, `common26to263`): what they hold, fluids, the
 registry freeze, model data and the screen draw events, changed in Forge 67, and 26.4 has its own half. It is a beta,
-as NeoForge 26.4 is: its server runs pass locally with the test mods alone and with Fabric API's jar (2026-12-13), no CI
-run has covered it, and no client has run in a game. What differs from Forge 66 is in `COMPATIBILITY.md`'s *Minecraft
+as NeoForge 26.4 is: CI's servers and clients pass on it, with the test mods alone and with Fabric API's jar
+(2026-12-21), and no extended run has covered it. What differs from Forge 66 is in `COMPATIBILITY.md`'s *Minecraft
 26.4 on Forge*.
 
 Order: `main` first, always. L1 serves both branches; after it, L2 to L5 and F2 to F5 can proceed in either order
